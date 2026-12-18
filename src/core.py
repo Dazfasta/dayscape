@@ -623,6 +623,31 @@ def timeline(c, scr, day0):
     return merged
 
 
+def blend(segs, sec, smooth=True):
+    """What GNOME shows at second 'sec': (picture key, next key or None, how far into the fade 0–1).
+    Fades are centred on each switch and up to an hour long – the same maths as build_xml."""
+    if not segs:
+        return None, None, 0
+    n = len(segs)
+    starts = [s for s, _k in segs]
+    cur = max(i for i in range(n) if starts[i] <= sec)
+    cap = SMOOTH if smooth else QUICK
+    def length(i):
+        return (starts[i + 1] if i + 1 < n else 86400 + starts[0]) - starts[i]
+    for i in range(n):
+        if n < 2:
+            break
+        b = starts[i]
+        prev = (i - 1) % n
+        if segs[prev][1] == segs[i][1]:
+            continue
+        T = min(cap, length(prev) / 2, length(i) / 2) if i else min(cap, length(n - 1) / 2, length(0) / 2)
+        for bb in (b, b + 86400, b - 86400):
+            if bb - T / 2 <= sec < bb + T / 2:
+                return segs[prev][1], segs[i][1], (sec - (bb - T / 2)) / T
+    return segs[cur][1], None, 0
+
+
 def locked_key(c, key):
     """The still picture per screen when the wallpaper is locked, None when it follows the sun."""
     mode = c.get("mode", "dynamic")
@@ -746,7 +771,20 @@ def apply(c=None, progress=None):
     lk = locked_key(c, segs[0][1])
     if lk:                                       # one picture all day: Day, Night, or one you double-clicked
         segs = [(0, lk)]
-    xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
+    if c.get("mode") == "at":                    # stopped where you let go of the slider – even mid-fade
+        a, b, f = blend(segs, c.get("at", 43200), c.get("smooth", True))
+        pa = ensure_frame(a, scr, c)
+        if b is not None and 0.02 < f < 0.98:
+            from PIL import Image
+            pb = ensure_frame(b, scr, c)
+            out = pa[:-4] + f"-{hashlib.sha1(pb.encode()).hexdigest()[:6]}-{round(f * 50)}.jpg"
+            if not os.path.exists(out):
+                with Image.open(pa) as ia, Image.open(pb) as ib:
+                    Image.blend(ia, ib, round(f * 50) / 50).save(out, quality=98, subsampling=0)
+            pa = out
+        xml, files = f"<background><static><duration>86400</duration><file>{pa}</file></static></background>", [pa]
+    else:
+        xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
     if not c.get("active"):
         c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}
     out = os.path.join(DATA_DIR, f"today-{day0:%Y%m%d}-{hashlib.sha1(xml.encode()).hexdigest()[:6]}.xml")

@@ -181,8 +181,9 @@ class Window(Adw.ApplicationWindow):
         self.scale.set_hexpand(True)
         self.scale.set_draw_value(False)
         self.scale.add_css_class("ds-scale")
-        self.scale.set_tooltip_text(_("Drag to watch your day go by"))
+        self.scale.set_tooltip_text(_("Drag to watch your day go by – let go and the wallpaper stays at that moment"))
         self.scale.connect("value-changed", self.on_scrub)
+
         row.append(self.scale)
         box.append(row)
 
@@ -353,14 +354,20 @@ class Window(Adw.ApplicationWindow):
         self.select_card()
         self.fill_strip()
         locked = self.c.get("mode", "dynamic") != "dynamic"
-        self.now_btn.set_label(_("Dynamic") if locked else _("Now"))
-        self.now_btn.set_tooltip_text(_("Follow the sun again instead of one picture") if locked
+        self.now_btn.set_tooltip_text(_("Back to now – the wallpaper follows the sun again") if locked
                                       else _("Back to the time right now"))
+        if self.c.get("mode") == "at":
+            self.follow = False
         self.segs = core.timeline(self.c, self.scr, day0)
         self.frames.clear()
         threading.Thread(target=self.warm, args=(list(self.segs),), daemon=True).start()
         if self.follow:
             self.go_now()
+        elif self.c.get("mode") == "at":
+            self._setting = True
+            self.scale.set_value(self.c.get("at", 43200))
+            self._setting = False
+            self.show_at(self.scale.get_value())
         else:
             self.show_at(self.scale.get_value())
 
@@ -571,24 +578,7 @@ class Window(Adw.ApplicationWindow):
         lk = core.locked_key(self.c, segs[0][1])
         if lk:
             return lk, None, 0
-        n = len(segs)
-        starts = [s for s, _k in segs]
-        cur = max(i for i in range(n) if starts[i] <= sec)
-        cap = core.SMOOTH if self.c.get("smooth", True) else core.QUICK
-        def length(i):
-            return (starts[i + 1] if i + 1 < n else 86400 + starts[0]) - starts[i]
-        for i in range(n):
-            if n < 2:
-                break
-            b = starts[i]
-            prev = (i - 1) % n
-            if segs[prev][1] == segs[i][1]:
-                continue
-            T = min(cap, length(prev) / 2, length(i) / 2) if i else min(cap, length(n - 1) / 2, length(0) / 2)
-            for bb in (b, b + 86400, b - 86400):
-                if bb - T / 2 <= sec < bb + T / 2:
-                    return segs[prev][1], segs[i][1], (sec - (bb - T / 2)) / T
-        return segs[cur][1], None, 0
+        return core.blend(segs, sec, self.c.get("smooth", True))
 
     def show_at(self, sec):
         from PIL import Image
@@ -607,7 +597,7 @@ class Window(Adw.ApplicationWindow):
             mood = _("Night")
         mode = self.c.get("mode", "dynamic")
         if mode != "dynamic":
-            mood = {"day": _("Locked: day"), "night": _("Locked: night")}.get(mode, _("Locked picture"))
+            mood = {"day": _("Locked: day"), "night": _("Locked: night"), "at": _("Stopped here")}.get(mode, _("Locked picture"))
         self.when.set_label(mood + (" · " + _("now") if self.follow and mode == "dynamic" else ""))
         if a is None:
             return
@@ -625,7 +615,15 @@ class Window(Adw.ApplicationWindow):
     def on_scrub(self, sc):
         if not getattr(self, "_setting", False):
             self.follow = False
+            # when the slider has been still for a moment, the wallpaper stops right there
+            if getattr(self, "_stop_timer", None):
+                GLib.source_remove(self._stop_timer)
+            self._stop_timer = GLib.timeout_add(900, self._stop_due)
         self.show_at(sc.get_value())
+
+    def _stop_due(self):
+        self._stop_timer = None
+        return self.stop_here()
 
     def on_now(self):
         """'Now' – or, while one picture is locked, 'Dynamic': back to following the sun."""
@@ -635,12 +633,27 @@ class Window(Adw.ApplicationWindow):
             self.toast.add_toast(Adw.Toast(title=_("Dynamic again – follows the sun"), timeout=2))
         self.go_now()
 
+    def stop_here(self):
+        """You let go of the slider: the wallpaper stays at that moment until you press Now."""
+        if self.follow:
+            return False
+        sec = int(self.scale.get_value())
+        if self.c.get("mode") == "at" and abs(self.c.get("at", -1) - sec) < 60:
+            return False
+        self.c["mode"], self.c["at"] = "at", sec
+        self.changed()
+        self.toast.add_toast(Adw.Toast(title=_("Wallpaper stopped at {} – press Now to follow the sun again").format(hm(sec)),
+                                       timeout=3))
+        if not self.c.get("active"):
+            self.activate_dayscape()
+        return False
+
     def lock_picture(self, tid, idx):
         """Double-click in the strip: this one picture, all day."""
         self.c["mode"] = "fixed"
         self.c["fixed"] = {tid: idx}
         self.changed()
-        self.toast.add_toast(Adw.Toast(title=_("Locked to this picture – press Dynamic to follow the sun again"), timeout=4))
+        self.toast.add_toast(Adw.Toast(title=_("Locked to this picture – press Now to follow the sun again"), timeout=4))
         if not self.c.get("active"):
             self.activate_dayscape()
 
