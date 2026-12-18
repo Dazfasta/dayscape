@@ -1492,8 +1492,9 @@ namespace Dayscape
             bool keptHere = en.On && cur != null && cur.Id == selected.Id && mode.StartsWith("pic:");
             foreach (Thumb th in strip.Controls)
             {
-                bool c = keptHere ? th.Index == a : th.Tag is int && (int)th.Tag == curSeg;
-                bool k = keptHere && th.Index == a;
+                int keptPic = keptHere ? Engine.Fixed(selected, mode) : -1;
+                bool c = keptHere && following ? th.Index == keptPic : th.Tag is int && (int)th.Tag == curSeg;
+                bool k = keptHere && th.Index == keptPic;
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
                 if (c && following) strip.ScrollControlIntoView(th);
             }
