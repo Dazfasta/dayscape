@@ -28,9 +28,7 @@ T = {
     "Dynamic wallpapers change with the sun – bright at noon, warm at sunset, dark at night. Bring one from a Mac, a theme file, or your own photos.":
         "Dynamiska bakgrunder följer solen – ljusa mitt på dagen, varma vid solnedgång, mörka på natten. Ta en från en Mac, en temafil eller dina egna foton.",
     "Each day another of your themes – the same one all day": "Varje dag ett annat av dina teman – samma hela dagen",
-    "Find more online": "Hitta fler på nätet",
     "Find my location": "Hitta min plats",
-    "Free dynamic wallpapers made by others": "Gratis dynamiska bakgrunder gjorda av andra",
     "Golden hour": "Gyllene timmen",
     "Left screen": "Vänster skärm",
     "Location: {}": "Plats: {}",

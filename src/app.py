@@ -102,11 +102,9 @@ class Window(Adw.ApplicationWindow):
         m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
         m.append(_("Your own photos…"), "win.add-photos")
         m.append(_("One photo, made dynamic…"), "win.add-one")
-        m.append(_("Find more online"), "win.more")
         add.set_menu_model(m)
         hb.pack_start(add)
         menu = Gio.Menu()
-        menu.append(_("Find more online"), "win.more")
         menu.append(_("Turn off Dayscape"), "win.off")
         menu.append(_("Report a problem"), "win.report")
         menu.append(_("About Dayscape"), "win.about")
@@ -127,7 +125,7 @@ class Window(Adw.ApplicationWindow):
         self._new = []
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
-        for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one), ("more", self.on_more),
+        for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one),
                          ("off", self.on_off), ("about", self.on_about), ("report", self.on_report)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda *_a, f=fn: f())
@@ -347,8 +345,7 @@ class Window(Adw.ApplicationWindow):
         b.append(self.found_btn)
         for label, fn, tip in ((_("Choose a file…"), self.on_add_file, _("A .heic from a Mac or a .ddw theme")),
                                (_("Use your own photos…"), self.on_add_photos, _("Photos of one place at different times of day")),
-                               (_("Make one photo dynamic…"), self.on_add_one, _("Dayscape paints dawn, sunset and night onto it")),
-                               (_("Find more online"), self.on_more, _("Free dynamic wallpapers made by others"))):
+                               (_("Make one photo dynamic…"), self.on_add_one, _("Dayscape paints dawn, sunset and night onto it"))):
             x = Gtk.Button(label=label, css_classes=["pill"], tooltip_text=tip)
             x.connect("clicked", lambda *_a, f=fn: f())
             b.append(x)
@@ -950,9 +947,6 @@ class Window(Adw.ApplicationWindow):
         self.c = core.load()
         self.refresh_state()
         self.toast.add_toast(Adw.Toast(title=_("Your old wallpaper is back"), timeout=3))
-
-    def on_more(self):
-        Gtk.UriLauncher.new("https://dynamicwallpaper.club/gallery").launch(self, None, None, None)
 
     def show_space(self):
         """How much room the themes take (counted in the background – never slows the window)."""
