@@ -796,6 +796,21 @@ namespace Dayscape
             win.Activate();
         }
 
+        /// <summary>The picture for a non-dynamic mode: "day", "night" or "pic:N" (one picture kept all day).</summary>
+        public static int Fixed(Theme t, string mode)
+        {
+            int d, n; t.DayNight(out d, out n);
+            if (mode.StartsWith("pic:")) { int k; if (int.TryParse(mode.Substring(4), out k) && k >= 0 && k < t.Count) return k; return d; }
+            return mode == "night" ? n : d;
+        }
+
+        /// <summary>Keep one picture of a theme all day (turns Dayscape on with that theme if needed).</summary>
+        public void Keep(Theme t, int pic)
+        {
+            if (!On || CurrentTheme() == null || CurrentTheme().Id != t.Id) Use(t);
+            SetMode("pic:" + pic);
+        }
+
         public void SetMode(string m)
         {
             C["mode"] = m;
@@ -907,10 +922,9 @@ namespace Dayscape
             string mode = Store.Str(C, "mode", "dynamic");
             int a, b; double f, fs, fl;
             double wait;
-            if (mode == "day" || mode == "night")
+            if (mode != "dynamic")
             {
-                int d, n; t.DayNight(out d, out n);
-                a = mode == "day" ? d : n; b = -1; f = 0;
+                a = Fixed(t, mode); b = -1; f = 0;
                 wait = 86400 - sec + 5;
             }
             else
@@ -1083,6 +1097,33 @@ namespace Dayscape
         }
     }
 
+    /// <summary>One picture of the day in the strip under the slider, with the time it starts.</summary>
+    class Thumb : Control
+    {
+        public Image Pic;                  // shared from the window's cache – not owned
+        public string When = "";
+        public int Index, Start;
+        public bool Current, Kept;
+        public Thumb() { DoubleBuffered = true; Size = new Size(124, 90); Cursor = Cursors.Hand; Margin = new Padding(3, 0, 3, 0); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : BackColor);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            var r = new Rectangle(3, 3, Width - 6, (int)((Width - 6) * 9 / 16.0));
+            using (var path = Preview.Round(r, 7))
+            {
+                if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                if (Current) using (var pen = new Pen(SystemColors.Highlight, 3)) g.DrawPath(pen, path);
+            }
+            string label = When + (Kept ? "  ✓" : "");
+            using (var f = new Font("Segoe UI", 9f, Current ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, label, f, new Rectangle(0, r.Bottom + 2, Width, 18), Current ? ForeColor : Color.DimGray, TextFormatFlags.HorizontalCenter);
+        }
+    }
+
     class MainForm : Form
     {
         Engine en;
@@ -1100,6 +1141,8 @@ namespace Dayscape
         Dictionary<string, Image> smalls = new Dictionary<string, Image>();
 
         Panel cardsBox = new Panel();
+        FlowLayoutPanel strip = new FlowLayoutPanel();
+        string stripKey;
         Label head = new Label();
 
         public MainForm(Engine e)
@@ -1137,6 +1180,8 @@ namespace Dayscape
             sunLbl.AutoSize = true; sunLbl.ForeColor = Color.DimGray;
             tip.SetToolTip(sunLbl, T.R("Sunrise and sunset where you are"));
 
+            strip.WrapContents = false; strip.AutoScroll = true; strip.BackColor = BackColor;
+
             head.Text = T.R("Themes"); head.AutoSize = true; head.Font = new Font("Segoe UI Semibold", 11f);
             cards.Dock = DockStyle.Fill; cards.AutoScroll = true; cards.BackColor = BackColor;
             cardsBox.Controls.Add(cards);
@@ -1149,7 +1194,7 @@ namespace Dayscape
             use.Click += (s, a_) => UseSelected();
             tip.SetToolTip(use, T.R("Your wallpaper follows the sun with this theme – on every screen"));
 
-            Controls.AddRange(new Control[] { title, place, settings, preview, now, slider, sunLbl, head, cardsBox, status, use });
+            Controls.AddRange(new Control[] { title, place, settings, preview, now, slider, sunLbl, strip, head, cardsBox, status, use });
             Resize += (s, a_) => Arrange();
 
             clock.Tick += (s, a_) => { if (following) UpdatePreview(); };
@@ -1171,14 +1216,17 @@ namespace Dayscape
             status.Location = new Point(m, H - bottomH + (bottomH - status.Height) / 2);
             status.MaximumSize = new Size(Math.Max(100, use.Left - 2 * m), 0);
             int top = 56;
-            int cardsMin = 190;                                  // room for one row of themes
-            int pvH = Math.Max(160, Math.Min(480, H - top - 70 - 34 - cardsMin - bottomH));
+            int cardsMin = 180;                                  // room for one row of themes
+            int stripH = 112;                                    // the day's pictures (+ room for a scrollbar)
+            int pvH = Math.Max(150, Math.Min(440, H - top - 70 - 34 - stripH - cardsMin - bottomH));
             preview.SetBounds(m, top, W - 2 * m, pvH);
             int y = top + pvH + 10;
             now.Location = new Point(m, y);
             slider.SetBounds(m + now.Width + 10, y + 2, W - 2 * m - now.Width - 10, 30);
             sunLbl.Location = new Point(slider.Left + 6, y + 36);
-            y += 64;
+            y += 58;
+            strip.SetBounds(m - 3, y, W - 2 * m + 6, stripH - 2);
+            y += stripH;
             head.Location = new Point(m, y);
             y += head.Height + 6;
             cardsBox.SetBounds(m - 6, y, W - 2 * m + 12, Math.Max(60, H - bottomH - y));
@@ -1263,10 +1311,20 @@ namespace Dayscape
             var cur = en.CurrentTheme();
             if (following && en.On && cur != null && cur.Id == selected.Id && mode != "dynamic")
             {
-                int d, n; selected.DayNight(out d, out n);
-                a = mode == "day" ? d : n; b = -1; f = 0;
+                a = Engine.Fixed(selected, mode); b = -1; f = 0;
             }
             else selPlan.At(sec, en.Cap(), out a, out b, out f, out fs, out fl);
+            FillStrip();
+            int curSeg = 0;
+            for (int i = 0; i < selPlan.Segs.Count; i++) if (selPlan.Segs[i].Start <= sec) curSeg = i;
+            bool keptHere = en.On && cur != null && cur.Id == selected.Id && mode.StartsWith("pic:");
+            foreach (Thumb th in strip.Controls)
+            {
+                bool c = keptHere ? th.Index == a : th.Tag is int && (int)th.Tag == curSeg;
+                bool k = keptHere && th.Index == a;
+                if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
+                if (c && following) strip.ScrollControlIntoView(th);
+            }
             var old = preview.Pic;
             preview.Pic = b >= 0 ? Pics.Mix(SmallPic(selected, a), SmallPic(selected, b), f, 960, 540) : new Bitmap(SmallPic(selected, a));
             if (old != null) old.Dispose();
@@ -1277,6 +1335,37 @@ namespace Dayscape
             sunLbl.Text = selPlan.Rise >= 0 && selPlan.Set >= 0
                 ? string.Format("☀ {0:hh\\:mm}    ☾ {1:hh\\:mm}", TimeSpan.FromSeconds(selPlan.Rise), TimeSpan.FromSeconds(selPlan.Set))
                 : T.R("The sun doesn't rise or set here today");
+        }
+
+        /// <summary>One thumbnail per picture change today, in order. Rebuilt only when the theme or day changes.</summary>
+        void FillStrip()
+        {
+            string key = selected.Id + "|" + selPlan.Day0.ToString("yyyyMMdd") + "|" + selPlan.Segs.Count + "|" + en.Place().Name;
+            if (key == stripKey) return;
+            stripKey = key;
+            strip.SuspendLayout();
+            foreach (Control c in strip.Controls) c.Dispose();
+            strip.Controls.Clear();
+            for (int i = 0; i < selPlan.Segs.Count; i++)
+            {
+                var sg = selPlan.Segs[i];
+                int end = i + 1 < selPlan.Segs.Count ? selPlan.Segs[i + 1].Start : 86400;
+                var th = new Thumb { Index = sg.Pic, Start = sg.Start, Tag = i, ForeColor = Color.FromArgb(40, 40, 45) };
+                try { th.Pic = SmallPic(selected, sg.Pic); } catch { }
+                var ts = TimeSpan.FromSeconds(sg.Start);
+                th.When = i == 0 && sg.Start == 0 ? "00:00" : string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
+                int mid = (sg.Start + end) / 2;                  // middle of its time: the picture on its own, no fade
+                th.Click += (s, a_) => { following = false; slider.Value = Math.Min(slider.Maximum, mid / 60); UpdatePreview(); };
+                th.DoubleClick += (s, a_) =>
+                {
+                    var t2 = (Thumb)s;
+                    if (t2.Kept) en.SetMode("dynamic"); else en.Keep(selected, t2.Index);
+                    following = true; Sync();
+                };
+                tip.SetToolTip(th, T.R("Click to see this picture, double-click to keep it all day"));
+                strip.Controls.Add(th);
+            }
+            strip.ResumeLayout();
         }
 
         void UseSelected()

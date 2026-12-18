@@ -6,6 +6,7 @@
 - One small `Dayscape.exe` – no installer, no admin rights. Puts itself in your Start menu the first time.
 - Sleeps in the taskbar corner (about 8 MB, no CPU) and changes the wallpaper with the sun, with smooth fades.
 - Dunes included, WinDynamicDesktop themes (.ddw) can be added, 8 languages, Dynamic / Day / Night from the tray.
+- Strip with all of the day's pictures: click to see one, double-click to keep it all day.
 - Quit gives your old wallpaper back; Uninstall removes everything.
 
 ### Linux

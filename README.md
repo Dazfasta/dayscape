@@ -60,6 +60,13 @@ Needs Python 3.10+, GTK 4, libadwaita, Pillow and `heif-dec` (libheif).
 For the city search: libgweather 4. The top-bar icon needs nothing extra (on GNOME: the AppIndicator extension, which most distros include).
 </details>
 
+## Windows
+
+Download **Dayscape.exe** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest) and double-click it.
+No installer and no admin rights – it puts itself in your Start menu and sleeps in the taskbar corner (about 8 MB, no CPU).
+Pick a theme and press **Use as wallpaper**. **Quit** gives your old wallpaper back; **Settings → Uninstall** removes everything.
+Windows 10 and 11. WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
+
 ## How it works
 
 On GNOME, Dayscape writes a time-based wallpaper (the same kind GNOME's own wallpapers use) for today, with
