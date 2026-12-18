@@ -1699,7 +1699,7 @@ namespace Dayscape
             preview.SetBounds(m, top, W - 2 * m, pvH);
             int y = top + pvH + 12;
             now.Location = new Point(m, y);
-            slider.SetBounds(m + now.Width + 12, y, W - 2 * m - now.Width - 12, 32);
+            slider.SetBounds(m + now.Width + 12, y, W - 2 * m - now.Width - 12, 54);
             sunLbl.Location = new Point(slider.Left + 8, y + 36);
             y += 58;
             strip.SetBounds(m - 3, y, W - 2 * m + 6, stripH - 2);
@@ -1843,9 +1843,10 @@ namespace Dayscape
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
             preview.SmallText = following ? T.R("Now") : T.R("Preview");
             preview.Invalidate();
-            sunLbl.Text = selPlan.Rise >= 0 && selPlan.Set >= 0
-                ? string.Format("☀ {0:hh\\:mm}    ☾ {1:hh\\:mm}", TimeSpan.FromSeconds(selPlan.Rise), TimeSpan.FromSeconds(selPlan.Set))
-                : T.R("The sun doesn't rise or set here today");
+            bool sun = selPlan.Rise >= 0 && selPlan.Set >= 0;
+            slider.Sun(sun ? (int)(selPlan.Rise / 60) : -1, sun ? (int)(selPlan.Set / 60) : -1);      // the slider shows the times itself
+            sunLbl.Text = sun ? "" : T.R("The sun doesn't rise or set here today");
+            if (sunLbl.Visible == sun) { sunLbl.Visible = !sun; sunLbl.BringToFront(); }
         }
 
         /// <summary>One thumbnail per picture change today, in order. Rebuilt only when the theme or day changes.</summary>

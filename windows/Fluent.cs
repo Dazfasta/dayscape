@@ -216,21 +216,66 @@ namespace Dayscape
         public int Minimum, Maximum = 100, SmallChange = 1, LargeChange = 10;
         public event EventHandler Scroll;
         int val; bool hover, drag;
+        /// <summary>Sunrise and sunset in minutes; -1 = the sun doesn't rise or set today.</summary>
+        int rise = -1, set = -1;
+        float shown = -1, big;                          // where the knob is drawn and how grown it is: both glide
+        readonly Timer glide = new Timer { Interval = 15 };   // runs only while something moves
+
+        public void Sun(int riseMin, int setMin) { if (riseMin == rise && setMin == set) return; rise = riseMin; set = setMin; Invalidate(); }
+
+        static readonly Color Night = Color.FromArgb(13, 27, 61), Dusk = Color.FromArgb(43, 48, 99), Glow = Color.FromArgb(236, 138, 85), Sky = Color.FromArgb(140, 196, 240);
+
+        /// <summary>The colour of the sky over the day, as places 0-1 along the track.</summary>
+        ColorBlend Day()
+        {
+            float span = Math.Max(1, Maximum - Minimum);
+            if (rise < 0 || set <= rise) return new ColorBlend { Colors = new[] { Night, Dusk, Sky, Dusk, Night }, Positions = new[] { 0f, 0.22f, 0.5f, 0.78f, 1f } };
+            float d = Math.Min(75, (set - rise) / 3f);
+            var at = new[] { 0f, rise - 110, rise, rise + d, set - d, set, set + 110, span };
+            for (int i = 1; i < at.Length; i++) at[i] = Math.Max(at[i - 1] + 1, at[i]);
+            for (int i = at.Length - 1; i >= 0; i--) at[i] = Math.Min(span - (at.Length - 1 - i), at[i]) / span;
+            at[0] = 0; at[at.Length - 1] = 1;
+            return new ColorBlend { Colors = new[] { Night, Dusk, Glow, Sky, Sky, Glow, Dusk, Night }, Positions = at };
+        }
+
+        static Color At(ColorBlend c, float t)
+        {
+            for (int i = 1; i < c.Positions.Length; i++)
+                if (t <= c.Positions[i])
+                {
+                    float f = (t - c.Positions[i - 1]) / Math.Max(0.0001f, c.Positions[i] - c.Positions[i - 1]);
+                    Color a = c.Colors[i - 1], b = c.Colors[i];
+                    return Color.FromArgb((int)(a.R + (b.R - a.R) * f), (int)(a.G + (b.G - a.G) * f), (int)(a.B + (b.B - a.B) * f));
+                }
+            return c.Colors[c.Colors.Length - 1];
+        }
+
+        void Step()
+        {
+            float want = drag ? 1 : hover ? 0.5f : 0;
+            if (drag) shown = val;
+            shown += (val - shown) * 0.22f; big += (want - big) * 0.3f;
+            if (Math.Abs(val - shown) < 0.7f && Math.Abs(want - big) < 0.03f) { shown = val; big = want; glide.Stop(); }
+            Invalidate();
+        }
+        void Glide() { if (shown < 0 || !IsHandleCreated || !Visible) { shown = val; Invalidate(); } else if (!glide.Enabled) glide.Start(); }
+        protected override void Dispose(bool all) { if (all) glide.Dispose(); base.Dispose(all); }
 
         public FSlider()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
-            Height = 32; Cursor = Cursors.Hand;
+            Height = 58; Cursor = Cursors.Hand;
+            glide.Tick += (s, e) => Step();
         }
 
         public int Value
         {
             get { return val; }
-            set { int v = Math.Max(Minimum, Math.Min(Maximum, value)); if (v != val) { val = v; Invalidate(); } }
+            set { int v = Math.Max(Minimum, Math.Min(Maximum, value)); if (v != val) { val = v; if (drag) { shown = v; Invalidate(); } else Glide(); } }
         }
 
-        float X(int v) { return 11 + (Width - 22) * (float)(v - Minimum) / Math.Max(1, Maximum - Minimum); }
+        float X(float v) { return 13 + (Width - 26) * (v - Minimum) / Math.Max(1, Maximum - Minimum); }
 
         void Set(int v)
         {
@@ -240,13 +285,13 @@ namespace Dayscape
             if (Scroll != null) Scroll(this, EventArgs.Empty);
         }
 
-        void SetX(int x) { Set(Minimum + (int)Math.Round((x - 11) * (double)(Maximum - Minimum) / Math.Max(1, Width - 22))); }
+        void SetX(int x) { Set(Minimum + (int)Math.Round((x - 13) * (double)(Maximum - Minimum) / Math.Max(1, Width - 26))); }
 
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); drag = true; Capture = true; SetX(e.X); Invalidate(); } base.OnMouseDown(e); }
-        protected override void OnMouseMove(MouseEventArgs e) { if (drag) SetX(e.X); base.OnMouseMove(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { drag = false; Capture = false; Invalidate(); base.OnMouseUp(e); }
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Capture = true; SetX(e.X); Glide(); } base.OnMouseDown(e); }
+        protected override void OnMouseMove(MouseEventArgs e) { if (Capture && e.Button == MouseButtons.Left) { drag = true; SetX(e.X); Glide(); } base.OnMouseMove(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { drag = false; Capture = false; Glide(); base.OnMouseUp(e); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Glide(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Glide(); base.OnMouseLeave(e); }
         protected override void OnMouseWheel(MouseEventArgs e) { Set(val + (e.Delta > 0 ? SmallChange : -SmallChange)); base.OnMouseWheel(e); }
         protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
@@ -270,14 +315,31 @@ namespace Dayscape
             var g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            float cy = Height / 2f, x = X(val);
-            Fluent.Fill(g, new RectangleF(11, cy - 2, Width - 22, 4), 2, Fluent.Track, Color.Empty);
-            Fluent.Fill(g, new RectangleF(11, cy - 2, Math.Max(4, x - 11), 4), 2, Fluent.Accent, Color.Empty);
-            using (var b = new SolidBrush(Fluent.Thumb)) g.FillEllipse(b, x - 10, cy - 10, 20, 20);
-            using (var pen = new Pen(Fluent.CtrlStroke)) g.DrawEllipse(pen, x - 10, cy - 10, 20, 20);
-            float r = drag ? 4.5f : hover ? 7 : 6;
-            using (var b = new SolidBrush(Fluent.Accent)) g.FillEllipse(b, x - r, cy - r, 2 * r, 2 * r);
-            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 1.5f)) g.DrawEllipse(pen, x - 12.5f, cy - 12.5f, 25, 25);
+            if (shown < 0) shown = val;
+            float cy = 16, x = X(shown);
+            var sky = Day();
+            var track = new RectangleF(13, cy - 4, Width - 26, 8);
+            using (var path = Fluent.Round(track, 4))
+            using (var br = new LinearGradientBrush(new RectangleF(12, cy - 4, Width - 24, 8), Night, Night, 0f)) { br.InterpolationColors = sky; g.FillPath(br, path); }
+            if (Fluent.Dark) using (var path = Fluent.Round(track, 4)) using (var pen = new Pen(Color.FromArgb(38, 255, 255, 255))) g.DrawPath(pen, path);   // the night end must show on dark
+            if (rise >= 0 && set > rise)
+            {
+                string a = string.Format("\u2600 {0:00}:{1:00}", rise / 60, rise % 60), b = string.Format("\u263E {0:00}:{1:00}", set / 60, set % 60);
+                const TextFormatFlags T = TextFormatFlags.NoPadding;
+                int wa = TextRenderer.MeasureText(g, a, Font, Size.Empty, T).Width, wb = TextRenderer.MeasureText(g, b, Font, Size.Empty, T).Width;
+                float xa = X(rise), xb = X(set);
+                float la = Math.Max(0, Math.Min(Width - wa - wb - 14, xa - wa / 2f)), lb = Math.Min(Width - wb, Math.Max(la + wa + 14, xb - wb / 2f));
+                using (var pen = new Pen(Fluent.Sub)) { g.DrawLine(pen, xa, cy + 9, xa, cy + 14); g.DrawLine(pen, xb, cy + 9, xb, cy + 14); }
+                TextRenderer.DrawText(g, a, Font, new Point((int)la, (int)cy + 17), Fluent.Sub, T);
+                TextRenderer.DrawText(g, b, Font, new Point((int)lb, (int)cy + 17), Fluent.Sub, T);
+            }
+            // white knob with the colour of the sky at that time
+            float k = 10.5f + 1.5f * big;
+            for (int i = 3; i >= 1; i--) using (var b = new SolidBrush(Color.FromArgb(28, 0, 0, 0))) g.FillEllipse(b, x - k - i + 1, cy - k - i + 2, 2 * (k + i - 1), 2 * (k + i - 1));
+            using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x - k, cy - k, 2 * k, 2 * k);
+            float r = 5.5f + 2 * big;
+            using (var b = new SolidBrush(At(sky, (shown - Minimum) / Math.Max(1, Maximum - Minimum)))) g.FillEllipse(b, x - r, cy - r, 2 * r, 2 * r);
+            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 1.5f)) g.DrawEllipse(pen, x - k - 2.5f, cy - k - 2.5f, 2 * k + 5, 2 * k + 5);
         }
     }
 
