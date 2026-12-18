@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dazfasta.Dayscape</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Dayscape</name>
+  <summary>Wallpapers that follow the sun</summary>
+  <developer id="io.github.dazfasta"><name>Dazfasta</name></developer>
+  <description>
+    <p>Dayscape turns your desktop into a dynamic wallpaper: bright at noon, warm at sunset, dark at night – with slow, smooth fades in between, worked out for where you live.</p>
+    <p>Use Apple's dynamic wallpapers in full 6K, any .heic or .ddw file, photos of one place at different times, or turn a single photo into a whole day. Every screen gets its own theme and a picture made for its exact size. Works on GNOME and KDE Plasma, lock screen included.</p>
+  </description>
+  <launchable type="desktop-id">io.github.dazfasta.Dayscape.desktop</launchable>
+  <url type="homepage">https://github.com/Dazfasta/dayscape</url>
+  <url type="bugtracker">https://github.com/Dazfasta/dayscape/issues</url>
+  <screenshots>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/Dazfasta/dayscape/main/screenshots/main.png</image></screenshot>
+    <screenshot><image>https://raw.githubusercontent.com/Dazfasta/dayscape/main/screenshots/settings.png</image></screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@"/></releases>
+</component>

@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 – first release
+
+- Wallpapers that follow the sun for your location, with fades of up to an hour.
+- GNOME (native time-based wallpaper) and KDE Plasma (helper with stepped fades), lock screen included.
+- One theme per screen, pictures made for each screen's exact size; follows newly plugged-in screens.
+- Apple's dynamic wallpapers in 6K, downloaded when picked; `.heic`, `.ddw`, own photos, or one photo made dynamic.
+- Double-click a theme to use it, double-click a picture to keep it all day, let go of the slider to stop at a moment.
+- Top-bar icon: Dynamic / Day / Night, Quit.
+- Dark style at night and accent colour from the picture (GNOME).
+- Light/dark look, 8 languages.

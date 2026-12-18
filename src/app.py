@@ -681,7 +681,7 @@ class Window(Adw.ApplicationWindow):
 
     def stop_here(self):
         """You let go of the slider: the wallpaper stays at that moment until you press Now."""
-        if self.follow:
+        if self.follow or not self.c.get("active"):    # off: dragging only looks, it changes nothing
             return False
         sec = int(self.scale.get_value())
         if self.c.get("mode") == "at" and abs(self.c.get("at", -1) - sec) < 60:
@@ -690,8 +690,6 @@ class Window(Adw.ApplicationWindow):
         self.changed()
         self.toast.add_toast(Adw.Toast(title=_("Wallpaper stopped at {} – press Now to follow the sun again").format(hm(sec)),
                                        timeout=3))
-        if not self.c.get("active"):
-            self.activate_dayscape()
         return False
 
     def target_screens(self):

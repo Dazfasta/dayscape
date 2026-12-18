@@ -1,0 +1,27 @@
+name: Packages
+# Builds the .deb and .rpm and attaches them to the release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the packages to
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm file
+      - name: Build
+        run: sh packaging/build.sh dist
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" dist/*.deb dist/*.rpm --clobber
