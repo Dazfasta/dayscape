@@ -446,6 +446,9 @@ class Window(Adw.ApplicationWindow):
                 child.add_controller(click)
                 flow.append(child)
 
+        if self.gallery_pics:
+            threading.Thread(target=self.load_gallery_thumbs, args=(dict(self.gallery_pics),), daemon=True).start()
+
     def gallery_card(self, g):
         pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb", "ds-dim"],
                           overflow=Gtk.Overflow.HIDDEN, width_request=CARD_W, height_request=CARD_H)
@@ -464,19 +467,18 @@ class Window(Adw.ApplicationWindow):
         child.gallery = (g["name"], pic, icon, bar)
         child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(g["count"], g["mb"]) + "\n"
                                + _("Click to download"))
-        if not getattr(self, "_thumbs_loading", False):
-            self._thumbs_loading = True
-            threading.Thread(target=self.load_gallery_thumbs, daemon=True).start()
         return child
 
-    def load_gallery_thumbs(self):
-        for name in list(self.gallery_pics):
+    def load_gallery_thumbs(self, pics):
+        """Fetch the small previews (cached after the first time) and show each as soon as it's here."""
+        def show(pic, path):
+            pic.set_filename(path)
+            return False
+        for name, pic in pics.items():
             try:
-                path = core.gallery_thumb(name)
-                GLib.idle_add(lambda n=name, p=path: n in self.gallery_pics and self.gallery_pics[n].set_filename(p))
+                GLib.idle_add(show, pic, core.gallery_thumb(name))
             except Exception:
                 pass
-        self._thumbs_loading = False
 
     def download(self, child):
         name, pic, icon, bar = child.gallery
