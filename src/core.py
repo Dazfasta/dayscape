@@ -108,7 +108,21 @@ def apple_meta(path):
     return m.group(1).decode(), plistlib.loads(base64.b64decode(m.group(2)))
 
 
-def _finish(dest, name, kind, entries, count, source):
+# Apple's wallpapers by macOS version – recognised by name, so your library sorts itself
+APPLE = [("Sequoia", ["sequoia"]), ("Sonoma", ["sonoma"]), ("Ventura", ["ventura"]), ("Monterey", ["monterey"]),
+         ("Big Sur", ["big sur", "bigsur", "the beach", "the cliffs", "the lake", "the desert", "the valley", "the peak"]),
+         ("Catalina", ["catalina"]), ("Mojave", ["mojave", "solar gradient"])]
+
+
+def category(name, source):
+    n = name.lower()
+    for cat, words in APPLE:
+        if any(w in n for w in words):
+            return "macOS " + cat
+    return {"windd": "WinDynamicDesktop", "photos": "My photos", "one-photo": "My photos"}.get(source, "Community")
+
+
+def _finish(dest, name, kind, entries, count, source, file=None):
     from PIL import Image
     for i in range(count):
         with Image.open(image({"dir": dest}, i)) as im:
@@ -117,7 +131,8 @@ def _finish(dest, name, kind, entries, count, source):
             im.thumbnail((PREVIEW_W, PREVIEW_W), Image.LANCZOS)
             im.save(image({"dir": dest}, i, True), quality=88)
     with open(os.path.join(dest, "theme.json"), "w", encoding="utf-8") as f:
-        json.dump({"name": name, "kind": kind, "entries": entries, "count": count, "source": source}, f, indent=1)
+        json.dump({"name": name, "kind": kind, "entries": entries, "count": count, "source": source,
+                   "category": category(name if not file else os.path.basename(file), source), "file": file}, f, indent=1)
     return os.path.basename(dest)
 
 
@@ -149,7 +164,7 @@ def import_heic(path):
     else:                                       # light / dark only
         ap = p.get("ap", p)
         kind, entries = "solar", [[6, 90, ap["l"]], [-6, 90, ap["d"]], [6, 270, ap["l"]], [-6, 270, ap["d"]]]
-    return _finish(dest, name, "time" if kind == "h24" else "solar", entries, len(files), "apple")
+    return _finish(dest, name, "time" if kind == "h24" else "solar", entries, len(files), "apple", os.path.abspath(path))
 
 
 def import_ddw(path):
@@ -176,7 +191,7 @@ def import_ddw(path):
                 shutil.copyfileobj(src, out)
             idx[num] = k
     entries = {k: [idx[i] for i in l if i in idx] for k, l in lists.items()}
-    return _finish(dest, name, "phases", entries, len(used), "windd")
+    return _finish(dest, name, "phases", entries, len(used), "windd", os.path.abspath(path))
 
 
 PHOTO_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif")
@@ -284,12 +299,13 @@ def find_dynamic(root=None, depth=3):
                 dirs[:] = []
             for f in files:
                 p = os.path.join(dirpath, f)
-                if f.lower().endswith(".heic") and p not in have:
-                    try:
-                        if os.path.getsize(p) > 1_000_000 and apple_meta(p):
-                            out.append(p)
-                    except OSError:
-                        pass
+                if p in have or not f.lower().endswith((".heic", ".ddw")):
+                    continue
+                try:
+                    if f.lower().endswith(".ddw") or (os.path.getsize(p) > 1_000_000 and apple_meta(p)):
+                        out.append(p)
+                except OSError:
+                    pass
     return sorted(out)
 
 

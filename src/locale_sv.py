@@ -99,9 +99,14 @@ T = {
     "Top": "Övre",
     "Bottom": "Nedre",
     "Picture size": "Bildstorlek",
-    "Same as my screens": "Samma som mina skärmar",
+    "Same as my screens": "Som skärmarna",
     "Original (up to 6016 × 6016)": "Original (upp till 6016 × 6016)",
     "Same as your screens is sharpest and lightest": "Samma som skärmarna är skarpast och lättast",
     "How big the wallpaper pictures are made. Bigger than your screens can't look sharper, it only uses more memory – but it's your choice.":
         "Hur stora bakgrundsbilderna görs. Större än skärmarna blir inte skarpare, det tar bara mer minne – men du väljer.",
+    "Add": "Lägg till",
+    "New dynamic wallpaper found: {}": "Ny dynamisk bakgrund hittad: {}",
+    "{} new dynamic wallpapers found on this computer": "{} nya dynamiska bakgrunder hittade på datorn",
+    "Community": "Gemenskapen",
+    "My photos": "Mina foton",
 }

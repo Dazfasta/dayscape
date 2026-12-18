@@ -27,8 +27,6 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-screen { background: none; border-radius: 0; border: 3px solid transparent; padding: 0; min-height: 0; }
 .ds-screen:hover { background: alpha(white, 0.06); }
 .ds-screen.ds-on { border-color: @accent_bg_color; border-radius: 6px; }
-.ds-screen.ds-first.ds-on { border-radius: 18px 6px 6px 18px; }
-.ds-screen.ds-last.ds-on { border-radius: 6px 18px 18px 6px; }
 .ds-tag { padding: 4px 10px; border-radius: 99px; font-weight: 700; }
 .ds-on .ds-tag { background: @accent_bg_color; color: @accent_fg_color; }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
@@ -53,7 +51,8 @@ class Preview(Gtk.Picture):
     def do_measure(self, orientation, for_size):
         if orientation == Gtk.Orientation.HORIZONTAL:     # never taller than 420 px: tall setups get narrower
             return 160, round(420 * self.ratio), -1, -1
-        h = round((for_size if for_size > 0 else 1000) / self.ratio)
+        w = for_size if for_size > 0 else round(420 * self.ratio)
+        h = min(round(w / self.ratio), 440)
         return h, h, -1, -1
 
 
@@ -102,6 +101,11 @@ class Window(Adw.ApplicationWindow):
         self.use.connect("clicked", lambda *_a: self.activate_dayscape())
         hb.pack_end(self.use)
         tv.add_top_bar(hb)
+        self.banner = Adw.Banner(button_label=_("Add"))
+        self.banner.connect("button-clicked", lambda b: (b.set_revealed(False), self.import_paths(self._new)))
+        tv.add_top_bar(self.banner)
+        self._new = []
+        self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
         for name, fn in (("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one), ("more", self.on_more),
                          ("off", self.on_off), ("about", self.on_about)):
@@ -136,24 +140,20 @@ class Window(Adw.ApplicationWindow):
         pill.append(self.when)
         # one clickable area per screen, laid over the preview – click a screen to choose its theme
         self.screen_btns = []
-        lay = self.layout()
-        if len(self.scr) > 1 and lay:
-            row_s = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL if lay == "row" else Gtk.Orientation.VERTICAL,
-                            homogeneous=len({(s["w"], s["h"]) for s in self.scr}) == 1)
+        # one clickable frame per screen, placed exactly where that screen is in the preview
+        self.screen_btns = []
+        if len(self.scr) > 1:
             for i, sc in enumerate(self.scr):
-                b = Gtk.Button(css_classes=["ds-screen"], hexpand=True, vexpand=True,
+                b = Gtk.Button(css_classes=["ds-screen"],
                                tooltip_text=self.screen_info(i) + "\n" + _("Click to choose a theme just for this screen"))
-                if lay == "row" and i == 0:
-                    b.add_css_class("ds-first")
-                if lay == "row" and i == len(self.scr) - 1:
-                    b.add_css_class("ds-last")
+                b.idx = i
                 tag = Gtk.Label(label=self.screen_name(i), css_classes=["osd", "ds-tag"],
-                                halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=12, margin_end=12)
+                                halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=10, margin_end=10)
                 b.set_child(tag)
                 b.connect("clicked", lambda _b, i=i: self.choose_target(i))
-                row_s.append(b)
+                ov.add_overlay(b)
                 self.screen_btns.append(b)
-            ov.add_overlay(row_s)
+            ov.connect("get-child-position", self.place_screen)
         ov.add_overlay(pill)
         box.append(ov)
 
@@ -188,10 +188,8 @@ class Window(Adw.ApplicationWindow):
         self.target_box.set_visible(len(self.scr) > 1)
         box.append(self.target_box)
 
-        self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
-                                max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
-        self.flow.connect("child-activated", self.on_card)
-        box.append(self.flow)
+        self.cats = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)    # one row of cards per category
+        box.append(self.cats)
 
         g = Adw.PreferencesGroup(title=_("Settings"))
         self.loc_row = Adw.ActionRow(title="", subtitle="")
@@ -270,6 +268,22 @@ class Window(Adw.ApplicationWindow):
         self.fill_cards(ts)
         self.refresh_state()
 
+    def look_for_new(self):
+        """New dynamic wallpapers in Downloads or Pictures (e.g. just downloaded in the browser)."""
+        if not core.themes():
+            return
+        def work():
+            new = core.find_dynamic()
+            GLib.idle_add(show, new)
+
+        def show(new):
+            self._new = new
+            if new:
+                self.banner.set_title(_("New dynamic wallpaper found: {}").format(os.path.basename(new[0])) if len(new) == 1
+                                      else _("{} new dynamic wallpapers found on this computer").format(len(new)))
+            self.banner.set_revealed(bool(new))
+        threading.Thread(target=work, daemon=True).start()
+
     def refresh_state(self):
         loc = self.c["location"]
         day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -296,26 +310,42 @@ class Window(Adw.ApplicationWindow):
         else:
             self.show_at(self.scale.get_value())
 
+    ORDER = ["macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey", "macOS Big Sur", "macOS Catalina",
+             "macOS Mojave", "Community", "WinDynamicDesktop", "My photos"]
+
     def fill_cards(self, ts):
-        while (ch := self.flow.get_first_child()) is not None:
-            self.flow.remove(ch)
+        while (ch := self.cats.get_first_child()) is not None:
+            self.cats.remove(ch)
+        self.flows = []
         now = sun.now()
         kinds = {"solar": _("follows the sun"), "time": _("follows the clock"), "phases": _("sunrise, day, sunset, night")}
+        groups = {}
         for t in ts:
-            i = core.pick(t, now, self.c["location"])
-            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
-                              width_request=CARD_W, height_request=CARD_H)
-            pic.set_filename(core.image(t, i, True))
-            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            v.append(pic)
-            v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
-            child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
-            child.tid = t["id"]
-            child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n" + _("Right-click to remove"))
-            click = Gtk.GestureClick(button=3)
-            click.connect("pressed", lambda g, _n, x, y, t=t, ch=child: self.card_menu(ch, t, x, y))
-            child.add_controller(click)
-            self.flow.append(child)
+            groups.setdefault(t.get("category") or core.category(t["name"], t.get("source")), []).append(t)
+        order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
+        for cat in order:
+            if len(groups) > 1:
+                self.cats.append(Gtk.Label(label=_(cat), xalign=0, css_classes=["title-4"], margin_top=6))
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
+                               max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
+            flow.connect("child-activated", self.on_card)
+            self.flows.append(flow)
+            self.cats.append(flow)
+            for t in groups[cat]:
+                i = core.pick(t, now, self.c["location"])
+                pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
+                                  width_request=CARD_W, height_request=CARD_H)
+                pic.set_filename(core.image(t, i, True))
+                v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                v.append(pic)
+                v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
+                child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
+                child.tid = t["id"]
+                child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n" + _("Right-click to remove"))
+                click = Gtk.GestureClick(button=3)
+                click.connect("pressed", lambda g, _n, x, y, t=t, ch=child: self.card_menu(ch, t, x, y))
+                child.add_controller(click)
+                flow.append(child)
 
     def current_for_target(self):
         if self.c.get("same", True) or len(self.scr) < 2:
@@ -324,11 +354,13 @@ class Window(Adw.ApplicationWindow):
 
     def select_card(self):
         want = self.current_for_target()
-        ch = self.flow.get_first_child()
-        while ch:
-            if getattr(ch, "tid", None) == want:
-                self.flow.select_child(ch)
-            ch = ch.get_next_sibling()
+        for flow in getattr(self, "flows", []):
+            flow.unselect_all()
+            ch = flow.get_first_child()
+            while ch:
+                if getattr(ch, "tid", None) == want:
+                    flow.select_child(ch)
+                ch = ch.get_next_sibling()
 
     # ---------- preview ----------
     def frame(self, key):
@@ -415,6 +447,20 @@ class Window(Adw.ApplicationWindow):
         return True
 
     # ---------- actions ----------
+    def place_screen(self, ov, w, r):
+        if not hasattr(w, "idx"):
+            return False
+        x0, y0 = min(s["x"] for s in self.scr), min(s["y"] for s in self.scr)
+        W = max(s["x"] + s["w"] for s in self.scr) - x0
+        H = max(s["y"] + s["h"] for s in self.scr) - y0
+        pw, ph = self.picture.get_width(), self.picture.get_height()
+        f = max(pw / W, ph / H)                          # the preview covers its box like the picture does
+        ox, oy = (pw - W * f) / 2, (ph - H * f) / 2
+        s = self.scr[w.idx]
+        r.x, r.y = round(ox + (s["x"] - x0) * f), round(oy + (s["y"] - y0) * f)
+        r.width, r.height = max(1, round(s["w"] * f)), max(1, round(s["h"] * f))
+        return True
+
     def layout(self):
         """'row' (side by side), 'column' (stacked) or None (anything else)."""
         if len({s["y"] for s in self.scr}) == 1:
