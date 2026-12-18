@@ -29,6 +29,9 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-screen.ds-on { border-color: @accent_bg_color; border-radius: 6px; }
 .ds-tag { padding: 4px 10px; border-radius: 99px; font-weight: 700; }
 .ds-on .ds-tag { background: @accent_bg_color; color: @accent_fg_color; }
+.ds-frame { padding: 3px; border-radius: 10px; background: none; }
+.ds-frame picture { border-radius: 8px; }
+.ds-frame.ds-on { box-shadow: 0 0 0 3px @accent_color; }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
 .ds-scale trough { min-height: 8px; border-radius: 4px;
   background-image: linear-gradient(to right, #0d1b3d, #23305e 22%, #e98a5a 34%, #8cc4f0 45%, #8cc4f0 55%,
@@ -176,6 +179,12 @@ class Window(Adw.ApplicationWindow):
         row.append(self.scale)
         box.append(row)
 
+        # every picture in the chosen theme, with the time it shows today – click one to jump there
+        self.strip = Gtk.Box(spacing=8)
+        self.strip_sw = Gtk.ScrolledWindow(child=self.strip, vscrollbar_policy=Gtk.PolicyType.NEVER,
+                                           propagate_natural_height=True)
+        box.append(self.strip_sw)
+
         # who the theme cards choose for: every screen, or one of them
         self.target_box = Gtk.Box(spacing=12)
         self.target_box.append(Gtk.Label(label=_("Theme for:"), css_classes=["heading"]))
@@ -310,6 +319,7 @@ class Window(Adw.ApplicationWindow):
         self.use.set_visible(not self.c.get("active"))
         self.wtitle.set_subtitle(_("On · follows the sun in {}").format(loc["name"]) if self.c.get("active") else "")
         self.select_card()
+        self.fill_strip()
         self.segs = core.timeline(self.c, self.scr, day0)
         self.frames.clear()
         threading.Thread(target=self.warm, args=(list(self.segs),), daemon=True).start()
@@ -320,6 +330,54 @@ class Window(Adw.ApplicationWindow):
 
     ORDER = ["macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey", "macOS Big Sur", "macOS Catalina",
              "macOS Mojave", "Community", "WinDynamicDesktop", "My photos"]
+
+    def fill_strip(self):
+        while (ch := self.strip.get_first_child()) is not None:
+            self.strip.remove(ch)
+        self.strip_btns = []
+        t = core.theme(self.current_for_target() or "")
+        if not t:
+            return
+        loc = self.c["location"]
+        day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        times = core._sun_times(day0, loc)
+        first = {}
+        for m in range(0, 24 * 60, 2):
+            i = core.pick(t, day0 + timedelta(minutes=m), loc, times)
+            first.setdefault(i, m * 60)
+        order = sorted(range(t["count"]), key=lambda i: (i not in first, first.get(i, 0)))
+        for i in order:
+            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, width_request=112, height_request=63,
+                              overflow=Gtk.Overflow.HIDDEN)
+            pic.set_filename(core.image(t, i, True))
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            v.append(pic)
+            shown = i in first
+            v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not today"),
+                               css_classes=["caption"] + ([] if shown else ["dim-label"])))
+            b = Gtk.Button(child=v, css_classes=["ds-frame", "flat"],
+                           tooltip_text=_("Shown from {} today – click to see it").format(hm(first[i])) if shown
+                           else _("The sun doesn't get there today at your place – it shows in other seasons"))
+            b.idx, b.at = i, first.get(i)
+            if shown:
+                b.connect("clicked", lambda _b, at=first[i]: self.jump(at))
+            else:
+                b.set_sensitive(True)
+            self.strip.append(b)
+            self.strip_btns.append(b)
+
+    def jump(self, sec):
+        self.follow = False
+        self.scale.set_value(sec + 60)
+
+    def mark_strip(self, key):
+        """Ring the picture that's on screen at the slider's time."""
+        if not key or not getattr(self, "strip_btns", None):
+            return
+        tid = self.current_for_target()
+        cur = next((i for t_, i in key if t_ == tid), None)
+        for b in self.strip_btns:
+            (b.add_css_class if b.idx == cur else b.remove_css_class)("ds-on")
 
     def fill_cards(self, ts):
         while (ch := self.cats.get_first_child()) is not None:
@@ -426,6 +484,7 @@ class Window(Adw.ApplicationWindow):
         self.when.set_label(mood + (" · " + _("now") if self.follow else ""))
         if a is None:
             return
+        self.mark_strip(b if b is not None and f > 0.5 else a)
         try:
             im = self.frame(a)
             if b is not None and f > 0.01:
@@ -524,6 +583,8 @@ class Window(Adw.ApplicationWindow):
         else:
             self.show_target()
             self.select_card()
+            self.fill_strip()
+            self.show_at(self.scale.get_value())
 
     def show_target(self):
         same = self.c.get("same", True) or len(self.scr) < 2

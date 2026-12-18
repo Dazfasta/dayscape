@@ -111,4 +111,7 @@ T = {
     "Set Up Wallpapers": "Ställ in bakgrunder",
     "Adds the dynamic wallpapers already on this computer": "Lägger till de dynamiska bakgrunder som redan finns på datorn",
     "Built-in screen": "Inbyggd skärm",
+    "Not today": "Inte i dag",
+    "Shown from {} today – click to see it": "Visas från {} i dag – klicka för att se den",
+    "The sun doesn't get there today at your place – it shows in other seasons": "Solen kommer inte dit i dag där du bor – bilden visas andra årstider",
 }
