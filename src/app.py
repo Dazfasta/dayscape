@@ -375,6 +375,7 @@ class Window(Adw.ApplicationWindow):
             i = core.pick(t, day0 + timedelta(minutes=m), loc, times)
             first.setdefault(i, m * 60)
         order = sorted(range(t["count"]), key=lambda i: (i not in first, first.get(i, 0)))
+        top = max(sun.position(day0 + timedelta(minutes=m), loc["lat"], loc["lon"])[0] for m in range(0, 1440, 10))
         for i in order:
             pic = Preview(16 / 9, content_fit=Gtk.ContentFit.COVER, overflow=Gtk.Overflow.HIDDEN)
             pic.max_h = 63
@@ -382,10 +383,12 @@ class Window(Adw.ApplicationWindow):
             v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             v.append(pic)
             shown = i in first
-            v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not today"),
+            summer = not shown and t["kind"] == "solar" and any(e[2] == i and e[0] > top for e in t["entries"])
+            v.append(Gtk.Label(label=hm(first[i]) if shown else _("Summer") if summer else _("Not today"),
                                css_classes=["caption"] + ([] if shown else ["dim-label"])))
             b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3,
                         tooltip_text=_("Shown from {} today").format(hm(first[i])) if shown
+                        else _("Shown when the sun is high – in summer at your place") if summer
                         else _("The sun doesn't get there today at your place – it shows in other seasons"))
             b.append(v)
             b.idx = i
