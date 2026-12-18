@@ -32,6 +32,9 @@ def load():
     c.setdefault("smooth", True)
     c.setdefault("same", True)
     c.setdefault("screens", {})
+    if c.get("mode") == "fixed":                 # older setting: one picture for every screen
+        c["mode"] = "dynamic"
+        c.pop("fixed", None)
     if "location" not in c:
         c["location"] = guess_location()
     return c
@@ -608,10 +611,12 @@ def timeline(c, scr, day0):
     if not all(ts):
         return []
     times = _sun_times(day0, loc)
+    locks = c.get("locks") or {}                 # screen -> [theme, picture]: that screen keeps one picture
+    held = [locks.get(s["name"]) if (locks.get(s["name"]) or [None])[0] == t["id"] else None for s, t in zip(scr, ts)]
     segs = []
     for m in range(0, 24 * 60, 2):
         when = day0 + timedelta(minutes=m)
-        key = tuple((t["id"], pick(t, when, loc, times)) for t in ts)
+        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times)) for t, h in zip(ts, held))
         if not segs or segs[-1][1] != key:
             segs.append((m * 60, key))
     # a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
@@ -654,9 +659,6 @@ def locked_key(c, key):
     if mode == "day" or mode == "night":
         k = 0 if mode == "day" else 1
         return tuple((tid, day_night(theme(tid))[k]) for tid, _i in key)
-    if mode == "fixed":
-        fx = c.get("fixed") or {}
-        return tuple((tid, fx.get(tid, day_night(theme(tid))[0])) for tid, _i in key)
     return None
 
 

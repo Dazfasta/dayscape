@@ -353,7 +353,7 @@ class Window(Adw.ApplicationWindow):
                                      else _("Pick a theme and press “Use as wallpaper”"))
         self.select_card()
         self.fill_strip()
-        locked = self.c.get("mode", "dynamic") != "dynamic"
+        locked = self.c.get("mode", "dynamic") != "dynamic" or self.locked_here()
         self.now_btn.set_tooltip_text(_("Back to now – the wallpaper follows the sun again") if locked
                                       else _("Back to the time right now"))
         if self.c.get("mode") == "at":
@@ -596,6 +596,8 @@ class Window(Adw.ApplicationWindow):
         else:
             mood = _("Night")
         mode = self.c.get("mode", "dynamic")
+        if mode == "dynamic" and self.locked_here():
+            mood = _("Locked picture")
         if mode != "dynamic":
             mood = {"day": _("Locked: day"), "night": _("Locked: night"), "at": _("Stopped here")}.get(mode, _("Locked picture"))
         self.when.set_label(mood + (" · " + _("now") if self.follow and mode == "dynamic" else ""))
@@ -625,10 +627,17 @@ class Window(Adw.ApplicationWindow):
         self._stop_timer = None
         return self.stop_here()
 
+    def locked_here(self):
+        locks = self.c.get("locks") or {}
+        return any(n in locks for n in self.target_screens())
+
     def on_now(self):
-        """'Now' – or, while one picture is locked, 'Dynamic': back to following the sun."""
-        if self.c.get("mode", "dynamic") != "dynamic":
+        """Back to now: the chosen screen(s) follow the sun again."""
+        locks = self.c.get("locks") or {}
+        if self.c.get("mode", "dynamic") != "dynamic" or self.locked_here():
             self.c["mode"] = "dynamic"
+            for n in self.target_screens():
+                locks.pop(n, None)
             self.changed()
             self.toast.add_toast(Adw.Toast(title=_("Dynamic again – follows the sun"), timeout=2))
         self.go_now()
@@ -648,10 +657,19 @@ class Window(Adw.ApplicationWindow):
             self.activate_dayscape()
         return False
 
+    def target_screens(self):
+        """The screens the chooser points at: all of them, or the one picked."""
+        if self.c.get("same", True) or len(self.scr) < 2:
+            return [s["name"] for s in self.scr]
+        return [self.scr[self.target]["name"]]
+
     def lock_picture(self, tid, idx):
-        """Double-click in the strip: this one picture, all day."""
-        self.c["mode"] = "fixed"
-        self.c["fixed"] = {tid: idx}
+        """Double-click in the strip: this one picture, all day – on the chosen screen(s) only."""
+        locks = self.c.setdefault("locks", {})
+        for n in self.target_screens():
+            locks[n] = [tid, idx]
+        if self.c.get("mode", "dynamic") != "dynamic":
+            self.c["mode"] = "dynamic"
         self.changed()
         self.toast.add_toast(Adw.Toast(title=_("Locked to this picture – press Now to follow the sun again"), timeout=4))
         if not self.c.get("active"):
