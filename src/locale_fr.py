@@ -14,7 +14,6 @@ T = {
     "The time you're looking at, and what the sky is doing then": "L'heure que tu regardes, et l'aspect du ciel à ce moment",
     "Click to choose a theme just for this screen": "Clique pour choisir un thème rien que pour cet écran",
     "Now": "Maintenant",
-    "Back to the time right now": "Revenir à l'heure actuelle",
     "Drag to watch your day go by – let go and the wallpaper stays at that moment": "Fais glisser pour voir passer ta journée – relâche et le fond reste à ce moment",
     "Every picture in this theme and when it appears today. The ringed one is on screen.": "Toutes les images de ce thème et quand elles apparaissent aujourd'hui. Celle entourée est à l'écran.",
     "Theme for:": "Thème pour :",
@@ -186,4 +185,6 @@ T = {
     'Looking…': 'Recherche…',
     'You have the latest version': 'Vous avez la dernière version',
     'No answer – check your internet': 'Pas de réponse – vérifiez internet',
+    "Automatic": 'Automatique',
+    'Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time.': 'Suit l’heure actuelle : le curseur et l’image avancent avec l’horloge. Cliquez pour revenir ici après avoir regardé une autre heure.',
 }

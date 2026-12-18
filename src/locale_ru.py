@@ -14,7 +14,6 @@ T = {
     "The time you're looking at, and what the sky is doing then": "Время, которое вы смотрите, и каким тогда будет небо",
     "Click to choose a theme just for this screen": "Нажмите, чтобы выбрать тему только для этого экрана",
     "Now": "Сейчас",
-    "Back to the time right now": "Вернуться к текущему времени",
     "Drag to watch your day go by – let go and the wallpaper stays at that moment": "Потяните, чтобы увидеть, как проходит день, – отпустите, и обои останутся в этом моменте",
     "Every picture in this theme and when it appears today. The ringed one is on screen.": "Все изображения этой темы и когда они появляются сегодня. Обведённое сейчас на экране.",
     "Theme for:": "Тема для:",
@@ -186,4 +185,6 @@ T = {
     'Looking…': 'Поиск…',
     'You have the latest version': 'У вас последняя версия',
     'No answer – check your internet': 'Нет ответа – проверьте интернет',
+    "Automatic": 'Автоматически',
+    'Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time.': 'Следует за текущим временем: ползунок и картинка движутся вместе с часами. Нажмите, чтобы вернуться сюда после просмотра другого времени.',
 }

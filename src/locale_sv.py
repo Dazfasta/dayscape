@@ -8,7 +8,6 @@ T = {
     "Adding…": "Lägger till…",
     "Another app changes your wallpaper too": "En annan app byter också din bakgrund",
     "Apps turn dark at sunset and light at sunrise": "Apparna blir mörka vid solnedgång och ljusa vid soluppgång",
-    "Back to the time right now": "Tillbaka till just nu",
     "Buttons and highlights match your wallpaper": "Knappar och markeringar matchar bakgrunden",
     "Cancel": "Avbryt",
     "Change": "Ändra",
@@ -215,4 +214,6 @@ T = {
     'Looking…': 'Letar…',
     'You have the latest version': 'Du har senaste versionen',
     'No answer – check your internet': 'Inget svar – kolla internet',
+    "Automatic": 'Automatiskt',
+    'Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time.': 'Följer tiden just nu: reglaget och bilden rör sig med klockan. Klicka för att komma tillbaka hit när du har tittat på en annan tid.',
 }

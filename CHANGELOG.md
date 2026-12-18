@@ -8,6 +8,7 @@
 - Windows: the previews of themes you hadn't downloaded could be blank every time but the first – fixed
 - **Update from Settings:** one button that looks for a new version, downloads it and restarts Dayscape (Windows and Linux)
 - Windows: the time slider shows the colours of the sky from your sunrise to your sunset, and the knob glides
+- The **Now** button is called **Automatic**, and explains itself when you point at it
 - Windows: looks for a new version every time it starts and every few hours, instead of once a day
 
 ## 0.1.4

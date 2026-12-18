@@ -1644,9 +1644,9 @@ namespace Dayscape
             preview.BackColor = BackColor;
             tip.SetToolTip(preview, T.R("Your desktop at the time below"));
 
-            now.Text = T.R("Now"); now.Fit();
+            now.Text = T.R("Automatic"); now.Fit();
             now.Click += (s, a_) => { following = true; UpdatePreview(); };
-            tip.SetToolTip(now, T.R("Back to now"));
+            tip.SetToolTip(now, T.R("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."));
             slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.SmallChange = 15; slider.LargeChange = 60;
             slider.Scroll += (s, a_) => { following = false; UpdatePreview(); };
             tip.SetToolTip(slider, T.R("Drag to see the day – your wallpaper isn't changed"));

@@ -178,8 +178,8 @@ class Window(Adw.ApplicationWindow):
         box.append(ov)
 
         row = Gtk.Box(spacing=12)
-        self.now_btn = Gtk.Button(label=_("Now"), css_classes=["pill"], valign=Gtk.Align.CENTER,
-                                  tooltip_text=_("Back to the time right now"))
+        self.now_btn = Gtk.Button(label=_("Automatic"), css_classes=["pill"], valign=Gtk.Align.CENTER,
+                                  tooltip_text=_("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."))
         self.now_btn.connect("clicked", lambda *_a: self.on_now())
         row.append(self.now_btn)
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 86399, 60)
@@ -415,7 +415,7 @@ class Window(Adw.ApplicationWindow):
         self.fill_strip()
         locked = self.c.get("mode", "dynamic") != "dynamic" or self.locked_here()
         self.now_btn.set_tooltip_text(_("Back to now – the wallpaper follows the sun again") if locked
-                                      else _("Back to the time right now"))
+                                      else _("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."))
         if self.c.get("mode") == "at":
             self.follow = False
         self.segs = core.timeline(self.c, self.scr, day0)
