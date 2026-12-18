@@ -10,7 +10,8 @@ from i18n import _
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, GLib, Gtk
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk
 try:
     gi.require_version("AyatanaAppIndicator3", "0.1")
     from gi.repository import AyatanaAppIndicator3 as AI
@@ -70,6 +71,40 @@ class Tray(Gtk.Application):
         Gio.bus_get_sync(Gio.BusType.SESSION).signal_subscribe(
             "org.gnome.Mutter.DisplayConfig", "org.gnome.Mutter.DisplayConfig", "MonitorsChanged",
             "/org/gnome/Mutter/DisplayConfig", None, Gio.DBusSignalFlags.NONE, self.on_monitors)
+        Gdk.Screen.get_default().connect("monitors-changed", self.on_monitors)     # any desktop (Plasma too)
+        if core.desktop() == "kde":
+            import kde
+            self.kde, self._kde_timer, self._shown = kde, None, None
+            self.pmon = Gio.File.new_for_path(kde.PLAN).monitor_file(Gio.FileMonitorFlags.NONE, None)
+            self.pmon.connect("changed", lambda *_a: GLib.timeout_add(300, self.kde_tick))
+            self.kde_tick()
+
+    def kde_tick(self):
+        """Plasma: show the picture for right now, then sleep until the next change."""
+        k = self.kde
+        if self._kde_timer:
+            GLib.source_remove(self._kde_timer)
+            self._kde_timer = None
+        plan = k.load_plan()
+        if not plan:
+            return False
+        n = core.sun.now()
+        sec = n.hour * 3600 + n.minute * 60 + n.second
+        want = k.wanted(plan, sec)
+        if want != self._shown:
+            try:
+                c = core.load()
+                files = k.files_for(plan, want, c)
+                k.set_images(files)
+                if plan.get("lock", True):
+                    k.set_lock(next(iter(files.values())))
+                self._shown = want
+            except Exception as e:
+                print("dayscape:", e, file=sys.stderr)
+        wait = k.next_change(plan, sec)
+        if wait:
+            self._kde_timer = GLib.timeout_add_seconds(max(5, int(wait)), self.kde_tick)
+        return False
 
     @staticmethod
     def shape():

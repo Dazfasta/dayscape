@@ -240,7 +240,7 @@ class Window(Adw.ApplicationWindow):
         g.add(self.loc_row)
 
         def switch(key, title, sub, tip):
-            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray"))))
+            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen"))))
             r.set_tooltip_text(tip)
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
@@ -251,8 +251,16 @@ class Window(Adw.ApplicationWindow):
                _("A small icon to switch the wallpaper quickly. Quit there turns Dayscape off."))
         switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
                _("Each day another of your themes – the same one all day"))
-        switch("dark_night", _("Dark style at night"), _("Apps turn dark at sunset and light at sunrise"),
-               _("Switches GNOME's light and dark style with the sun"))
+        if core.desktop() == "kde":
+            switch("lockscreen", _("Lock screen too"), _("The lock screen shows the same picture"),
+                   _("Plasma's lock screen follows the sun with your desktop"))
+        else:
+            lr = Adw.ActionRow(title=_("Lock screen"), subtitle=_("Follows your wallpaper automatically"),
+                               tooltip_text=_("GNOME shows your wallpaper, softly blurred, behind the lock screen"))
+            lr.add_prefix(Gtk.Image(icon_name="system-lock-screen-symbolic"))
+            g.add(lr)
+            switch("dark_night", _("Dark style at night"), _("Apps turn dark at sunset and light at sunrise"),
+                   _("Switches GNOME's light and dark style with the sun"))
         sizes = [_("Same as my screens"), "1080p", "1440p", "4K", "5K", _("Original (up to 6016 × 6016)")]
         qrow = Adw.ComboRow(title=_("Picture size"), subtitle=_("Same as your screens is sharpest and lightest"),
                             model=Gtk.StringList.new(sizes))
@@ -262,7 +270,7 @@ class Window(Adw.ApplicationWindow):
         qrow.set_selected(core.QUALITY.index(q) if q in core.QUALITY else 0)
         qrow.connect("notify::selected", lambda r, _p: self.set_opt("quality", core.QUALITY[r.get_selected()]))
         g.add(qrow)
-        if "accent-color" in core._gs("list-keys", core.IFACE).split():
+        if core.desktop() == "gnome" and "accent-color" in core._gs("list-keys", core.IFACE).split():
             switch("accent", _("Accent colour from the picture"), _("Buttons and highlights match your wallpaper"),
                    _("Picks the GNOME accent colour closest to the picture shown"))
         sbox.append(g)

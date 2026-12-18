@@ -552,6 +552,11 @@ def pick(t, when, loc, times=None):
 
 def screens():
     """Your monitors from GNOME: [{name, x, y, w, h}] in pixels, left to right."""
+    if desktop() == "kde":
+        import kde
+        got = kde.screens()
+        if got:
+            return got
     try:
         from gi.repository import Gio, GLib
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -687,6 +692,23 @@ def scale_for(c, scr, key):
     return max(0.25, min(f, 16384 / W))          # smaller saves memory on slow PCs; never past what GPUs can load
 
 
+def desktop():
+    """'kde' on Plasma, else 'gnome' (GNOME and the desktops built on it)."""
+    return "kde" if "KDE" in (os.environ.get("XDG_CURRENT_DESKTOP") or "").upper() else "gnome"
+
+
+def blend_file(pa, pb, f):
+    """An in-between picture of two frames (f = 0…1), kept next to them."""
+    from PIL import Image
+    q = round(f * 50)
+    out = pa[:-4] + f"-{hashlib.sha1(pb.encode()).hexdigest()[:6]}-{q}.jpg"
+    if not os.path.exists(out):
+        with Image.open(pa) as ia, Image.open(pb) as ib:
+            Image.blend(ia, ib, q / 50).save(out + ".tmp.jpg", quality=95, subsampling=0)
+        os.replace(out + ".tmp.jpg", out)
+    return out
+
+
 def frame_path(key, scr, f=1.0):
     geo = [[s["x"], s["y"], s["w"], s["h"], round(f, 3)] for s in scr]
     h = hashlib.sha1(json.dumps([key, geo]).encode()).hexdigest()[:16]
@@ -778,6 +800,8 @@ def apply(c=None, progress=None):
     lk = locked_key(c, segs[0][1])
     if lk:                                       # one picture all day: Day, Night, or one you double-clicked
         segs = [(0, lk)]
+    if desktop() == "kde":
+        return _apply_kde(c, segs, scr, day0)
     if c.get("mode") != "at" and len(segs) > 1:
         # show the picture for right now at once; the rest of the day is made just after
         sec = sun.now().hour * 3600 + sun.now().minute * 60
@@ -788,13 +812,7 @@ def apply(c=None, progress=None):
         a, b, f = blend(segs, c.get("at", 43200), c.get("smooth", True))
         pa = ensure_frame(a, scr, c)
         if b is not None and 0.02 < f < 0.98:
-            from PIL import Image
-            pb = ensure_frame(b, scr, c)
-            out = pa[:-4] + f"-{hashlib.sha1(pb.encode()).hexdigest()[:6]}-{round(f * 50)}.jpg"
-            if not os.path.exists(out):
-                with Image.open(pa) as ia, Image.open(pb) as ib:
-                    Image.blend(ia, ib, round(f * 50) / 50).save(out, quality=98, subsampling=0)
-            pa = out
+            pa = blend_file(pa, ensure_frame(b, scr, c), f)
         xml, files = f"<background><static><duration>86400</duration><file>{pa}</file></static></background>", [pa]
     else:
         xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
@@ -807,6 +825,31 @@ def apply(c=None, progress=None):
     _extras(c, day0, segs, scr, files)
     tray(True)                                   # the helper: top-bar icon (if wanted) + follows new screens
     return len(files)
+
+
+def _apply_kde(c, segs, scr, day0):
+    """Plasma: make the pictures, leave the day's plan; the helper shows them at the right moments."""
+    import kde
+    if not c.get("active"):
+        try:
+            c["previous_kde"] = kde.read_images()
+            c["previous_lock"] = kde.lock_image()
+        except Exception:
+            pass
+    at = c.get("at", 43200) if c.get("mode") == "at" else None
+    files = kde.write_plan(c, segs, scr, day0, at)
+    plan = kde.load_plan()
+    now = sun.now()
+    shown = kde.files_for(plan, kde.wanted(plan, now.hour * 3600 + now.minute * 60 + now.second), c)
+    kde.set_images(shown)                        # right away – the helper takes over from here
+    if c.get("lockscreen", True):
+        kde.set_lock(next(iter(shown.values())))
+    c["active"] = True
+    save(c)
+    _tidy(keep=set(files) | set(shown.values()))
+    _timer(True)
+    tray(True)
+    return len({f for f in files})
 
 
 # ---------- extras: dark style at night, accent colour from the picture ----------
@@ -898,8 +941,17 @@ def _set_uri(path, c):
 
 def turn_off(c=None):
     c = c or load()
+    if desktop() == "kde":
+        import kde
+        try:
+            kde.restore(c.pop("previous_kde", None))
+            lock = c.pop("previous_lock", None)
+            kde.set_lock(lock.replace("file://", "") if lock else None)
+            os.remove(kde.PLAN)
+        except Exception:
+            pass
     prev = c.get("previous") or {}
-    for k in ("picture-options", "picture-uri", "picture-uri-dark"):
+    for k in ("picture-options", "picture-uri", "picture-uri-dark") if desktop() == "gnome" else ():
         v = prev.get(k)
         subprocess.run(["gsettings", "reset", BG, k] if not v else ["gsettings", "set", BG, k, v.strip("'")])
     c["active"] = False

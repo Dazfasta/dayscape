@@ -180,4 +180,10 @@ T = {
     "The language of this app and its top-bar icon": "Språket i appen och ikonen i systemfältet",
     "Restart the app to change language": "Starta om appen för att byta språk",
     "Restart": "Starta om",
+    "Lock screen too": "Låsskärmen också",
+    "The lock screen shows the same picture": "Låsskärmen visar samma bild",
+    "Plasma"s lock screen follows the sun with your desktop": "Plasmas låsskärm följer solen precis som skrivbordet",
+    "Lock screen": "Låsskärm",
+    "Follows your wallpaper automatically": "Följer din bakgrund automatiskt",
+    "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME visar din bakgrund, lätt suddig, bakom låsskärmen",
 }
