@@ -114,4 +114,18 @@ T = {
     "Not today": "Inte i dag",
     "Shown from {} today": "Visas från {} i dag",
     "The sun doesn't get there today at your place – it shows in other seasons": "Solen kommer inte dit i dag där du bor – bilden visas andra årstider",
+    "Apple wallpapers in 6K…": "Apples bakgrunder i 6K…",
+    "Apple wallpapers in 6K": "Apples bakgrunder i 6K",
+    "Get Apple wallpapers in 6K…": "Hämta Apples bakgrunder i 6K…",
+    "Mojave, Catalina, Big Sur … Tahoe – downloaded when you pick one": "Mojave, Catalina, Big Sur … Tahoe – hämtas när du väljer",
+    "Light by day, dark by night, fading at sunrise and sunset. Downloaded from {} when you pick one.":
+        "Ljus på dagen, mörk på natten, tonar vid soluppgång och solnedgång. Hämtas från {} när du väljer en.",
+    "{} pictures · 6K · {} MB": "{} bilder · 6K · {} MB",
+    "Added": "Tillagd",
+    "Get": "Hämta",
+    "Already in your themes": "Finns redan bland dina teman",
+    "Download and add this theme": "Ladda ner och lägg till temat",
+    "Try again": "Försök igen",
+    "Couldn't download {}: {}": "Kunde inte hämta {}: {}",
+    "macOS Tahoe": "macOS Tahoe",
 }

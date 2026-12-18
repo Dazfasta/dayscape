@@ -110,7 +110,7 @@ def apple_meta(path):
 
 
 # Apple's wallpapers by macOS version – recognised by name, so your library sorts itself
-APPLE = [("Sequoia", ["sequoia"]), ("Sonoma", ["sonoma"]), ("Ventura", ["ventura"]), ("Monterey", ["monterey"]),
+APPLE = [("Tahoe", ["tahoe"]), ("Sequoia", ["sequoia"]), ("Sonoma", ["sonoma"]), ("Ventura", ["ventura"]), ("Monterey", ["monterey"]),
          ("Big Sur", ["big sur", "bigsur", "the beach", "the cliffs", "the lake", "the desert", "the valley", "the peak"]),
          ("Catalina", ["catalina"]), ("Mojave", ["mojave", "solar gradient"])]
 
@@ -231,7 +231,19 @@ def _taken(path):
         return None
 
 
-def import_photos(paths, name=None):
+PHASE_WORDS = {"sunrise": ("dawn", "sunrise", "morning"), "sunset": ("dusk", "sunset", "evening"),
+               "night": ("night", "dark"), "day": ("day", "light", "noon")}
+
+
+def _phase_word(path):
+    n = re.sub(r"[^a-z]+", " ", os.path.splitext(os.path.basename(path))[0].lower()).split()
+    for k, ws in PHASE_WORDS.items():
+        if any(w in n for w in ws):
+            return k
+    return None
+
+
+def import_photos(paths, name=None, source=None):
     """Your own photos of one place at different times. With a time in the photo it's shown at that time
     of day; without, they're spread over the day in name order (first = morning)."""
     from PIL import Image
@@ -249,6 +261,14 @@ def import_photos(paths, name=None):
             with Image.open(p) as im:
                 from PIL import ImageOps
                 ImageOps.exif_transpose(im).convert("RGB").save(image({"dir": dest}, i), quality=95)
+    words = [_phase_word(p) for p in paths]
+    if all(words) and "day" in [w for w in words] and "night" in words:      # Day / Night / Dawn / Dusk in the names
+        entries = {k: [i for i, w in enumerate(words) if w == k] for k in ("sunrise", "day", "sunset", "night")}
+        if not entries["sunrise"]:                  # switch right at sunrise: night the hour before, day the hour after
+            entries["sunrise"] = [entries["night"][-1], entries["day"][0]]
+        if not entries["sunset"]:
+            entries["sunset"] = [entries["day"][-1], entries["night"][0]]
+        return _finish(dest, name, "phases", entries, len(paths), "photos" if source is None else source)
     if all(t is not None for t in taken) and len(set(taken)) == len(taken):
         entries = sorted([t / 86400, i] for i, t in enumerate(taken))
         kind = "time"
@@ -262,7 +282,7 @@ def import_photos(paths, name=None):
         if not entries["night"]:
             entries["night"] = [n - 1]
         kind = "phases"
-    return _finish(dest, name, kind, entries, len(paths), "photos")
+    return _finish(dest, name, kind, entries, len(paths), source or "photos")
 
 
 # colour grades for one photo: (brightness, saturation, overlay colour, overlay strength, contrast)
@@ -294,6 +314,68 @@ def import_single(path, name=None):
         im.save(image({"dir": dest}, i), quality=95)
     entries = {"night": [0], "sunrise": [1], "day": [2], "sunset": [3, 4]}
     return _finish(dest, name, "phases", entries, len(GRADES), "one-photo")
+
+
+# ---------- gallery: Apple's own wallpapers in 6K, fetched when you ask (like WinDynamicDesktop) ----------
+_G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/"
+GALLERY = [
+    ("Tahoe Beach", ["26-Tahoe-Beach-Dawn.png", "26-Tahoe-Beach-Day.png", "26-Tahoe-Beach-Dusk.png", "26-Tahoe-Beach-Night.png"], 83),
+    ("Tahoe", ["26-Tahoe-Light-6K.png", "26-Tahoe-Dark-6K.png"], 105),
+    ("Sequoia", ["15-Sequoia-Light-6K.jpg", "15-Sequoia-Dark-6K.jpg"], 9),
+    ("Sonoma", ["14-Sonoma-Light.jpg", "14-Sonoma-Dark.jpg"], 5),
+    ("Ventura", ["13-Ventura-Light.jpg", "13-Ventura-Dark.jpg"], 10),
+    ("Monterey", ["12-Monterey-Light.jpg", "12-Monterey-Dark.jpg"], 39),
+    ("Big Sur", ["11-Big-Sur-Day-6k.jpg", "11-Big-Sur-Night-6k.jpg"], 17),
+    ("Big Sur Color", ["11-Big-Sur-Color-Day-6k.jpg", "11-Big-Sur-Color-Night-6k.jpg"], 12),
+    ("Catalina", ["10-15-Day-6k.jpg", "10-15-Night-6k.jpg"], 68),
+    ("Mojave", ["10-14-Day-6k.jpg", "10-14-Night-6k.jpg"], 35),
+]
+GALLERY_CREDIT = "512pixels.net"
+
+
+def gallery_have(name):
+    return any(t["name"] == name and t.get("source") == "gallery" for t in themes())
+
+
+def gallery_local(name):
+    """A folder in Pictures or Downloads that already holds all of this gallery theme's files."""
+    files = next(g for g in GALLERY if g[0] == name)[1]
+    for base in (os.path.expanduser("~/Pictures"), os.path.expanduser("~/Downloads")):
+        for dirpath, dirs, fs in os.walk(base):
+            if dirpath[len(base):].count(os.sep) >= 3:
+                dirs[:] = []
+            if all(f in fs for f in files):
+                return dirpath
+    return None
+
+
+def gallery_get(name, progress=None, local_dir=None):
+    """Download one gallery theme (or take it from local_dir if the files are already there) and add it."""
+    import urllib.request
+    _n, files, _mb = next(g for g in GALLERY if g[0] == name)
+    local_dir = local_dir or gallery_local(name)
+    tmp = tempfile.mkdtemp(prefix="dayscape-get-")
+    try:
+        paths = []
+        for k, f in enumerate(files):
+            out = os.path.join(tmp, f)
+            src = os.path.join(local_dir, f) if local_dir else None
+            if src and os.path.exists(src):
+                shutil.copy(src, out)
+            else:
+                req = urllib.request.Request(_G + f, headers={"User-Agent": f"Dayscape/{VERSION}"})
+                with urllib.request.urlopen(req, timeout=60) as r, open(out, "wb") as w:
+                    total = int(r.headers.get("Content-Length") or 0)
+                    got = 0
+                    while chunk := r.read(1 << 18):
+                        w.write(chunk)
+                        got += len(chunk)
+                        if progress and total:
+                            progress((k + got / total) / len(files))
+            paths.append(out)
+        return import_photos(paths, name, source="gallery")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def import_any(path):

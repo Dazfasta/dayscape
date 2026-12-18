@@ -93,6 +93,7 @@ class Window(Adw.ApplicationWindow):
         hb.set_title_widget(self.wtitle)
         add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a dynamic wallpaper"))
         m = Gio.Menu()
+        m.append(_("Apple wallpapers in 6K…"), "win.gallery")
         m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
         m.append(_("Your own photos…"), "win.add-photos")
         m.append(_("One photo, made dynamic…"), "win.add-one")
@@ -115,7 +116,7 @@ class Window(Adw.ApplicationWindow):
         self._new = []
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
-        for name, fn in (("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one), ("more", self.on_more),
+        for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one), ("more", self.on_more),
                          ("off", self.on_off), ("about", self.on_about)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda *_a, f=fn: f())
@@ -255,7 +256,8 @@ class Window(Adw.ApplicationWindow):
         self.found_btn = Gtk.Button(css_classes=["pill", "suggested-action"])
         self.found_btn.connect("clicked", lambda *_a: self.import_paths(self._found))
         b.append(self.found_btn)
-        for label, fn, tip in ((_("Choose a file…"), self.on_add_file, _("A .heic from a Mac or a .ddw theme")),
+        for label, fn, tip in ((_("Get Apple wallpapers in 6K…"), self.on_gallery, _("Mojave, Catalina, Big Sur … Tahoe – downloaded when you pick one")),
+                               (_("Choose a file…"), self.on_add_file, _("A .heic from a Mac or a .ddw theme")),
                                (_("Use your own photos…"), self.on_add_photos, _("Photos of one place at different times of day")),
                                (_("Make one photo dynamic…"), self.on_add_one, _("Dayscape paints dawn, sunset and night onto it")),
                                (_("Find more online"), self.on_more, _("Free dynamic wallpapers made by others"))):
@@ -680,6 +682,61 @@ class Window(Adw.ApplicationWindow):
                         developer_name="Dazfasta", license_type=Gtk.License.GPL_3_0,
                         website="https://github.com/Dazfasta/dayscape",
                         comments=_("Wallpapers that follow the sun")).present(self)
+
+    # ---------- gallery ----------
+    def on_gallery(self):
+        d = Adw.Dialog(title=_("Apple wallpapers in 6K"), content_width=460, content_height=620)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        page = Adw.PreferencesPage()
+        g = Adw.PreferencesGroup(description=_("Light by day, dark by night, fading at sunrise and sunset. "
+                                               "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT))
+        page.add(g)
+        tv.set_content(page)
+        d.set_child(tv)
+        for name, files, mb in core.GALLERY:
+            row = Adw.ActionRow(title=name, subtitle=_("{} pictures · 6K · {} MB").format(len(files), mb))
+            have = core.gallery_have(name)
+            btn = Gtk.Button(label=_("Added") if have else _("Get"), valign=Gtk.Align.CENTER, sensitive=not have,
+                             css_classes=[] if have else ["suggested-action"],
+                             tooltip_text=_("Already in your themes") if have else _("Download and add this theme"))
+            bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, visible=False, width_request=90)
+            row.add_suffix(bar)
+            row.add_suffix(btn)
+            btn.connect("clicked", lambda b, n=name, bar=bar: self.gallery_get(n, b, bar))
+            g.add(row)
+        d.present(self)
+
+    def gallery_get(self, name, btn, bar):
+        btn.set_visible(False)
+        bar.set_visible(True)
+
+        def prog(f):
+            GLib.idle_add(bar.set_fraction, f)
+
+        def work():
+            try:
+                tid = core.gallery_get(name, prog)
+                GLib.idle_add(done, tid, None)
+            except Exception as e:
+                GLib.idle_add(done, None, str(e))
+
+        def done(tid, err):
+            bar.set_visible(False)
+            btn.set_visible(True)
+            if err:
+                btn.set_label(_("Try again"))
+                self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))
+                return
+            btn.set_label(_("Added"))
+            btn.set_sensitive(False)
+            btn.remove_css_class("suggested-action")
+            self.c["theme"] = tid
+            core.save(self.c)
+            self.refresh_all()
+            if self.c.get("active"):
+                self.changed()
+        threading.Thread(target=work, daemon=True).start()
 
     # ---------- importing ----------
     def on_add_file(self):
