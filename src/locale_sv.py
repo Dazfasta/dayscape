@@ -129,4 +129,9 @@ T = {
     "Couldn't download {}: {}": "Kunde inte hämta {}: {}",
     "macOS Tahoe": "macOS Tahoe",
     "Left: day · Right: night": "Vänster: dag · Höger: natt",
+    "Wallpapers": "Bakgrunder",
+    "Dayscape is on": "Dayscape är på",
+    "Dayscape is off": "Dayscape är av",
+    "Your wallpaper follows the sun in {}": "Din bakgrund följer solen i {}",
+    "Pick a theme and press “Use as wallpaper”": "Välj ett tema och tryck ”Använd som bakgrund”",
 }

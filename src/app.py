@@ -52,10 +52,11 @@ class Preview(Gtk.Picture):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
 
     def do_measure(self, orientation, for_size):
-        if orientation == Gtk.Orientation.HORIZONTAL:     # never taller than 420 px: tall setups get narrower
-            return 160, round(420 * self.ratio), -1, -1
-        w = for_size if for_size > 0 else round(420 * self.ratio)
-        h = min(round(w / self.ratio), 440)
+        cap = getattr(self, "max_h", 420)
+        if orientation == Gtk.Orientation.HORIZONTAL:     # never taller than the cap: tall setups get narrower
+            return (16 if cap < 100 else 160), round(cap * self.ratio), -1, -1
+        w = for_size if for_size > 0 else round(cap * self.ratio)
+        h = min(round(w / self.ratio), cap + 20 if cap > 100 else cap)
         return h, h, -1, -1
 
 
@@ -90,7 +91,8 @@ class Window(Adw.ApplicationWindow):
 
         hb = Adw.HeaderBar()
         self.wtitle = Adw.WindowTitle(title="Dayscape")
-        hb.set_title_widget(self.wtitle)
+        self.switcher = Adw.ViewSwitcher(policy=Adw.ViewSwitcherPolicy.WIDE)
+        hb.set_title_widget(self.switcher)
         add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a dynamic wallpaper"))
         m = Gio.Menu()
         m.append(_("Apple wallpapers in 6K…"), "win.gallery")
@@ -125,6 +127,7 @@ class Window(Adw.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         tv.set_content(self.stack)
         self.stack.add_named(self.build_main(), "main")
+        self.switcher.set_stack(self.view)
         self.stack.add_named(self.build_empty(), "empty")
 
         self.refresh_all()
@@ -181,10 +184,8 @@ class Window(Adw.ApplicationWindow):
         box.append(row)
 
         # every picture in the chosen theme, with the time it shows today (just to look at – the slider does the rest)
-        self.strip = Gtk.Box(spacing=8)
-        self.strip_sw = Gtk.ScrolledWindow(child=self.strip, vscrollbar_policy=Gtk.PolicyType.NEVER,
-                                           propagate_natural_height=True)
-        box.append(self.strip_sw)
+        self.strip = Gtk.Box(spacing=6, homogeneous=True, halign=Gtk.Align.START)   # shrinks to fit – no scrolling
+        box.append(self.strip)
 
         # who the theme cards choose for: every screen, or one of them
         self.target_box = Gtk.Box(spacing=12)
@@ -208,6 +209,17 @@ class Window(Adw.ApplicationWindow):
         self.cats = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)    # one row of cards per category
         box.append(self.cats)
 
+        clamp = Adw.Clamp(maximum_size=1100, child=box)
+        themes_page = Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
+
+        # ----- Settings tab -----
+        sbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=28,
+                       margin_start=24, margin_end=24)
+        self.status_row = Adw.ActionRow(title="", subtitle="")
+        self.status_row.add_prefix(Gtk.Image(icon_name="weather-clear-symbolic"))
+        sg = Adw.PreferencesGroup()
+        sg.add(self.status_row)
+        sbox.append(sg)
         g = Adw.PreferencesGroup(title=_("Settings"))
         self.loc_row = Adw.ActionRow(title="", subtitle="")
         self.loc_row.set_tooltip_text(_("Sunrise and sunset are worked out for this place"))
@@ -245,10 +257,17 @@ class Window(Adw.ApplicationWindow):
         if "accent-color" in core._gs("list-keys", core.IFACE).split():
             switch("accent", _("Accent colour from the picture"), _("Buttons and highlights match your wallpaper"),
                    _("Picks the GNOME accent colour closest to the picture shown"))
-        box.append(g)
+        sbox.append(g)
+        settings_page = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=760, child=sbox),
+                                           hscrollbar_policy=Gtk.PolicyType.NEVER)
 
-        clamp = Adw.Clamp(maximum_size=1100, child=box)
-        return Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        view = Adw.ViewStack()
+        view.add_titled_with_icon(themes_page, "themes", _("Wallpapers"), "image-x-generic-symbolic")
+        view.add_titled_with_icon(settings_page, "settings", _("Settings"), "emblem-system-symbolic")
+        self.view = view
+        if hasattr(self, "switcher"):
+            self.switcher.set_stack(view)
+        return view
 
     def build_empty(self):
         self.empty = Adw.StatusPage(icon_name="weather-few-clouds-symbolic", title=_("Add your first dynamic wallpaper"))
@@ -278,12 +297,14 @@ class Window(Adw.ApplicationWindow):
             self.empty.set_description(_("Dynamic wallpapers change with the sun – bright at noon, warm at sunset, "
                                          "dark at night. Bring one from a Mac, a theme file, or your own photos."))
             self.stack.set_visible_child_name("empty")
+            self.switcher.set_visible(False)
             self.use.set_visible(False)
             return
         if not core.theme(self.c.get("theme") or ""):
             self.c["theme"] = ts[0]["id"]
             core.save(self.c)
         self.stack.set_visible_child_name("main")
+        self.switcher.set_visible(True)
         self.fill_cards(ts)
         self.refresh_state()
 
@@ -319,7 +340,10 @@ class Window(Adw.ApplicationWindow):
                 self.scale.add_mark(s, Gtk.PositionType.BOTTOM, f"{label} {hm(s)}")
         self.show_target()
         self.use.set_visible(not self.c.get("active"))
-        self.wtitle.set_subtitle(_("On · follows the sun in {}").format(loc["name"]) if self.c.get("active") else "")
+        on = self.c.get("active")
+        self.status_row.set_title(_("Dayscape is on") if on else _("Dayscape is off"))
+        self.status_row.set_subtitle(_("Your wallpaper follows the sun in {}").format(loc["name"]) if on
+                                     else _("Pick a theme and press “Use as wallpaper”"))
         self.select_card()
         self.fill_strip()
         self.segs = core.timeline(self.c, self.scr, day0)
@@ -349,15 +373,15 @@ class Window(Adw.ApplicationWindow):
             first.setdefault(i, m * 60)
         order = sorted(range(t["count"]), key=lambda i: (i not in first, first.get(i, 0)))
         for i in order:
-            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, width_request=112, height_request=63,
-                              overflow=Gtk.Overflow.HIDDEN)
+            pic = Preview(16 / 9, content_fit=Gtk.ContentFit.COVER, overflow=Gtk.Overflow.HIDDEN)
+            pic.max_h = 63
             pic.set_filename(core.image(t, i, True))
             v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             v.append(pic)
             shown = i in first
             v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not today"),
                                css_classes=["caption"] + ([] if shown else ["dim-label"])))
-            b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3, margin_start=3,
+            b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3,
                         tooltip_text=_("Shown from {} today").format(hm(first[i])) if shown
                         else _("The sun doesn't get there today at your place – it shows in other seasons"))
             b.append(v)

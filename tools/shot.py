@@ -33,13 +33,13 @@ def run(a):
         if isinstance(act, int):
             win.scale.set_value(act)
         elif act == "gallery":
+            win.view.set_visible_child_name("themes")
             win.on_gallery()
             GLib.timeout_add(3500, lambda: (shot(win, name), False)[1])
             i["n"] += 1
             return True
         elif act == "scroll":
-            sw = win.stack.get_child_by_name("main")
-            sw.get_vadjustment().set_value(10000)
+            win.view.set_visible_child_name("settings")
         GLib.timeout_add(700, lambda: (shot(win, name), False)[1])
         i["n"] += 1
         return True
