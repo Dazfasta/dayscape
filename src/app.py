@@ -175,7 +175,7 @@ class Window(Adw.ApplicationWindow):
         row = Gtk.Box(spacing=12)
         self.now_btn = Gtk.Button(label=_("Now"), css_classes=["pill"], valign=Gtk.Align.CENTER,
                                   tooltip_text=_("Back to the time right now"))
-        self.now_btn.connect("clicked", lambda *_a: self.go_now())
+        self.now_btn.connect("clicked", lambda *_a: self.on_now())
         row.append(self.now_btn)
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 86399, 60)
         self.scale.set_hexpand(True)
@@ -352,6 +352,10 @@ class Window(Adw.ApplicationWindow):
                                      else _("Pick a theme and press “Use as wallpaper”"))
         self.select_card()
         self.fill_strip()
+        locked = self.c.get("mode", "dynamic") != "dynamic"
+        self.now_btn.set_label(_("Dynamic") if locked else _("Now"))
+        self.now_btn.set_tooltip_text(_("Follow the sun again instead of one picture") if locked
+                                      else _("Back to the time right now"))
         self.segs = core.timeline(self.c, self.scr, day0)
         self.frames.clear()
         threading.Thread(target=self.warm, args=(list(self.segs),), daemon=True).start()
@@ -395,6 +399,10 @@ class Window(Adw.ApplicationWindow):
                         else _("The sun doesn't get there today at your place – it shows in other seasons"))
             b.append(v)
             b.idx = i
+            dbl = Gtk.GestureClick(button=1)
+            dbl.connect("pressed", lambda g, n, _x, _y, tid=t["id"], i=i: n == 2 and self.lock_picture(tid, i))
+            b.add_controller(dbl)
+            b.set_tooltip_text(b.get_tooltip_text() + "\n" + _("Double-click to keep this picture all day"))
             self.strip.append(b)
             self.strip_btns.append(b)
 
@@ -560,6 +568,9 @@ class Window(Adw.ApplicationWindow):
         segs = self.segs
         if not segs:
             return None, None, 0
+        lk = core.locked_key(self.c, segs[0][1])
+        if lk:
+            return lk, None, 0
         n = len(segs)
         starts = [s for s, _k in segs]
         cur = max(i for i in range(n) if starts[i] <= sec)
@@ -594,7 +605,10 @@ class Window(Adw.ApplicationWindow):
             mood = _("Twilight")
         else:
             mood = _("Night")
-        self.when.set_label(mood + (" · " + _("now") if self.follow else ""))
+        mode = self.c.get("mode", "dynamic")
+        if mode != "dynamic":
+            mood = {"day": _("Locked: day"), "night": _("Locked: night")}.get(mode, _("Locked picture"))
+        self.when.set_label(mood + (" · " + _("now") if self.follow and mode == "dynamic" else ""))
         if a is None:
             return
         self.mark_strip(b if b is not None and f > 0.5 else a)
@@ -612,6 +626,23 @@ class Window(Adw.ApplicationWindow):
         if not getattr(self, "_setting", False):
             self.follow = False
         self.show_at(sc.get_value())
+
+    def on_now(self):
+        """'Now' – or, while one picture is locked, 'Dynamic': back to following the sun."""
+        if self.c.get("mode", "dynamic") != "dynamic":
+            self.c["mode"] = "dynamic"
+            self.changed()
+            self.toast.add_toast(Adw.Toast(title=_("Dynamic again – follows the sun"), timeout=2))
+        self.go_now()
+
+    def lock_picture(self, tid, idx):
+        """Double-click in the strip: this one picture, all day."""
+        self.c["mode"] = "fixed"
+        self.c["fixed"] = {tid: idx}
+        self.changed()
+        self.toast.add_toast(Adw.Toast(title=_("Locked to this picture – press Dynamic to follow the sun again"), timeout=4))
+        if not self.c.get("active"):
+            self.activate_dayscape()
 
     def go_now(self):
         self.follow = True

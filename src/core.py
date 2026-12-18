@@ -623,6 +623,18 @@ def timeline(c, scr, day0):
     return merged
 
 
+def locked_key(c, key):
+    """The still picture per screen when the wallpaper is locked, None when it follows the sun."""
+    mode = c.get("mode", "dynamic")
+    if mode == "day" or mode == "night":
+        k = 0 if mode == "day" else 1
+        return tuple((tid, day_night(theme(tid))[k]) for tid, _i in key)
+    if mode == "fixed":
+        fx = c.get("fixed") or {}
+        return tuple((tid, fx.get(tid, day_night(theme(tid))[0])) for tid, _i in key)
+    return None
+
+
 # ---------- rendering ----------
 QUALITY = ["screen", 1080, 1440, 2160, 2880, "max"]     # "picture size" choices
 
@@ -731,10 +743,9 @@ def apply(c=None, progress=None):
     segs = timeline(c, scr, day0)
     if not segs:
         raise ValueError("choose a theme first")
-    mode = c.get("mode", "dynamic")
-    if mode in ("day", "night"):                 # locked to the bright or the dark picture all day
-        k = 0 if mode == "day" else 1
-        segs = [(0, tuple((tid, day_night(theme(tid))[k]) for tid, _i in segs[0][1]))]
+    lk = locked_key(c, segs[0][1])
+    if lk:                                       # one picture all day: Day, Night, or one you double-clicked
+        segs = [(0, lk)]
     xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
     if not c.get("active"):
         c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}

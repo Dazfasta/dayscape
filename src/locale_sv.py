@@ -157,4 +157,12 @@ T = {
     "Turn it off any time in the menu (☰) or with Quit on the top-bar icon": "Stäng av när du vill i menyn (☰) eller med Avsluta på ikonen i systemfältet",
     "Double-click to set as wallpaper · Right-click to remove": "Dubbelklicka för att sätta som bakgrund · Högerklicka för att ta bort",
     "Wallpaper set": "Bakgrund satt",
+    "Locked: day": "Låst: dag",
+    "Locked: night": "Låst: natt",
+    "Locked picture": "Låst bild",
+    "Dynamic again – follows the sun": "Dynamisk igen – följer solen",
+    "Locked to this picture – press Dynamic to follow the sun again": "Låst till den här bilden – tryck Dynamisk för att följa solen igen",
+    "Double-click to keep this picture all day": "Dubbelklicka för att behålla bilden hela dagen",
+    "Dynamic": "Dynamisk",
+    "Follow the sun again instead of one picture": "Följ solen igen i stället för en bild",
 }

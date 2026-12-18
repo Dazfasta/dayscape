@@ -68,9 +68,10 @@ class Tray(Gtk.Application):
             return False
         mode = c.get("mode", "dynamic")
         self._syncing = True
-        self.radios[mode].set_active(True)
+        if mode in self.radios:
+            self.radios[mode].set_active(True)
         self._syncing = False
-        self.ind.set_icon_full(ICONS[mode], "Dayscape")
+        self.ind.set_icon_full(ICONS.get(mode, ICONS["day"]), "Dayscape")
         return False
 
     def set_mode(self, mode):
