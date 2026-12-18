@@ -32,6 +32,9 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-frame { padding: 3px; border-radius: 10px; background: none; }
 .ds-frame picture { border-radius: 8px; }
 .ds-frame.ds-on { box-shadow: 0 0 0 3px @accent_color; }
+.ds-dim { opacity: 0.45; filter: saturate(0.6); }
+.ds-get { border-radius: 99px; padding: 10px; }
+.ds-cardbar { margin: 0 14px 12px 14px; }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
 .ds-scale trough { min-height: 8px; border-radius: 4px;
   background-image: linear-gradient(to right, #0d1b3d, #23305e 22%, #e98a5a 34%, #8cc4f0 45%, #8cc4f0 55%,
@@ -95,7 +98,6 @@ class Window(Adw.ApplicationWindow):
         hb.set_title_widget(self.switcher)
         add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a dynamic wallpaper"))
         m = Gio.Menu()
-        m.append(_("Apple wallpapers in 6K…"), "win.gallery")
         m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
         m.append(_("Your own photos…"), "win.add-photos")
         m.append(_("One photo, made dynamic…"), "win.add-one")
@@ -234,13 +236,15 @@ class Window(Adw.ApplicationWindow):
         g.add(self.loc_row)
 
         def switch(key, title, sub, tip):
-            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth"))))
+            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray"))))
             r.set_tooltip_text(tip)
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
             return r
         switch("smooth", _("Smooth transitions"), _("The light changes slowly, like a real day"),
                _("Off: pictures switch in a moment instead of fading over up to an hour"))
+        switch("tray", _("Icon in the top bar"), _("Right-click it for Day, Night or Dynamic"),
+               _("A small icon to switch the wallpaper quickly. Quit there turns Dayscape off."))
         switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
                _("Each day another of your themes – the same one all day"))
         switch("dark_night", _("Dark style at night"), _("Apps turn dark at sunset and light at sunrise"),
@@ -288,8 +292,8 @@ class Window(Adw.ApplicationWindow):
     # ---------- state ----------
     def refresh_all(self):
         ts = core.themes()
-        if not ts:
-            self._found = core.find_dynamic()
+        self._found = core.find_dynamic() if not ts else []
+        if not ts and self._found:                       # wallpapers already on the computer: offer them first
             self.found_btn.set_visible(bool(self._found))
             self.found_btn.set_label(_("Set Up Wallpapers"))
             self.found_btn.set_tooltip_text(_("Adds the dynamic wallpapers already on this computer"))
@@ -299,7 +303,7 @@ class Window(Adw.ApplicationWindow):
             self.switcher.set_visible(False)
             self.use.set_visible(False)
             return
-        if not core.theme(self.c.get("theme") or ""):
+        if ts and not core.theme(self.c.get("theme") or ""):
             self.c["theme"] = ts[0]["id"]
             core.save(self.c)
         self.stack.set_visible_child_name("main")
@@ -338,7 +342,7 @@ class Window(Adw.ApplicationWindow):
             if s is not None:
                 self.scale.add_mark(s, Gtk.PositionType.BOTTOM, f"{label} {hm(s)}")
         self.show_target()
-        self.use.set_visible(not self.c.get("active"))
+        self.use.set_visible(not self.c.get("active") and bool(core.theme(self.c.get("theme") or "")))
         on = self.c.get("active")
         self.status_row.set_title(_("Dayscape is on") if on else _("Dayscape is off"))
         self.status_row.set_subtitle(_("Your wallpaper follows the sun in {}").format(loc["name"]) if on
@@ -406,6 +410,12 @@ class Window(Adw.ApplicationWindow):
         groups = {}
         for t in ts:
             groups.setdefault(t.get("category") or core.category(t["name"], t.get("source")), []).append(t)
+        have = {t["name"] for t in ts if t.get("source") == "gallery"}
+        for name, files, mb in core.GALLERY:                 # not downloaded yet: shown dimmed, fetched on click
+            if name not in have:
+                groups.setdefault(core.category(name, "gallery"), []).append({"gallery": name, "name": name, "mb": mb,
+                                                                               "count": len(files)})
+        self.gallery_pics = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
@@ -416,10 +426,15 @@ class Window(Adw.ApplicationWindow):
             self.flows.append(flow)
             self.cats.append(flow)
             for t in groups[cat]:
-                i = core.pick(t, now, self.c["location"])
+                if "gallery" in t:
+                    flow.append(self.gallery_card(t))
+                    continue
                 pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
                                   width_request=CARD_W, height_request=CARD_H)
-                pic.set_filename(core.image(t, i, True))
+                try:
+                    pic.set_filename(core.card(t))           # half day, half night
+                except Exception:
+                    pic.set_filename(core.image(t, 0, True))
                 v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                 v.append(pic)
                 v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
@@ -430,6 +445,70 @@ class Window(Adw.ApplicationWindow):
                 click.connect("pressed", lambda g, _n, x, y, t=t, ch=child: self.card_menu(ch, t, x, y))
                 child.add_controller(click)
                 flow.append(child)
+
+    def gallery_card(self, g):
+        pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb", "ds-dim"],
+                          overflow=Gtk.Overflow.HIDDEN, width_request=CARD_W, height_request=CARD_H)
+        self.gallery_pics[g["name"]] = pic
+        ov = Gtk.Overlay(child=pic)
+        icon = Gtk.Image(icon_name="folder-download-symbolic", pixel_size=22, css_classes=["osd", "ds-get"],
+                         halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        bar = Gtk.ProgressBar(valign=Gtk.Align.END, css_classes=["osd", "ds-cardbar"], visible=False)
+        ov.add_overlay(icon)
+        ov.add_overlay(bar)
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        v.append(ov)
+        v.append(Gtk.Label(label=g["name"], xalign=0, ellipsize=3, css_classes=["heading", "dim-label"]))
+        child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
+        child.tid = None
+        child.gallery = (g["name"], pic, icon, bar)
+        child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(g["count"], g["mb"]) + "\n"
+                               + _("Click to download"))
+        if not getattr(self, "_thumbs_loading", False):
+            self._thumbs_loading = True
+            threading.Thread(target=self.load_gallery_thumbs, daemon=True).start()
+        return child
+
+    def load_gallery_thumbs(self):
+        for name in list(self.gallery_pics):
+            try:
+                path = core.gallery_thumb(name)
+                GLib.idle_add(lambda n=name, p=path: n in self.gallery_pics and self.gallery_pics[n].set_filename(p))
+            except Exception:
+                pass
+        self._thumbs_loading = False
+
+    def download(self, child):
+        name, pic, icon, bar = child.gallery
+        if getattr(child, "busy", False):
+            return
+        child.busy = True
+        icon.set_visible(False)
+        bar.set_visible(True)
+
+        def work():
+            try:
+                tid = core.gallery_get(name, lambda f: GLib.idle_add(bar.set_fraction, f))
+                GLib.idle_add(done, tid, None)
+            except Exception as e:
+                GLib.idle_add(done, None, str(e))
+
+        def done(tid, err):
+            child.busy = False
+            if err:
+                bar.set_visible(False)
+                icon.set_visible(True)
+                self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))
+                return
+            if self.c.get("same", True) or len(self.scr) < 2:
+                self.c["theme"] = tid
+            else:
+                self.c["screens"][self.scr[self.target]["name"]] = tid
+            core.save(self.c)
+            self.refresh_all()
+            if self.c.get("active"):
+                self.changed()
+        threading.Thread(target=work, daemon=True).start()
 
     def current_for_target(self):
         if self.c.get("same", True) or len(self.scr) < 2:
@@ -614,6 +693,10 @@ class Window(Adw.ApplicationWindow):
             (b.add_css_class if same or i == self.target else b.remove_css_class)("ds-on")
 
     def on_card(self, _fb, child):
+        if getattr(child, "gallery", None):
+            self.download(child)
+            self.select_card()          # keep the ring on the theme you have until the new one is here
+            return
         if child.tid is None:
             self.on_add_file()
             return

@@ -10,7 +10,7 @@ from gi.repository import GLib, Gtk, Graphene
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
-steps = [("main", None), ("sunset", 14 * 3600 + 40 * 60), ("night", 20 * 3600), ("dawn", 8 * 3600 + 20 * 60), ("settings", "scroll"), ("gallery", "gallery")]
+steps = [("main", None), ("sunset", 14 * 3600 + 40 * 60), ("night", 20 * 3600), ("dawn", 8 * 3600 + 20 * 60), ("settings", "scroll"), ("grid", "grid")]
 
 
 def shot(win, name):
@@ -38,6 +38,9 @@ def run(a):
             GLib.timeout_add(3500, lambda: (shot(win, name), False)[1])
             i["n"] += 1
             return True
+        elif act == "grid":
+            win.view.set_visible_child_name("themes")
+            win.view.get_child_by_name("themes").get_vadjustment().set_value(330)
         elif act == "scroll":
             win.view.set_visible_child_name("settings")
         GLib.timeout_add(700, lambda: (shot(win, name), False)[1])

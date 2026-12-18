@@ -353,6 +353,39 @@ THUMBS = {   # small previews (≈ 50 kB) – shown in the gallery before anythi
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
 
+def _split(day, night, W=640, H=360):
+    """Day on the left, night on the right, cut diagonally."""
+    from PIL import Image, ImageDraw, ImageOps
+    day, night = (ImageOps.fit(im.convert("RGB"), (W, H), Image.LANCZOS) for im in (day, night))
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).polygon([(W * 0.58, 0), (W, 0), (W, H), (W * 0.42, H)], fill=255)
+    day.paste(night, (0, 0), mask)
+    return day
+
+
+def day_night(t):
+    """(brightest picture, darkest picture) of a theme."""
+    e = t["entries"]
+    if t["kind"] == "solar":
+        return max(e, key=lambda x: x[0])[2], min(e, key=lambda x: x[0])[2]
+    if t["kind"] == "time":
+        return min(e, key=lambda x: abs(x[0] - 0.5))[1], min(e, key=lambda x: min(x[0], 1 - x[0]))[1]
+    d = (e.get("day") or e.get("sunset") or [0])
+    n = (e.get("night") or [t["count"] - 1])
+    return d[len(d) // 2], n[len(n) // 2]
+
+
+def card(t):
+    """The theme's card picture (made once, kept in its folder)."""
+    out = os.path.join(t["dir"], "card.jpg")
+    if not os.path.exists(out):
+        from PIL import Image
+        d, n = day_night(t)
+        with Image.open(image(t, d, True)) as a, Image.open(image(t, n, True)) as b:
+            _split(a, b).save(out, quality=90)
+    return out
+
+
 def gallery_thumb(name):
     """Day on the left, night on the right – one small picture, fetched once and kept in the cache."""
     out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + ".jpg")
@@ -365,11 +398,7 @@ def gallery_thumb(name):
         req = urllib.request.Request(url, headers={"User-Agent": f"Dayscape/{VERSION}"})
         with urllib.request.urlopen(req, timeout=20) as r:
             ims.append(Image.open(io.BytesIO(r.read())).convert("RGB"))
-    W, H = 640, 360
-    day, night = (ImageOps.fit(im, (W, H), Image.LANCZOS) for im in ims)
-    mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(mask).polygon([(W * 0.58, 0), (W, 0), (W, H), (W * 0.42, H)], fill=255)   # diagonal split
-    day.paste(night, (0, 0), mask)
+    day = _split(*ims)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     day.save(out, quality=90)
     return out
@@ -702,6 +731,10 @@ def apply(c=None, progress=None):
     segs = timeline(c, scr, day0)
     if not segs:
         raise ValueError("choose a theme first")
+    mode = c.get("mode", "dynamic")
+    if mode in ("day", "night"):                 # locked to the bright or the dark picture all day
+        k = 0 if mode == "day" else 1
+        segs = [(0, tuple((tid, day_night(theme(tid))[k]) for tid, _i in segs[0][1]))]
     xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
     if not c.get("active"):
         c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}
@@ -717,6 +750,7 @@ def apply(c=None, progress=None):
     _tidy(keep=set(files) | {out})
     _timer(True)
     _extras(c, day0, segs, scr, files)
+    tray(c.get("tray", True))
     return len(files)
 
 
@@ -799,6 +833,7 @@ def turn_off(c=None):
     subprocess.run(["systemctl", "--user", "stop", "dayscape-dark.timer", "dayscape-light.timer", "dayscape-accent*.timer"],
                    capture_output=True)
     _timer(False)
+    tray(False)
     _tidy(keep=set())
 
 
@@ -841,6 +876,28 @@ def _timer(on):
             f.write(t)
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
     subprocess.run(["systemctl", "--user", "enable", "--now", "dayscape-update.timer"], capture_output=True)
+
+
+AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "autostart",
+                         APP_ID + ".Tray.desktop")
+
+
+def tray(on):
+    """The top-bar icon: started now and at every login while Dayscape is on."""
+    me = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tray.py")
+    if not on:
+        try:
+            os.remove(AUTOSTART)
+        except OSError:
+            pass
+        return                                   # a running icon sees the setting and quits by itself
+    os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
+    with open(AUTOSTART, "w") as f:
+        f.write(f"[Desktop Entry]\nType=Application\nName=Dayscape\nExec=/usr/bin/python3 -I {me}\n"
+                f"Icon={APP_ID}\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n")
+    if subprocess.run(["pgrep", "-f", me], capture_output=True).returncode != 0:
+        subprocess.Popen(["/usr/bin/python3", "-I", me], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def other_changer():

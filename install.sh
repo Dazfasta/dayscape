@@ -11,7 +11,8 @@ DESKTOP="$HOME/.local/share/applications/$APP.desktop"
 ICON="$HOME/.local/share/icons/hicolor/scalable/apps/$APP.svg"
 
 if [ "$1" = "uninstall" ]; then
-    rm -rf "$DEST" "$BIN" "$DESKTOP" "$ICON"
+    rm -rf "$DEST" "$BIN" "$DESKTOP" "$ICON" "$HOME/.config/autostart/$APP.Tray.desktop"
+    pkill -f "dayscape/src/tray.py" 2>/dev/null || true
     systemctl --user disable --now dayscape-update.timer 2>/dev/null || true
     rm -f "$HOME/.config/systemd/user/dayscape-update.service" "$HOME/.config/systemd/user/dayscape-update.timer"
     echo "Dayscape removed. Turn it off in the app first to get your old wallpaper back."
