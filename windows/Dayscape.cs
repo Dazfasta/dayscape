@@ -1564,7 +1564,7 @@ namespace Dayscape
         public Image Pic;                  // shared from the window's cache – not owned
         public string When = "";
         public int Index, Start;
-        public bool Current, Kept;
+        public bool Current, Kept, IsAdd;
         public Thumb() { DoubleBuffered = true; Size = new Size(124, 90); Cursor = Cursors.Hand; Margin = new Padding(3, 0, 3, 0); }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1577,6 +1577,11 @@ namespace Dayscape
             using (var path = Preview.Round(r, 7))
             {
                 if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                if (IsAdd)
+                {
+                    using (var pen = new Pen(Fluent.Sub) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, path);
+                    using (var f = Fluent.Icons(15f)) TextRenderer.DrawText(g, Fluent.Add, f, r, Fluent.Sub, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
                 if (Current) using (var pen = new Pen(Fluent.Accent, 3)) g.DrawPath(pen, path);
             }
             string label = When + (Kept ? "  ✓" : "");                 // ✓ = kept all day
@@ -1674,6 +1679,7 @@ namespace Dayscape
 
             clock.Tick += (s, a_) => { if (following) UpdatePreview(); };
             clock.Start();
+            SetUpDrop();
             FillCards();
             Sync();
             Arrange();
@@ -1703,6 +1709,7 @@ namespace Dayscape
             sunLbl.Location = new Point(slider.Left + 8, y + 36);
             y += 58;
             strip.SetBounds(m - 3, y, W - 2 * m + 6, stripH - 2);
+            FitStrip();
             y += stripH;
             head.Location = new Point(m, y);
             prog.SetBounds(head.Right + 24, y + (head.Height - 22) / 2, Math.Min(420, W - head.Right - 24 - m), 22);
@@ -1787,7 +1794,7 @@ namespace Dayscape
             }
             var add = new Card { IsAdd = true, ForeColor = Fluent.Sub };
             add.Click += (s, a) => AddTheme();
-            tip.SetToolTip(add, T.R("Add a wallpaper from a Mac (.heic), a WinDynamicDesktop theme (.ddw) or a Dayscape theme (.zip)"));
+            tip.SetToolTip(add, T.R("Add your own pictures, a wallpaper from a Mac (.heic) or a theme (.ddw, .zip)"));
             cards.Controls.Add(add);
             var first = cur ?? Store.AllThemes().FirstOrDefault();
             if (first != null) Select(first);
@@ -1830,6 +1837,7 @@ namespace Dayscape
             bool keptHere = en.On && cur != null && cur.Id == selected.Id && mode.StartsWith("pic:");
             foreach (Thumb th in strip.Controls)
             {
+                if (th.IsAdd) continue;
                 int keptPic = keptHere ? Engine.Fixed(selected, mode) : -1;
                 bool c = keptHere && following ? th.Index == keptPic : th.Tag is int && (int)th.Tag == curSeg;
                 bool k = keptHere && th.Index == keptPic;
@@ -1847,6 +1855,13 @@ namespace Dayscape
             slider.Sun(sun ? (int)(selPlan.Rise / 60) : -1, sun ? (int)(selPlan.Set / 60) : -1);      // the slider shows the times itself
             sunLbl.Text = sun ? "" : T.R("The sun doesn't rise or set here today");
             if (sunLbl.Visible == sun) { sunLbl.Visible = !sun; sunLbl.BringToFront(); }
+        }
+
+        /// <summary>Thumbnails a little smaller when there are many, so the whole day and the + fit without scrolling.</summary>
+        void FitStrip()
+        {
+            int n = Math.Max(1, strip.Controls.Count), w = Math.Max(92, Math.Min(124, strip.ClientSize.Width / n - 6));
+            foreach (Control c in strip.Controls) if (c.Width != w) c.Width = w;
         }
 
         /// <summary>One thumbnail per picture change today, in order. Rebuilt only when the theme or day changes.</summary>
@@ -1877,6 +1892,11 @@ namespace Dayscape
                 tip.SetToolTip(th, T.R("Click to see this picture, double-click to keep it all day"));
                 strip.Controls.Add(th);
             }
+            var plus = new Thumb { IsAdd = true, When = T.R("Your own"), Index = -1, Tag = null };
+            plus.Click += (s_, a_) => { var f = PhotosForm.Choose(this); if (f != null) AddFiles(f); };
+            tip.SetToolTip(plus, T.R("Make a theme of your own pictures – click, or drop them here"));
+            strip.Controls.Add(plus);
+            FitStrip();
             strip.ResumeLayout();
         }
 
@@ -1924,16 +1944,61 @@ namespace Dayscape
         void AddTheme()
         {
             if (prog.Visible) return;
-            string file;
-            using (var d = new OpenFileDialog { Filter = T.R("Dynamic themes") + " (*.heic;*.ddw;*.zip)|*.heic;*.ddw;*.zip", Title = T.R("Add theme") })
+            string pics = string.Join(";", Photos.Ext.Select(x => "*" + x));
+            string[] files;
+            using (var d = new OpenFileDialog { Multiselect = true, Title = T.R("Add theme"),
+                   Filter = T.R("Dynamic themes") + ", " + T.R("Pictures").ToLower() + "|*.heic;*.ddw;*.zip;" + pics })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                file = d.FileName;
+                files = d.FileNames;
             }
-            AddFile(file);
+            AddFiles(files);
         }
 
-        void AddFile(string file)
+        /// <summary>Chosen or dropped files: pictures open the window for your own theme, a theme file is added as it is.</summary>
+        void AddFiles(string[] files)
+        {
+            if (prog.Visible) return;
+            files = files.SelectMany(f => Directory.Exists(f) ? Directory.GetFiles(f) : new[] { f }).ToArray();
+            var pics = files.Where(Photos.Is).ToArray();
+            if (pics.Length == 0)
+            {
+                var theme = files.FirstOrDefault(Dropped);
+                if (theme != null) AddWork(f => Import.File_(theme, f));
+                return;
+            }
+            using (var d = new PhotosForm(pics))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                string name = d.ThemeName; var list = d.Files; var times = d.Times;
+                AddWork(f => Photos.Make(name, list, times, f));
+            }
+        }
+        static bool Dropped(string f) { return new[] { ".heic", ".ddw", ".zip" }.Contains(Path.GetExtension(f).ToLowerInvariant()); }
+
+        /// <summary>While files are held over the window: say what happens if you let go.</summary>
+        void SetUpDrop()
+        {
+            AllowDrop = true;
+            var sign = new Label { Visible = false, TextAlign = ContentAlignment.MiddleCenter, BackColor = Fluent.Accent, ForeColor = Fluent.AccentText, Font = Fluent.Strong(12f), Text = T.R("Drop your pictures here") };
+            Controls.Add(sign);
+            DragEnter += (s, e) =>
+            {
+                var f = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (f == null || prog.Visible || !f.Any(x => Photos.Is(x) || Dropped(x) || Directory.Exists(x))) return;
+                e.Effect = DragDropEffects.Copy;
+                sign.Bounds = new Rectangle(strip.Left + 3, strip.Top, strip.Width - 6, 74); sign.Visible = true; sign.BringToFront();
+            };
+            DragLeave += (s, e) => sign.Visible = false;
+            DragDrop += (s, e) =>
+            {
+                sign.Visible = false;
+                var f = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (f != null) BeginInvoke((Action)(() => { Activate(); AddFiles(f); }));      // let Explorer go first
+            };
+        }
+
+        void AddWork(Func<Action<double>, Theme> work)
         {
             var ui = SynchronizationContext.Current;
             string fmt = T.R("Adding theme – {0} %");
@@ -1942,7 +2007,7 @@ namespace Dayscape
             {
                 Theme t = null; Exception err = null;
                 int last = -1;
-                try { t = Import.File_(file, f => { int pc = (int)(f * 100); if (pc != last) { last = pc; ui.Post(__ => { if (!IsDisposed) prog.Set(fmt, pc); }, null); } }); }
+                try { t = work(f => { int pc = (int)(f * 100); if (pc != last) { last = pc; ui.Post(__ => { if (!IsDisposed) prog.Set(fmt, pc); }, null); } }); }
                 catch (Exception ex) { err = ex; }
                 ui.Post(__ =>
                 {

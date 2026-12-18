@@ -123,6 +123,9 @@ class Window(Adw.ApplicationWindow):
         threading.Thread(target=lambda: GLib.idle_add(self.show_update, updater.newer_version(core.VERSION)),
                          daemon=True).start()
         self._new = []
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.connect("drop", self.on_drop)
+        self.add_controller(drop)
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
         for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one),
@@ -472,6 +475,10 @@ class Window(Adw.ApplicationWindow):
             b.set_tooltip_text(b.get_tooltip_text() + "\n" + _("Double-click to keep this picture all day"))
             self.strip.append(b)
             self.strip_btns.append(b)
+        plus = Gtk.Button(icon_name="list-add-symbolic", css_classes=["ds-add", "flat"], height_request=63, margin_top=6, valign=Gtk.Align.START,
+                          tooltip_text=_("Make a theme of your own pictures – click, or drop them here"))
+        plus.connect("clicked", lambda *_a: self.on_add_photos())
+        self.strip.append(plus)
 
     def mark_strip(self, key):
         """Ring the picture that's on screen at the slider's time."""
@@ -1159,13 +1166,67 @@ class Window(Adw.ApplicationWindow):
         dlg = Gtk.FileDialog(title=_("Add a dynamic wallpaper"), filters=store)
         dlg.open_multiple(self, None, lambda d, r: self._picked(lambda: d.open_multiple_finish(r)))
 
-    def on_add_photos(self):
+    def on_add_photos(self, add=None):
         f = Gtk.FileFilter(name=_("Photos"))
         f.add_mime_type("image/*")
         store = Gio.ListStore.new(Gtk.FileFilter)
         store.append(f)
-        dlg = Gtk.FileDialog(title=_("Pick photos of one place at different times"), filters=store)
-        dlg.open_multiple(self, None, lambda d, r: self._picked(lambda: d.open_multiple_finish(r), photos=True))
+        dlg = Gtk.FileDialog(title=_("Your own pictures"), filters=store)
+
+        def got(d, res):
+            try:
+                files = d.open_multiple_finish(res)
+            except GLib.Error:
+                return
+            (add or self.own_pictures)([f.get_path() for f in files if f.get_path()])
+        dlg.open_multiple(self, None, got)
+
+    def own_pictures(self, paths):
+        """The window where you order your pictures or give each its time."""
+        import photos
+
+        def done(name, files, times):
+            busy = Adw.Toast(title=_("Adding…") + " 0 %", timeout=0)
+            self.toast.add_toast(busy)
+
+            def work():
+                try:
+                    tid, err = core.import_own(name, files, times, lambda f: GLib.idle_add(busy.set_title, _("Adding…") + f" {f * 100:.0f} %")), None
+                except Exception as e:
+                    tid, err = None, str(e)
+                GLib.idle_add(end, tid, err)
+
+            def end(tid, err):
+                busy.dismiss()
+                if err:
+                    self.toast.add_toast(Adw.Toast(title=_("Couldn't add: {}").format(err), timeout=5))
+                    return
+                if self.c.get("same", True) or len(self.scr) < 2:
+                    self.c["theme"] = tid
+                else:
+                    self.c["screens"][self.scr[self.target]["name"]] = tid
+                core.save(self.c)
+                self.refresh_all()
+                if self.c.get("active"):
+                    self.changed()
+            threading.Thread(target=work, daemon=True).start()
+        photos.PhotoDialog(paths, done, self.on_add_photos).present(self)
+
+    def on_drop(self, _t, files, _x, _y):
+        """Dropped anywhere in the window: pictures become your own theme, theme files are added as they are."""
+        import photos
+        paths = []
+        for f in files.get_files():
+            p = f.get_path()
+            if p:
+                paths += [os.path.join(p, n) for n in os.listdir(p)] if os.path.isdir(p) else [p]
+        themes = [p for p in paths if p.lower().endswith((".ddw", ".zip")) or (p.lower().endswith(".heic") and core.apple_meta(p))]
+        pics = [p for p in paths if p not in themes and photos.is_photo(p)]
+        if themes:
+            self.import_paths(themes)
+        elif pics:
+            self.own_pictures(pics)
+        return bool(themes or pics)
 
     def on_add_one(self):
         f = Gtk.FileFilter(name=_("Photos"))

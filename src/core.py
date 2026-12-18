@@ -300,6 +300,41 @@ def _phase_word(path):
     return None
 
 
+def part_of_day(i, n):
+    """0 sunrise, 1 day, 2 sunset, 3 night: where picture i of n goes when they're spread over the day."""
+    if n == 2:
+        return (1, 3)[i]
+    return next((k for k in range(4) if i < (k + 1) * n // 4), 3)
+
+
+def import_own(name, paths, times=None, progress=None):
+    """Your own pictures in your own order: spread from sunrise to night, or each at its time (seconds after midnight)."""
+    from PIL import Image, ImageOps
+    if len(paths) < 2:
+        raise ValueError("pick at least two photos")
+    dest = os.path.join(THEMES, _slug(name))
+    os.makedirs(dest)
+    try:
+        for i, p in enumerate(paths):
+            if p.lower().endswith((".heic", ".heif")):
+                heif(p, image({"dir": dest}, i))
+            else:
+                with Image.open(p) as im:
+                    ImageOps.exif_transpose(im).convert("RGB").save(image({"dir": dest}, i), quality=95)
+            if progress:
+                progress((i + 1) / len(paths))
+        if times:
+            return _finish(dest, name, "time", sorted([t / 86400, i] for i, t in enumerate(times)), len(paths), "photos")
+        n = len(paths)
+        e = {k: [i for i in range(n) if part_of_day(i, n) == j] for j, k in enumerate(("sunrise", "day", "sunset", "night"))}
+        e["sunrise"] = e["sunrise"] or [n - 1, 0]
+        e["sunset"] = e["sunset"] or [e["day"][-1], n - 1]
+        return _finish(dest, name, "phases", e, n, "photos")
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+
+
 def import_photos(paths, name=None, source=None):
     """Your own photos of one place at different times. With a time in the photo it's shown at that time
     of day; without, they're spread over the day in name order (first = morning)."""
