@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+### Windows
+- New Windows 11 look: follows your light or dark mode and your accent colour, rounded corners, Mica title bar.
+- Modern buttons, slider, switch and drop-down; settings as rounded cards like in Windows Settings.
+- Tray and right-click menus in the Windows 11 style.
+- A small progress bar with percent when adding a theme or downloading an update – so you always see that something is happening.
+- Adding a theme no longer freezes the window.
+
 ## 0.1.1
 
 ### Windows
