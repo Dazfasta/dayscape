@@ -384,7 +384,8 @@ def build(scene, W=6016, H=3384):
     """Make the whole theme (every time of day) and add it to your themes."""
     from concurrent.futures import ThreadPoolExecutor
     dest = os.path.join(core.THEMES, core._slug("dayscape-" + scene))
-    tmp = tempfile.mkdtemp(prefix="dayscape-draw-", dir=core.THEMES if os.path.isdir(core.THEMES) else None)
+    os.makedirs(core.THEMES, exist_ok=True)       # a new user has no themes folder yet
+    tmp = tempfile.mkdtemp(prefix=".drawing-", dir=core.THEMES)   # same disk, so the move at the end is instant
     try:
         with ThreadPoolExecutor(max_workers=3) as ex:
             list(ex.map(lambda i: render(scene, PHASES[i], core.image({"dir": tmp}, i), W, H), range(len(PHASES))))

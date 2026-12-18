@@ -89,9 +89,11 @@ def read_images():
 def restore(prev):
     if not prev:
         return
-    imgs = {k: v.get("image", "").replace("file://", "") for k, v in prev.items() if v.get("image")}
-    if imgs:
-        set_images(imgs)
+    js = json.dumps({str(k): v.get("image", "") for k, v in prev.items()})
+    # an empty Image is Plasma's own default wallpaper – write it back as it was, empty included
+    evaluate("var m=" + js + ";var ds=desktops();for(var i=0;i<ds.length;i++){var d=ds[i];var k=String(d.screen);"
+             "if(!(k in m))continue;d.wallpaperPlugin='org.kde.image';"
+             "d.currentConfigGroup=['Wallpaper','org.kde.image','General'];d.writeConfig('Image',m[k]);}")
 
 
 LOCK_KEYS = ["--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper", "--group", "org.kde.image",
