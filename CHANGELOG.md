@@ -9,4 +9,5 @@
 - Double-click a theme to use it, double-click a picture to keep it all day, let go of the slider to stop at a moment.
 - Top-bar icon: Dynamic / Day / Night, Quit.
 - Dark style at night and accent colour from the picture (GNOME).
-- Light/dark look, 8 languages.
+- Light/dark look, 8 languages, transition length, space used.
+- Updates from inside the app, and Report a problem (opens a filled-in GitHub issue).

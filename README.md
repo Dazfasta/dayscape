@@ -34,8 +34,8 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 
 ## Settings
 
-Smooth transitions · a new theme every day · dark style at night (GNOME) · accent colour from the picture (GNOME) ·
-picture size from *same as my screens* up to the 6016 × 6016 original · light/dark look · 8 languages
+Transitions (slow, medium or quick) · a new theme every day · dark style at night (GNOME) · accent colour from the picture (GNOME) ·
+picture size from *same as my screens* up to the 6016 × 6016 original · light/dark look · space used · updates from inside the app · 8 languages
 (English, Deutsch, Español, Français, Polski, Português, Русский, Svenska).
 
 ## Install
