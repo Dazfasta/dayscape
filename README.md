@@ -65,7 +65,7 @@ For the city search: libgweather 4. The top-bar icon needs nothing extra (on GNO
 Download **Dayscape.exe** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest) and double-click it.
 No installer and no admin rights – it puts itself in your Start menu and sleeps in the taskbar corner (about 8 MB, no CPU).
 Pick a theme and press **Use as wallpaper**. **Quit** gives your old wallpaper back; **Settings → Uninstall** removes everything.
-Windows 10 and 11. WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
+Windows 10 and 11. Apple's macOS wallpapers in 6K are in the theme list – click one to download it. WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
 
 ## How it works
 

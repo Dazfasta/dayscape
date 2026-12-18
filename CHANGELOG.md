@@ -6,6 +6,7 @@
 - New Windows 11 look: follows your light or dark mode and your accent colour, rounded corners, Mica title bar.
 - Modern buttons, slider, switch and drop-down; settings as rounded cards like in Windows Settings.
 - Tray and right-click menus in the Windows 11 style.
+- Apple's macOS wallpapers in 6K (Tahoe, Sequoia, Sonoma, Ventura, Monterey, Big Sur, Catalina, Mojave …) in the theme list – click one to download it, like on Linux.
 - A small progress bar with percent when adding a theme or downloading an update – so you always see that something is happening.
 - Adding a theme no longer freezes the window.
 

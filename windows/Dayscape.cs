@@ -535,6 +535,103 @@ namespace Dayscape
         }
     }
 
+    // ---------------------------------------------------------------- gallery: Apple's wallpapers in 6K, fetched when picked
+    static class Gallery
+    {
+        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night; }
+        const string G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/", U = "https://media.512pixels.net/wp-content/uploads/2025/06/";
+        public const string Credit = "512pixels.net";
+        public static readonly Item[] All =
+        {
+            new Item { Name = "Tahoe Beach", MB = 83, Files = new[] { "26-Tahoe-Beach-Dawn.png", "26-Tahoe-Beach-Day.png", "26-Tahoe-Beach-Dusk.png", "26-Tahoe-Beach-Night.png" },
+                       Day = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Day-thumb.jpeg", Night = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Night-thumb.jpeg" },
+            new Item { Name = "Tahoe", MB = 105, Files = new[] { "26-Tahoe-Light-6K.png", "26-Tahoe-Dark-6K.png" }, Day = U + "26-Tahoe-Light-6K-thumb.jpeg", Night = U + "26-Tahoe-Dark-6K-thumb.jpeg" },
+            new Item { Name = "Sequoia", MB = 9, Files = new[] { "15-Sequoia-Light-6K.jpg", "15-Sequoia-Dark-6K.jpg" }, Day = U + "15-Sequoia-Light-thumbnail.jpg", Night = U + "15-Sequoia-Dark-thumbnail.jpg" },
+            new Item { Name = "Sonoma", MB = 5, Files = new[] { "14-Sonoma-Light.jpg", "14-Sonoma-Dark.jpg" }, Day = U + "14-Sonoma-Light-thumb.jpg", Night = U + "14-Sonoma-Dark-thumb.jpg" },
+            new Item { Name = "Ventura", MB = 10, Files = new[] { "13-Ventura-Light.jpg", "13-Ventura-Dark.jpg" }, Day = U + "13-Ventura-Light-thumb.jpg", Night = U + "13-Ventura-Dark-thumb.jpg" },
+            new Item { Name = "Monterey", MB = 39, Files = new[] { "12-Monterey-Light.jpg", "12-Monterey-Dark.jpg" }, Day = U + "12-Light-thumbnail.jpg", Night = U + "12-Dark-thumbnail.jpg" },
+            new Item { Name = "Big Sur", MB = 17, Files = new[] { "11-Big-Sur-Day-6k.jpg", "11-Big-Sur-Night-6k.jpg" }, Day = U + "11-0-Day-thumbnail.jpg", Night = U + "11-0-Night-thumbnail.jpg" },
+            new Item { Name = "Big Sur Color", MB = 12, Files = new[] { "11-Big-Sur-Color-Day-6k.jpg", "11-Big-Sur-Color-Night-6k.jpg" }, Day = U + "11-0-Color-Day-thumbnails.jpg", Night = U + "11-0-Color-Night-thumbnails.jpg" },
+            new Item { Name = "Catalina", MB = 68, Files = new[] { "10-15-Day-6k.jpg", "10-15-Night-6k.jpg" }, Day = U + "10-15-Day-thumb.jpg", Night = U + "10-15-Night-thumb.jpg" },
+            new Item { Name = "Mojave", MB = 35, Files = new[] { "10-14-Day-6k.jpg", "10-14-Night-6k.jpg" },
+                       Day = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg", Night = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg" },
+        };
+
+        public static bool Have(Item it) { return Store.AllThemes().Any(t => t.Name == it.Name); }
+
+        /// <summary>Small day/night card for the gallery (two ≈50 kB pictures, fetched once and kept).</summary>
+        public static string Thumb(Item it)
+        {
+            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + ".jpg");
+            if (File.Exists(out_)) return out_;
+            Directory.CreateDirectory(dir);
+            using (var w = Engine.Web())
+            using (var a = Image.FromStream(new MemoryStream(w.DownloadData(it.Day))))
+            using (var b = Image.FromStream(new MemoryStream(w.DownloadData(it.Night))))
+            using (var bm = new Bitmap(480, 270))
+            using (var g = Graphics.FromImage(bm))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Pics.DrawCover(g, a, new Rectangle(0, 0, 480, 270));
+                using (var path = new GraphicsPath())
+                {
+                    path.AddPolygon(new[] { new PointF(480 * 0.58f, 0), new PointF(480, 0), new PointF(480, 270), new PointF(480 * 0.42f, 270) });
+                    g.SetClip(path);
+                    Pics.DrawCover(g, b, new Rectangle(0, 0, 480, 270));
+                }
+                Pics.SaveJpg(bm, out_, 90);
+            }
+            return out_;
+        }
+
+        /// <summary>Downloads the pictures (progress 0–1 as it goes) and makes a theme of them: Day/Light by day, Night/Dark by night.</summary>
+        public static Theme Get(Item it, Action<double> progress)
+        {
+            Directory.CreateDirectory(Store.Themes);
+            string tmp = Path.Combine(Store.Themes, ".get-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(tmp);
+            try
+            {
+                int n = it.Files.Length;
+                for (int k = 0; k < n; k++)
+                {
+                    string raw = Path.Combine(tmp, "src-" + k);
+                    using (var w = Engine.Web())
+                    using (var src = w.OpenRead(G + it.Files[k]))
+                    using (var dst = File.Create(raw))
+                    {
+                        long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
+                        if (total <= 0) total = (long)it.MB * 1000000 / n;
+                        var buf = new byte[1 << 16]; long got = 0; int r;
+                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            dst.Write(buf, 0, r); got += r;
+                            progress(0.85 * (k + Math.Min(1.0, got / (double)total)) / n);
+                        }
+                    }
+                    using (var im = Pics.Open(raw)) Pics.SaveJpg(im, Path.Combine(tmp, "img-" + k + ".jpg"), 95);
+                    File.Delete(raw);
+                    GC.Collect();                                  // 6K pictures: give the memory back right away
+                }
+                progress(0.9);
+                var e = new Dictionary<string, object>();
+                if (n == 4) { e["sunrise"] = new[] { 0 }; e["day"] = new[] { 1 }; e["sunset"] = new[] { 2 }; e["night"] = new[] { 3 }; }
+                else { e["day"] = new[] { 0 }; e["night"] = new[] { 1 }; e["sunrise"] = new[] { 1, 0 }; e["sunset"] = new[] { 0, 1 }; }
+                var meta = new Dictionary<string, object> { { "name", it.Name }, { "kind", "phases" }, { "entries", e }, { "count", n },
+                                                            { "source", "gallery" }, { "category", "macOS · " + Credit } };
+                File.WriteAllText(Path.Combine(tmp, "theme.json"), new JavaScriptSerializer().Serialize(meta), Encoding.UTF8);
+                string dest = Store.Slug(it.Name);
+                Directory.Move(tmp, dest);
+                var t = Theme.Load(dest);
+                Import.MakeSmall(t);
+                progress(1);
+                return t;
+            }
+            finally { Import.TryDelete(tmp); }
+        }
+    }
+
     // ---------------------------------------------------------------- adding themes
     static class Import
     {
@@ -619,7 +716,7 @@ namespace Dayscape
             return t;
         }
 
-        static void MakeSmall(Theme t)
+        public static void MakeSmall(Theme t)
         {
             double from = 0.8;
             for (int i = 0; i < t.Count; i++)
@@ -772,7 +869,7 @@ namespace Dayscape
             return Version.TryParse(a, out x) && Version.TryParse(b, out y) && x > y;
         }
 
-        static WebClient Web()
+        public static WebClient Web()
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2 on older Windows 10
             var w = new WebClient();
@@ -1191,6 +1288,7 @@ namespace Dayscape
     class Card : Control
     {
         public Theme Theme;
+        public Gallery.Item Item;                  // not downloaded yet
         public Image Pic;
         public bool Selected, InUse, IsAdd;
         bool hover;
@@ -1225,7 +1323,17 @@ namespace Dayscape
                 if (Selected) using (var pen = new Pen(Fluent.Accent, 3)) using (var p = Fluent.Round(new RectangleF(r.X - 1.5f, r.Y - 1.5f, r.Width + 3, r.Height + 3), 9.5f)) g.DrawPath(pen, p);
                 else if (hover) using (var pen = new Pen(Fluent.Sub, 1)) using (var p = Fluent.Round(new RectangleF(r.X - 0.5f, r.Y - 0.5f, r.Width + 1, r.Height + 1), 8.5f)) g.DrawPath(pen, p);
             }
-            string label = IsAdd ? T.R("Add theme") : Theme.Name;
+            string label = IsAdd ? T.R("Add theme") : Item != null ? Item.Name : Theme.Name;
+            if (Item != null)
+            {
+                // download mark on the picture and the size next to the name
+                var badge = new RectangleF(r.Right - 34, r.Bottom - 34, 26, 26);
+                using (var b = new SolidBrush(Color.FromArgb(170, 0, 0, 0))) g.FillEllipse(b, badge);
+                using (var fi = Fluent.Icons(10f))
+                    TextRenderer.DrawText(g, "\uE896", fi, Rectangle.Round(badge), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                using (var f = Fluent.UI(9f))
+                    TextRenderer.DrawText(g, Item.MB + " MB", f, new Rectangle(4, r.Bottom + 6, Width - 8, 22), Fluent.Sub, TextFormatFlags.Right | TextFormatFlags.NoPadding);
+            }
             using (var f = InUse ? Fluent.Strong(9.75f) : Fluent.UI(9.75f))
             {
                 var lr = new Rectangle(4, r.Bottom + 6, Width - 8, 22);
@@ -1447,6 +1555,22 @@ namespace Dayscape
                 tip.SetToolTip(card, T.R("Click to preview, double-click to use") + (t.Category != "" ? "\n" + t.Category : ""));
                 cards.Controls.Add(card);
             }
+            foreach (var it in Gallery.All)
+            {
+                if (Gallery.Have(it)) continue;
+                var card = new Card { Item = it, ForeColor = Fluent.Text };
+                var gi = it; var cd = card;
+                card.Click += (s, a) => Download(gi);
+                tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + Gallery.Credit);
+                cards.Controls.Add(card);
+                ThreadPool.QueueUserWorkItem(_ =>                 // small picture from the web, only the first time
+                {
+                    Image im = null;
+                    try { im = Pics.Open(Gallery.Thumb(gi)); } catch { }
+                    if (im == null) return;
+                    try { BeginInvoke((Action)(() => { if (cd.IsDisposed) { im.Dispose(); return; } cd.Pic = im; cd.Invalidate(); })); } catch { im.Dispose(); }
+                });
+            }
             var add = new Card { IsAdd = true, ForeColor = Fluent.Sub };
             add.Click += (s, a) => AddTheme();
             tip.SetToolTip(add, T.R("Add a WinDynamicDesktop theme (.ddw) or a Dayscape theme (.zip)"));
@@ -1557,6 +1681,29 @@ namespace Dayscape
             ClearSmalls();
             Import.TryDelete(t.Dir);
             FillCards(); Sync();
+        }
+
+        /// <summary>Fetch a gallery theme with a progress bar, then show it.</summary>
+        void Download(Gallery.Item it)
+        {
+            if (prog.Visible) return;
+            var ui = SynchronizationContext.Current;
+            string fmt = string.Format(T.R("Downloading {0}"), it.Name) + " – {0} %";
+            prog.Set(fmt, 0);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Theme t = null; Exception err = null; int last = -1;
+                try { t = Gallery.Get(it, f => { int pc = (int)(f * 100); if (pc != last) { last = pc; ui.Post(__ => { if (!IsDisposed) prog.Set(fmt, pc); }, null); } }); }
+                catch (Exception ex) { err = ex; }
+                ui.Post(__ =>
+                {
+                    Engine.Trim();
+                    if (IsDisposed) return;
+                    prog.Done();
+                    if (err != null) MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    else { FillCards(); Select(t); }
+                }, null);
+            });
         }
 
         void AddTheme()
