@@ -266,6 +266,35 @@ class Window(Adw.ApplicationWindow):
             switch("accent", _("Accent colour from the picture"), _("Buttons and highlights match your wallpaper"),
                    _("Picks the GNOME accent colour closest to the picture shown"))
         sbox.append(g)
+
+        look = Adw.PreferencesGroup(title=_("Appearance"))
+        styles = [("system", _("Follow system")), ("light", _("Light")), ("dark", _("Dark"))]
+        st = Adw.ComboRow(title=_("Style"), model=Gtk.StringList.new([t for _k, t in styles]),
+                          tooltip_text=_("Light or dark look for this window. Follow system matches the rest of your desktop."))
+        st.set_selected([k for k, _t in styles].index(self.c.get("style", "system")))
+
+        def on_style(row, _p):
+            self.c["style"] = styles[row.get_selected()][0]
+            core.save(self.c)
+            apply_style(self.c["style"])
+        st.connect("notify::selected", on_style)
+        look.add(st)
+        langs = [("system", _("Follow system")), ("en", "English"), ("de", "Deutsch"), ("es", "Español"),
+                 ("fr", "Français"), ("pl", "Polski"), ("pt", "Português"), ("ru", "Русский"), ("sv", "Svenska")]
+        lang = Adw.ComboRow(title=_("Language"), model=Gtk.StringList.new([t for _k, t in langs]),
+                            tooltip_text=_("The language of this app and its top-bar icon"))
+        cur = self.c.get("language", "system")
+        lang.set_selected([k for k, _t in langs].index(cur) if cur in dict(langs) else 0)
+
+        def on_lang(row, _p):
+            self.c["language"] = langs[row.get_selected()][0]
+            core.save(self.c)
+            t = Adw.Toast(title=_("Restart the app to change language"), button_label=_("Restart"))
+            t.connect("button-clicked", lambda *_x: self.restart())
+            self.toast.add_toast(t)
+        lang.connect("notify::selected", on_lang)
+        look.add(lang)
+        sbox.append(look)
         settings_page = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=760, child=sbox),
                                            hscrollbar_policy=Gtk.PolicyType.NEVER)
 
@@ -742,7 +771,7 @@ class Window(Adw.ApplicationWindow):
         self.stack.remove(old)
         self.stack.add_named(self.build_main(), "main")
         self.refresh_all()
-        if self.c.get("active"):
+        if self.c.get("active") and not core.helper_running():   # the helper redoes it otherwise
             self.run_apply(quiet=True)
         return False
 
@@ -829,6 +858,11 @@ class Window(Adw.ApplicationWindow):
             if msg:
                 self.toast.add_toast(Adw.Toast(title=msg, timeout=4))
         threading.Thread(target=work, daemon=True).start()
+
+    def restart(self):
+        """New language: the icon starts over too, then this window."""
+        core.restart_helper()
+        os.execv(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)])
 
     def use_now(self):
         """Double-click on a theme: it's your wallpaper right away."""
@@ -1140,11 +1174,17 @@ def _nearest_city(lat, lon):
     return best[0] if best else None
 
 
+def apply_style(name):
+    Adw.StyleManager.get_default().set_color_scheme(
+        {"light": Adw.ColorScheme.FORCE_LIGHT, "dark": Adw.ColorScheme.FORCE_DARK}.get(name, Adw.ColorScheme.DEFAULT))
+
+
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=core.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
 
     def do_activate(self):
+        apply_style(core.load().get("style", "system"))
         w = self.props.active_window or Window(self)
         w.present()
 

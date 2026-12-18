@@ -805,7 +805,7 @@ def apply(c=None, progress=None):
     _tidy(keep=set(files) | {out})
     _timer(True)
     _extras(c, day0, segs, scr, files)
-    tray(c.get("tray", True))
+    tray(True)                                   # the helper: top-bar icon (if wanted) + follows new screens
     return len(files)
 
 
@@ -955,6 +955,20 @@ def _timer(on):
 
 AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "autostart",
                          APP_ID + ".Tray.desktop")
+
+
+HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tray.py")
+
+
+def helper_running():
+    return subprocess.run(["pgrep", "-f", HELPER], capture_output=True).returncode == 0
+
+
+def restart_helper():
+    if helper_running():
+        subprocess.run(["pkill", "-f", HELPER])
+        subprocess.Popen(["/usr/bin/python3", "-I", HELPER], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def tray(on):
