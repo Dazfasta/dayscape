@@ -179,7 +179,7 @@ class Window(Adw.ApplicationWindow):
         row.append(self.scale)
         box.append(row)
 
-        # every picture in the chosen theme, with the time it shows today – click one to jump there
+        # every picture in the chosen theme, with the time it shows today (just to look at – the slider does the rest)
         self.strip = Gtk.Box(spacing=8)
         self.strip_sw = Gtk.ScrolledWindow(child=self.strip, vscrollbar_policy=Gtk.PolicyType.NEVER,
                                            propagate_natural_height=True)
@@ -355,20 +355,13 @@ class Window(Adw.ApplicationWindow):
             shown = i in first
             v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not today"),
                                css_classes=["caption"] + ([] if shown else ["dim-label"])))
-            b = Gtk.Button(child=v, css_classes=["ds-frame", "flat"],
-                           tooltip_text=_("Shown from {} today – click to see it").format(hm(first[i])) if shown
-                           else _("The sun doesn't get there today at your place – it shows in other seasons"))
-            b.idx, b.at = i, first.get(i)
-            if shown:
-                b.connect("clicked", lambda _b, at=first[i]: self.jump(at))
-            else:
-                b.set_sensitive(True)
+            b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3, margin_start=3,
+                        tooltip_text=_("Shown from {} today").format(hm(first[i])) if shown
+                        else _("The sun doesn't get there today at your place – it shows in other seasons"))
+            b.append(v)
+            b.idx = i
             self.strip.append(b)
             self.strip_btns.append(b)
-
-    def jump(self, sec):
-        self.follow = False
-        self.scale.set_value(sec + 60)
 
     def mark_strip(self, key):
         """Ring the picture that's on screen at the slider's time."""
