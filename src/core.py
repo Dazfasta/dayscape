@@ -75,6 +75,7 @@ def themes():
                 t = json.load(f)
             t["id"] = os.path.basename(os.path.dirname(d))
             t["dir"] = os.path.dirname(d)
+            t.setdefault("category", category(t["name"], t.get("source")))
             out.append(t)
         except (OSError, ValueError):
             pass
@@ -114,8 +115,19 @@ APPLE = [("Sequoia", ["sequoia"]), ("Sonoma", ["sonoma"]), ("Ventura", ["ventura
          ("Catalina", ["catalina"]), ("Mojave", ["mojave", "solar gradient"])]
 
 
+APPLE_PLAIN = {"beach", "cliffs", "lake", "desert", "valley", "peak"}     # Big Sur's, once "The " is gone
+
+
+def fingerprint(path):
+    """Same file, same print – even if it's been renamed or moved."""
+    with open(path, "rb") as f:
+        return f"{os.path.getsize(path)}-{hashlib.sha1(f.read(1 << 20)).hexdigest()[:16]}"
+
+
 def category(name, source):
     n = name.lower()
+    if source == "apple" and n in APPLE_PLAIN:
+        return "macOS Big Sur"
     for cat, words in APPLE:
         if any(w in n for w in words):
             return "macOS " + cat
@@ -132,7 +144,8 @@ def _finish(dest, name, kind, entries, count, source, file=None):
             im.save(image({"dir": dest}, i, True), quality=88)
     with open(os.path.join(dest, "theme.json"), "w", encoding="utf-8") as f:
         json.dump({"name": name, "kind": kind, "entries": entries, "count": count, "source": source,
-                   "category": category(name if not file else os.path.basename(file), source), "file": file}, f, indent=1)
+                   "category": category(name if not file else os.path.basename(file), source), "file": file,
+                   "fp": fingerprint(file) if file else None}, f, indent=1)
     return os.path.basename(dest)
 
 
@@ -141,6 +154,8 @@ def import_heic(path):
     meta = apple_meta(path)
     if not meta:
         raise ValueError("not a dynamic wallpaper")
+    if already(path):
+        raise ValueError("already added")
     kind, p = meta
     name = os.path.splitext(os.path.basename(path))[0]
     if name.lower().startswith("the "):
@@ -169,6 +184,8 @@ def import_heic(path):
 
 def import_ddw(path):
     """A WinDynamicDesktop theme (.ddw = zip with theme.json + pictures)."""
+    if already(path):
+        raise ValueError("already added")
     with zipfile.ZipFile(path) as z:
         meta_name = next(n for n in z.namelist() if n.endswith("theme.json"))
         meta = json.loads(z.read(meta_name).decode("utf-8-sig"))
@@ -285,13 +302,28 @@ def import_any(path):
     return import_ddw(path) if path.lower().endswith(".ddw") else import_heic(path)
 
 
+def already(path):
+    """Is this file one of your themes already?"""
+    try:
+        fp = fingerprint(path)
+    except OSError:
+        return False
+    base = os.path.splitext(os.path.basename(path))[0].lower()
+    base = base[4:] if base.startswith("the ") else base
+    return any(t.get("fp") == fp or t.get("file") == os.path.abspath(path)
+               or (not t.get("fp") and t["name"].lower() == base) for t in themes())
+
+
 def remove_theme(tid):
     shutil.rmtree(os.path.join(THEMES, tid), ignore_errors=True)
 
 
 def find_dynamic(root=None, depth=3):
     """Apple dynamic wallpapers lying around in Pictures/Downloads that aren't imported yet."""
-    have = {t.get("file") for t in themes()}
+    ts = themes()
+    have = {t.get("file") for t in ts}
+    fps = {t.get("fp") for t in ts}
+    names = {t["name"].lower() for t in ts}
     out = []
     for base in [root] if root else [os.path.expanduser("~/Pictures"), os.path.expanduser("~/Downloads")]:
         for dirpath, dirs, files in os.walk(base):
@@ -300,6 +332,14 @@ def find_dynamic(root=None, depth=3):
             for f in files:
                 p = os.path.join(dirpath, f)
                 if p in have or not f.lower().endswith((".heic", ".ddw")):
+                    continue
+                base = os.path.splitext(f)[0].lower()
+                if base in names or (base.startswith("the ") and base[4:] in names):
+                    continue                          # added before, by name
+                try:
+                    if fingerprint(p) in fps:
+                        continue                      # added before, moved or renamed since
+                except OSError:
                     continue
                 try:
                     if f.lower().endswith(".ddw") or (os.path.getsize(p) > 1_000_000 and apple_meta(p)):
