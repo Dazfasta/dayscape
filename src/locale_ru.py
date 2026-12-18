@@ -151,4 +151,10 @@ T = {
     "Quit": "Выйти",
     "Community": "Сообщество",
     "My photos": "Мои фото",
+    "Lock screen too": "Экран блокировки тоже",
+    "The lock screen shows the same picture": "Экран блокировки показывает то же изображение",
+    "Plasma's lock screen follows the sun with your desktop": "Экран блокировки Plasma следует за солнцем вместе с рабочим столом",
+    "Lock screen": "Экран блокировки",
+    "Follows your wallpaper automatically": "Автоматически следует за обоями",
+    "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME показывает ваши обои, слегка размытые, за экраном блокировки",
 }

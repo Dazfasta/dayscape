@@ -151,4 +151,10 @@ T = {
     "Quit": "Quitter",
     "Community": "Communauté",
     "My photos": "Mes photos",
+    "Lock screen too": "Écran de verrouillage aussi",
+    "The lock screen shows the same picture": "L'écran de verrouillage affiche la même image",
+    "Plasma's lock screen follows the sun with your desktop": "L'écran de verrouillage de Plasma suit le soleil avec ton bureau",
+    "Lock screen": "Écran de verrouillage",
+    "Follows your wallpaper automatically": "Suit ton fond d'écran automatiquement",
+    "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME affiche ton fond d'écran, légèrement flou, derrière l'écran de verrouillage",
 }

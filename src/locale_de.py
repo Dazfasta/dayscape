@@ -151,4 +151,10 @@ T = {
     "Quit": "Beenden",
     "Community": "Community",
     "My photos": "Meine Fotos",
+    "Lock screen too": "Sperrbildschirm auch",
+    "The lock screen shows the same picture": "Der Sperrbildschirm zeigt dasselbe Bild",
+    "Plasma's lock screen follows the sun with your desktop": "Plasmas Sperrbildschirm folgt mit deinem Desktop der Sonne",
+    "Lock screen": "Sperrbildschirm",
+    "Follows your wallpaper automatically": "Folgt deinem Hintergrund automatisch",
+    "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME zeigt deinen Hintergrund leicht verschwommen hinter dem Sperrbildschirm",
 }

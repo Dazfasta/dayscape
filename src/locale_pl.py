@@ -151,4 +151,10 @@ T = {
     "Quit": "Zakończ",
     "Community": "Społeczność",
     "My photos": "Moje zdjęcia",
+    "Lock screen too": "Ekran blokady też",
+    "The lock screen shows the same picture": "Ekran blokady pokazuje ten sam obraz",
+    "Plasma's lock screen follows the sun with your desktop": "Ekran blokady Plasmy podąża za słońcem razem z pulpitem",
+    "Lock screen": "Ekran blokady",
+    "Follows your wallpaper automatically": "Automatycznie podąża za tapetą",
+    "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME pokazuje tapetę, lekko rozmytą, za ekranem blokady",
 }

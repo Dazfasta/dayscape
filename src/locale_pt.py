@@ -151,4 +151,10 @@ T = {
     "Quit": "Sair",
     "Community": "Comunidade",
     "My photos": "Minhas fotos",
+    "Lock screen too": "Tela de bloqueio também",
+    "The lock screen shows the same picture": "A tela de bloqueio mostra a mesma imagem",
+    "Plasma's lock screen follows the sun with your desktop": "A tela de bloqueio do Plasma segue o sol junto com a área de trabalho",
+    "Lock screen": "Tela de bloqueio",
+    "Follows your wallpaper automatically": "Segue seu papel de parede automaticamente",
+    "GNOME shows your wallpaper, softly blurred, behind the lock screen": "O GNOME mostra seu papel de parede, levemente desfocado, atrás da tela de bloqueio",
 }
