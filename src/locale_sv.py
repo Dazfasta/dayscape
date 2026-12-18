@@ -128,4 +128,5 @@ T = {
     "Try again": "Försök igen",
     "Couldn't download {}: {}": "Kunde inte hämta {}: {}",
     "macOS Tahoe": "macOS Tahoe",
+    "Left: day · Right: night": "Vänster: dag · Höger: natt",
 }

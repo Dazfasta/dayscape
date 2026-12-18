@@ -685,29 +685,55 @@ class Window(Adw.ApplicationWindow):
 
     # ---------- gallery ----------
     def on_gallery(self):
-        d = Adw.Dialog(title=_("Apple wallpapers in 6K"), content_width=460, content_height=620)
+        """Previews first (tiny, from the web), the 6K pictures only when you press Get."""
+        d = Adw.Dialog(title=_("Apple wallpapers in 6K"), content_width=780, content_height=680)
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
-        page = Adw.PreferencesPage()
-        g = Adw.PreferencesGroup(description=_("Light by day, dark by night, fading at sunrise and sunset. "
-                                               "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT))
-        page.add(g)
-        tv.set_content(page)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=18, margin_end=18, margin_bottom=18)
+        box.append(Gtk.Label(label=_("Light by day, dark by night, fading at sunrise and sunset. "
+                                     "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT),
+                             wrap=True, xalign=0, css_classes=["dim-label"]))
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
+                           max_children_per_line=3, column_spacing=12, row_spacing=12)
+        box.append(flow)
+        tv.set_content(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER))
         d.set_child(tv)
+        pics = {}
         for name, files, mb in core.GALLERY:
-            row = Adw.ActionRow(title=name, subtitle=_("{} pictures · 6K · {} MB").format(len(files), mb))
+            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
+                              width_request=CARD_W, height_request=CARD_H,
+                              tooltip_text=_("Left: day · Right: night"))
+            pics[name] = pic
             have = core.gallery_have(name)
-            btn = Gtk.Button(label=_("Added") if have else _("Get"), valign=Gtk.Align.CENTER, sensitive=not have,
-                             css_classes=[] if have else ["suggested-action"],
+            btn = Gtk.Button(label=_("Added") if have else _("Get"), sensitive=not have, valign=Gtk.Align.CENTER,
+                             css_classes=["pill", "small"] + ([] if have else ["suggested-action"]),
                              tooltip_text=_("Already in your themes") if have else _("Download and add this theme"))
-            bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, visible=False, width_request=90)
-            row.add_suffix(bar)
-            row.add_suffix(btn)
-            btn.connect("clicked", lambda b, n=name, bar=bar: self.gallery_get(n, b, bar))
-            g.add(row)
+            bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, visible=False, hexpand=True)
+            title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+            title.append(Gtk.Label(label=name, xalign=0, css_classes=["heading"]))
+            title.append(Gtk.Label(label=_("{} pictures · 6K · {} MB").format(len(files), mb), xalign=0,
+                                   css_classes=["caption", "dim-label"]))
+            row = Gtk.Box(spacing=8)
+            row.append(title)
+            row.append(bar)
+            row.append(btn)
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            v.append(pic)
+            v.append(row)
+            btn.connect("clicked", lambda b, n=name, bar=bar, title=title: (title.set_visible(False), self.gallery_get(n, b, bar, title)))
+            flow.append(v)
+
+        def load():
+            for name in pics:
+                try:
+                    path = core.gallery_thumb(name)
+                    GLib.idle_add(pics[name].set_filename, path)
+                except Exception:
+                    pass
+        threading.Thread(target=load, daemon=True).start()
         d.present(self)
 
-    def gallery_get(self, name, btn, bar):
+    def gallery_get(self, name, btn, bar, title=None):
         btn.set_visible(False)
         bar.set_visible(True)
 
@@ -724,6 +750,8 @@ class Window(Adw.ApplicationWindow):
         def done(tid, err):
             bar.set_visible(False)
             btn.set_visible(True)
+            if title:
+                title.set_visible(True)
             if err:
                 btn.set_label(_("Try again"))
                 self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))

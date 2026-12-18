@@ -10,7 +10,7 @@ from gi.repository import GLib, Gtk, Graphene
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
-steps = [("main", None), ("sunset", 14 * 3600 + 40 * 60), ("night", 20 * 3600), ("dawn", 8 * 3600 + 20 * 60), ("settings", "scroll")]
+steps = [("main", None), ("sunset", 14 * 3600 + 40 * 60), ("night", 20 * 3600), ("dawn", 8 * 3600 + 20 * 60), ("settings", "scroll"), ("gallery", "gallery")]
 
 
 def shot(win, name):
@@ -32,13 +32,18 @@ def run(a):
         name, act = steps[i["n"]]
         if isinstance(act, int):
             win.scale.set_value(act)
+        elif act == "gallery":
+            win.on_gallery()
+            GLib.timeout_add(3500, lambda: (shot(win, name), False)[1])
+            i["n"] += 1
+            return True
         elif act == "scroll":
             sw = win.stack.get_child_by_name("main")
             sw.get_vadjustment().set_value(10000)
         GLib.timeout_add(700, lambda: (shot(win, name), False)[1])
         i["n"] += 1
         return True
-    GLib.timeout_add(2500, lambda: (GLib.timeout_add(1200, step), False)[1])
+    GLib.timeout_add(2500, lambda: (GLib.timeout_add(4000, step), False)[1])  # one step at a time
 
 
 A = app.App()

@@ -331,6 +331,43 @@ GALLERY = [
     ("Mojave", ["10-14-Day-6k.jpg", "10-14-Night-6k.jpg"], 35),
 ]
 GALLERY_CREDIT = "512pixels.net"
+_T = "https://media.512pixels.net/wp-content/uploads/2025/"
+THUMBS = {   # small previews (≈ 50 kB) – shown in the gallery before anything big is downloaded
+    "Tahoe Beach": (_T + "08/26-Tahoe-Beach-Day-thumb.jpeg", _T + "08/26-Tahoe-Beach-Night-thumb.jpeg"),
+    "Tahoe": (_T + "06/26-Tahoe-Light-6K-thumb.jpeg", _T + "06/26-Tahoe-Dark-6K-thumb.jpeg"),
+    "Sequoia": (_T + "06/15-Sequoia-Light-thumbnail.jpg", _T + "06/15-Sequoia-Dark-thumbnail.jpg"),
+    "Sonoma": (_T + "06/14-Sonoma-Light-thumb.jpg", _T + "06/14-Sonoma-Dark-thumb.jpg"),
+    "Ventura": (_T + "06/13-Ventura-Light-thumb.jpg", _T + "06/13-Ventura-Dark-thumb.jpg"),
+    "Monterey": (_T + "06/12-Light-thumbnail.jpg", _T + "06/12-Dark-thumbnail.jpg"),
+    "Big Sur": (_T + "06/11-0-Day-thumbnail.jpg", _T + "06/11-0-Night-thumbnail.jpg"),
+    "Big Sur Color": (_T + "06/11-0-Color-Day-thumbnails.jpg", _T + "06/11-0-Color-Night-thumbnails.jpg"),
+    "Catalina": (_T + "06/10-15-Day-thumb.jpg", _T + "06/10-15-Night-thumb.jpg"),
+    "Mojave": ("https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg",
+               "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg"),
+}
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
+
+
+def gallery_thumb(name):
+    """Day on the left, night on the right – one small picture, fetched once and kept in the cache."""
+    out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + ".jpg")
+    if os.path.exists(out):
+        return out
+    import io, urllib.request
+    from PIL import Image, ImageDraw, ImageOps
+    ims = []
+    for url in THUMBS[name]:
+        req = urllib.request.Request(url, headers={"User-Agent": f"Dayscape/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            ims.append(Image.open(io.BytesIO(r.read())).convert("RGB"))
+    W, H = 640, 360
+    day, night = (ImageOps.fit(im, (W, H), Image.LANCZOS) for im in ims)
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).polygon([(W * 0.58, 0), (W, 0), (W, H), (W * 0.42, H)], fill=255)   # diagonal split
+    day.paste(night, (0, 0), mask)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    day.save(out, quality=90)
+    return out
 
 
 def gallery_have(name):
