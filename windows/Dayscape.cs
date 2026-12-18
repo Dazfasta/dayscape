@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.4.0")]
-[assembly: AssemblyFileVersion("0.1.4.0")]
+[assembly: AssemblyVersion("0.1.5.0")]
+[assembly: AssemblyFileVersion("0.1.5.0")]
 
 namespace Dayscape
 {
@@ -1050,6 +1050,7 @@ namespace Dayscape
         // ---------- updates ----------
         public const string Repo = "Dazfasta/dayscape";
         public string NewVer;
+        public bool Updating;
         System.Windows.Forms.Timer updTimer = new System.Windows.Forms.Timer();
         public static string MyVer { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; } }
 
@@ -1067,11 +1068,17 @@ namespace Dayscape
             return w;
         }
 
-        /// <summary>Asks GitHub for the latest release – in the background, at most once a day unless 'now'.</summary>
-        public void CheckUpdate(bool now)
+        /// <summary>Asks GitHub for the latest release – in the background, at most once an hour unless 'now'.
+        /// answer: did GitHub answer? (NewVer then says whether there is something newer)</summary>
+        public void CheckUpdate(bool now, Action<bool> answer = null)
         {
-            string today = DateTime.Now.ToString("yyyy-MM-dd");
-            if (!now && Store.Str(C, "checked", "") == today) { if (NewVer == null) NewVer = Pending(); return; }
+            DateTime last;
+            if (!now && DateTime.TryParse(Store.Str(C, "checked", ""), CultureInfo.InvariantCulture, DateTimeStyles.None, out last)
+                && last.TimeOfDay != TimeSpan.Zero && Math.Abs((DateTime.Now - last).TotalHours) < 1)
+            {
+                if (NewVer == null && (NewVer = Pending()) != null && win != null) win.Sync();
+                return;
+            }
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 string v = null;
@@ -1083,18 +1090,23 @@ namespace Dayscape
                         v = ((string)js["tag_name"]).TrimStart('v');
                     }
                 }
-                catch { return; }                              // offline: try again later
+                catch                                          // offline: try again later
+                {
+                    if (answer != null) ui.Post(__ => answer(false), null);
+                    return;
+                }
                 ui.Post(__ =>
                 {
-                    C["checked"] = today; C["latest"] = v; Store.Save(C);
-                    if (!Newer(v, MyVer)) return;
+                    C["checked"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"); C["latest"] = v; Store.Save(C);
+                    if (!Newer(v, MyVer)) { if (answer != null) answer(true); return; }
                     NewVer = v;
-                    if (Store.Str(C, "told-update", "") != v)
+                    if (Store.Str(C, "told-update", "") != v && answer == null)
                     {
                         C["told-update"] = v; Store.Save(C);
                         Balloon(string.Format(T.R("Dayscape {0} is ready – open Dayscape to update"), v));
                     }
                     if (win != null) win.Sync();
+                    if (answer != null) answer(true);
                 }, null);
             });
         }
@@ -1105,6 +1117,8 @@ namespace Dayscape
         public void Update(Action<int> progress, Action<bool> done)
         {
             string v = NewVer;
+            if (Updating || v == null) return;
+            Updating = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 bool ok = false;
@@ -1134,7 +1148,7 @@ namespace Dayscape
                 catch { try { File.Delete(fresh); } catch { } }
                 ui.Post(__ =>
                 {
-                    if (!ok) { done(false); return; }
+                    if (!ok) { Updating = false; done(false); return; }
                     Process.Start(me, "--wait");                // waits until this copy has let go, then opens its window
                     tray.Visible = false;
                     ExitThread();
@@ -1614,6 +1628,7 @@ namespace Dayscape
             tip.SetToolTip(upd, T.R("Downloads the new version and restarts Dayscape – your themes and settings stay"));
             upd.Click += (s, a_) =>
             {
+                if (en.Updating) return;
                 upd.Enabled = false;
                 prog.Set(T.R("Downloading update – {0} %"), 0);
                 en.Update(pc => prog.Set(T.R("Downloading update – {0} %"), pc),
@@ -1958,6 +1973,7 @@ namespace Dayscape
 
         void OpenSettings()
         {
+            if (en.Updating) return;
             using (var s = new SettingsForm(en)) s.ShowDialog(this);
             if (en.IsGone) { Close(); return; }
             selPlan = null;
@@ -2049,11 +2065,57 @@ namespace Dayscape
             l3.Click += (s, a) => auto.Checked = !auto.Checked;
             tip.SetToolTip(auto, T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun")); tip.SetToolTip(l3, tip.GetToolTip(auto));
             Controls.Add(auto);
+            y += rowH + 4;
+
+            // updates: one button that looks, downloads and restarts
+            var r4 = new Rectangle(pad, y, W - 2 * pad, rowH); rows.Add(r4);
+            var l4 = RowLabel("Dayscape " + Engine.MyVer, r4);
+            var up = new FButton { BackColor = Fluent.Surface };
+            tip.SetToolTip(up, T.R("Downloads the new version and restarts Dayscape – your themes and settings stay"));
+            Action<string> Say = text =>
+            {
+                up.Text = text; up.Fit();
+                up.Location = new Point(r4.Right - 16 - up.Width, r4.Y + (rowH - up.Height) / 2);
+            };
+            Action Offer = () =>
+            {
+                bool have = en.NewVer != null;
+                up.Kind = have ? FButton.K.Accent : FButton.K.Standard;
+                Say(have ? string.Format(T.R("Update to {0}"), en.NewVer) : T.R("Check for updates"));
+            };
+            var upBox = new Panel { BackColor = Fluent.Surface, Visible = false, Bounds = new Rectangle(r4.X + 18, r4.Y + 20, r4.Width - 36, 22) };
+            var upProg = new FProgress { Dock = DockStyle.Fill };
+            upBox.Controls.Add(upProg);
+            Controls.Add(up); Controls.Add(upBox);
+            Action Run = () =>
+            {
+                if (en.Updating) return;
+                string fmt = T.R("Downloading update – {0} %");
+                up.Visible = l4.Visible = false; upBox.Visible = true; upBox.BringToFront(); upProg.Set(fmt, 0);
+                en.Update(pc => { if (!IsDisposed) upProg.Set(fmt, pc); },
+                          ok_ => { if (IsDisposed) return; upBox.Visible = false; up.Visible = l4.Visible = true; up.Enabled = true; Say(T.R("Couldn't update – try again later")); });
+            };
+            up.Click += (s, a) =>
+            {
+                if (en.NewVer != null) { Run(); return; }
+                up.Enabled = false; Say(T.R("Looking…"));
+                en.CheckUpdate(true, answered =>
+                {
+                    if (IsDisposed) return;
+                    up.Enabled = true;
+                    if (en.NewVer != null) { Offer(); Run(); }
+                    else Say(T.R(answered ? "You have the latest version" : "No answer – check your internet"));
+                });
+            };
+            Offer();
+            if (en.Updating) up.Enabled = false;
+            else if (en.NewVer == null)                        // already look when Settings opens, so the button says "Update to …"
+                en.CheckUpdate(true, answered => { if (!IsDisposed && up.Enabled && !en.Updating && en.NewVer != null) Offer(); });
             y += rowH + 18;
 
             // about
             var about = new Label { AutoSize = true, ForeColor = Fluent.Sub, Location = new Point(pad + 2, y),
-                                    Text = "Dayscape " + Engine.MyVer + " · " + T.R("Wallpaper that follows the sun") };
+                                    Text = T.R("Wallpaper that follows the sun") };
             Controls.Add(about);
             Func<string, int, LinkLabel> Link = (text, x) =>
             {

@@ -290,6 +290,14 @@ class Window(Adw.ApplicationWindow):
                                        tooltip_text=_("Your themes in full size. Right-click a theme to remove it."))
         self.space_row.add_prefix(Gtk.Image(icon_name="drive-harddisk-symbolic"))
         g.add(self.space_row)
+        self.new_ver = None
+        self.upd_row = Adw.ActionRow(title=f"Dayscape {core.VERSION}", subtitle="",
+                                     tooltip_text=_("Downloads and installs the new version. Your themes and settings are kept."))
+        self.upd_row.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic"))
+        self.upd_btn = Gtk.Button(label=_("Check for updates"), valign=Gtk.Align.CENTER)
+        self.upd_btn.connect("clicked", lambda *_a: self.on_update())
+        self.upd_row.add_suffix(self.upd_btn)
+        g.add(self.upd_row)
         sbox.append(g)
 
         look = Adw.PreferencesGroup(title=_("Appearance"))
@@ -979,12 +987,35 @@ class Window(Adw.ApplicationWindow):
         if ver:
             self.new_ver = ver
             self.upd_banner.set_title(_("Dayscape {} is available").format(ver))
+            self.upd_btn.set_label(_("Update to {}").format(ver))
+            self.upd_btn.add_css_class("suggested-action")
             if updater.can_update():
                 self.upd_banner.set_tooltip_text(_("Downloads and installs the new version. Your themes and settings are kept."))
             else:
                 self.upd_banner.set_button_label(_("Open"))
             self.upd_banner.set_revealed(True)
         return False
+
+    def on_update(self):
+        """The button in Settings: looks, and updates at once if there is something newer."""
+        if self.new_ver:
+            self.start_update()
+            return
+        self.upd_btn.set_sensitive(False)
+        self.upd_row.set_subtitle(_("Looking…"))
+
+        def found(ver, answered):
+            self.upd_btn.set_sensitive(True)
+            self.upd_row.set_subtitle("" if ver else _("You have the latest version") if answered else _("No answer – check your internet"))
+            if ver:
+                self.show_update(ver)
+                self.start_update()
+            return False
+
+        def look():
+            ver = updater.newer_version(core.VERSION, force=True)
+            GLib.idle_add(found, ver, updater.answered)
+        threading.Thread(target=look, daemon=True).start()
 
     def start_update(self):
         if not updater.can_update():

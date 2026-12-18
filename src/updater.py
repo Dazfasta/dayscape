@@ -17,9 +17,13 @@ def _ver(v):
         return (0,)
 
 
+answered = True             # did GitHub answer the last time we asked?
+
+
 def newer_version(current, force=False):
     """-> the newest version on GitHub if newer than current, else None.
     Asks GitHub at most every 3 hours (cached) unless force – costs nothing on a slow computer."""
+    global answered
     try:
         with open(CACHE) as f:
             c = json.load(f)
@@ -31,7 +35,9 @@ def newer_version(current, force=False):
                                          headers={"User-Agent": "Dayscape", "Accept": "application/vnd.github+json"})
             with urllib.request.urlopen(req, timeout=6) as r:
                 c = {"at": time.time(), "latest": json.load(r).get("tag_name", "").lstrip("v")}
+            answered = True
         except Exception:
+            answered = False
             c = {"at": time.time() - 2 * 3600, "latest": c.get("latest")}  # offline: try again in an hour
         try:
             os.makedirs(os.path.dirname(CACHE), exist_ok=True)

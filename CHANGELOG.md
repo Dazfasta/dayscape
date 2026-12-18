@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- **Update from Settings:** one button that looks for a new version, downloads it and restarts Dayscape (Windows and Linux)
+- Windows: looks for a new version every time it starts and every few hours, instead of once a day
+
 ## 0.1.4
 
 ### New

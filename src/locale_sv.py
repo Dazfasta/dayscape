@@ -214,4 +214,9 @@ T = {
     'Anime and games': 'Anime och spel',
     'Popular dynamic wallpapers by other people, from {}': 'Populära dynamiska bakgrunder av andra, från {}',
     'Opens its page in your browser. Press Download there – Dayscape finds the file when you come back.': 'Öppnar temats sida i webbläsaren. Tryck Download där – Dayscape hittar filen när du kommer tillbaka.',
+    'Update to {}': 'Uppdatera till {}',
+    'Check for updates': 'Sök efter uppdatering',
+    'Looking…': 'Letar…',
+    'You have the latest version': 'Du har senaste versionen',
+    'No answer – check your internet': 'Inget svar – kolla internet',
 }

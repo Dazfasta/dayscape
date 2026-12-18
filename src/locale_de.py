@@ -185,4 +185,9 @@ T = {
     'Anime and games': 'Anime und Spiele',
     'Popular dynamic wallpapers by other people, from {}': 'Beliebte dynamische Hintergründe von anderen, von {}',
     'Opens its page in your browser. Press Download there – Dayscape finds the file when you come back.': 'Öffnet die Seite im Browser. Klicke dort auf Download – Dayscape findet die Datei, wenn du zurückkommst.',
+    'Update to {}': 'Auf {} aktualisieren',
+    'Check for updates': 'Nach Updates suchen',
+    'Looking…': 'Suche…',
+    'You have the latest version': 'Du hast die neueste Version',
+    'No answer – check your internet': 'Keine Antwort – Internet prüfen',
 }
