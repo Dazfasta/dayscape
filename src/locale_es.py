@@ -180,4 +180,5 @@ T = {
     "Slow (1 hour)": "Lento (1 hora)",
     "Medium (20 min)": "Medio (20 min)",
     "Quick": "Rápido",
+    "your system can't open .heic pictures yet – install {} from {}": "tu sistema aún no puede abrir imágenes .heic: instala {} desde {}",
 }

@@ -21,13 +21,13 @@ if [ "$1" = "uninstall" ]; then
 fi
 
 # GTK 4 + libadwaita for Python – install them if they're missing
-if ! python3 -c 'import gi, PIL; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Adw' 2>/dev/null || ! command -v heif-dec >/dev/null; then
+if ! python3 -c 'import gi, PIL; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); gi.require_version("Rsvg","2.0"); from gi.repository import Adw, Rsvg; import cairo' 2>/dev/null || ! command -v heif-dec heif-convert >/dev/null; then
     . /etc/os-release
     case " $ID $ID_LIKE " in
-        *" arch "*)   CMD="pacman -S --needed --noconfirm python-gobject gtk4 libadwaita python-pillow libheif libgweather-4 " ;;
-        *" debian "*|*" ubuntu "*) CMD="apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-pil libheif-examples gir1.2-gweather-4.0" ;;
-        *" fedora "*) CMD="dnf install -y python3-gobject gtk4 libadwaita python3-pillow libheif-tools libgweather4" ;;
-        *suse*)       CMD="zypper --non-interactive install python3-gobject typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1 python3-Pillow libheif1 typelib-1_0-GWeather-4_0" ;;
+        *" arch "*)   CMD="pacman -S --needed --noconfirm python-gobject gtk4 libadwaita python-pillow python-cairo librsvg libheif libgweather-4 " ;;
+        *" debian "*|*" ubuntu "*) CMD="apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-pil python3-gi-cairo gir1.2-rsvg-2.0 libheif-examples libheif-plugin-libde265 gir1.2-gweather-4.0" ;;
+        *" fedora "*) CMD="dnf install -y python3-gobject gtk4 libadwaita python3-pillow python3-cairo librsvg2 libheif-tools libgweather4" ;;
+        *suse*)       CMD="zypper --non-interactive install python3-gobject typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1 python3-Pillow python3-pillow-heif python3-gobject-cairo typelib-1_0-Rsvg-2_0 typelib-1_0-GWeather-4_0" ;;
         *) echo "Please install: Python GObject, GTK 4 and libadwaita"; exit 1 ;;
     esac
     echo "Installing what Dayscape needs (needs your password)…"

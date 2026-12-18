@@ -35,8 +35,8 @@ Package: dayscape
 Version: $VER
 Architecture: all
 Maintainer: Dazfasta <Dazfasta@users.noreply.github.com>
-Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), python3-pil, libheif-examples
-Recommends: gir1.2-gweather-4.0
+Depends: python3 (>= 3.10), ca-certificates, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), python3-pil, python3-gi-cairo, gir1.2-rsvg-2.0, gir1.2-gweather-4.0, libheif-examples, libheif-plugin-libde265
+Recommends: gir1.2-geoclue-2.0
 Section: graphics
 Priority: optional
 Homepage: https://github.com/Dazfasta/dayscape
@@ -68,7 +68,14 @@ Requires: (libadwaita or openSUSE-release)
 Requires: (python3-Pillow if openSUSE-release)
 Requires: (python3-pillow or openSUSE-release)
 Requires: (libheif-tools or openSUSE-release)
-Recommends: libgweather4
+Requires: (python3-cairo or openSUSE-release)
+Requires: (librsvg2 or openSUSE-release)
+Requires: (libgweather4 or openSUSE-release)
+Requires: (python3-gobject-cairo if openSUSE-release)
+Requires: (typelib-1_0-Rsvg-2_0 if openSUSE-release)
+Requires: (typelib-1_0-GWeather-4_0 if openSUSE-release)
+Requires: (python3-pillow-heif if openSUSE-release)
+Recommends: (libheif-ffmpeg if openSUSE-release)
 
 %description
 $DESC

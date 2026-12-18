@@ -209,4 +209,5 @@ T = {
     "Slow (1 hour)": "Långsamt (1 h)",
     "Medium (20 min)": "Mellan (20 min)",
     "Quick": "Snabbt",
+    "your system can't open .heic pictures yet – install {} from {}": "ditt system kan inte öppna .heic-bilder än – installera {} från {}",
 }

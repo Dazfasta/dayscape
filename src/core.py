@@ -11,7 +11,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -102,7 +102,36 @@ def image(t, i, small=False):
 
 # decoding an Apple wallpaper is heavy (8 × 36 megapixels): low priority and few threads keep the PC cool
 # and responsive – it's even a little faster than letting it use every core
-HEIF = ["nice", "-n", "15", "heif-dec", "--quiet", "--codec-threads", "2"]
+def _heif_error(text):
+    """Fedora and openSUSE leave out the HEVC decoder (patents): say what to install."""
+    if "No decoding plugin" not in text:
+        return text
+    from i18n import _
+    fedora = shutil.which("dnf")
+    return _("your system can't open .heic pictures yet – install {} from {}").format(
+        *(("libheif-freeworld", "RPM Fusion") if fedora else ("libheif1", "Packman") if shutil.which("zypper") else ("libde265", "libheif")))
+
+
+def heif(src, out):
+    """HEIC -> JPEG(s). libheif's tool is called heif-dec, on older systems (Ubuntu 24.04) heif-convert."""
+    tool = shutil.which("heif-dec") or shutil.which("heif-convert")
+    if not tool:                                # openSUSE has no such tool, but the same library for Python
+        try:
+            import pillow_heif
+        except ImportError:
+            raise ValueError("heif-dec is missing (package libheif-tools or libheif-examples)")
+        try:
+            pics = [p.to_pillow() for p in pillow_heif.open_heif(src)]
+        except Exception as e:
+            raise ValueError(_heif_error(str(e)))
+        for i, p in enumerate(pics, 1):
+            p.convert("RGB").save(out if len(pics) == 1 else out.replace(".jpg", f"-{i}.jpg"), quality=95)
+        return
+    threads = "--codec-threads" in subprocess.run([tool, "--help"], capture_output=True, text=True).stdout
+    r = subprocess.run(["nice", "-n", "15", tool, "--quiet", *(["--codec-threads", "2"] if threads else []), "-q", "95", src, out],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise ValueError(_heif_error((r.stderr or r.stdout).strip()) or "could not read the pictures")
 
 
 def _slug(name):
@@ -179,10 +208,10 @@ def import_heic(path):
     dest = os.path.join(THEMES, _slug(name))
     tmp = tempfile.mkdtemp(prefix="dayscape-")
     try:
-        r = subprocess.run([*HEIF, "-q", "95", path, os.path.join(tmp, "x.jpg")], capture_output=True, text=True)
+        heif(path, os.path.join(tmp, "x.jpg"))
         files = sorted(glob.glob(os.path.join(tmp, "x*.jpg")), key=lambda s: int(re.findall(r"(\d+)", s.rsplit("x", 1)[-1])[0]) if re.findall(r"\d+", s.rsplit("x", 1)[-1]) else 0)
-        if r.returncode != 0 or not files:
-            raise ValueError(r.stderr.strip() or "could not read the pictures")
+        if not files:
+            raise ValueError("could not read the pictures")
         os.makedirs(dest)
         for i, f in enumerate(files):
             shutil.move(f, image({"dir": dest}, i))
@@ -272,7 +301,7 @@ def import_photos(paths, name=None, source=None):
     os.makedirs(dest)
     for i, p in enumerate(paths):
         if p.lower().endswith((".heic", ".heif")):
-            subprocess.run([*HEIF, "-q", "95", p, image({"dir": dest}, i)], check=True)
+            heif(p, image({"dir": dest}, i))
         else:
             with Image.open(p) as im:
                 from PIL import ImageOps
@@ -312,7 +341,7 @@ def import_single(path, name=None):
     from PIL import Image, ImageChops, ImageEnhance, ImageOps
     if path.lower().endswith((".heic", ".heif")):
         tmp = tempfile.mktemp(suffix=".jpg")
-        subprocess.run([*HEIF, "-q", "95", path, tmp], check=True)
+        heif(path, tmp)
         base = Image.open(tmp).convert("RGB")
         os.remove(tmp)
     else:

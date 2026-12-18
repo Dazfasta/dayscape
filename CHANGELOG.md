@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+### Linux
+- Ubuntu, Linux Mint, Debian and openSUSE: Dayscape's own wallpapers, your own `.heic` files and the city search now work –
+  the packages were missing a few parts they need, and Ubuntu 24.04 has another name for the tool that opens `.heic` pictures.
+- Fedora and openSUSE can't open your own `.heic` files without an extra decoder; Dayscape now says which one to install.
+  The macOS wallpapers in the gallery work without it.
+
 ## 0.1.3
 
 ### Linux
