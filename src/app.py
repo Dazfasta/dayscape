@@ -255,7 +255,8 @@ class Window(Adw.ApplicationWindow):
         if not ts:
             self._found = core.find_dynamic()
             self.found_btn.set_visible(bool(self._found))
-            self.found_btn.set_label(_("Add {} found on this computer").format(len(self._found)))
+            self.found_btn.set_label(_("Set Up Wallpapers"))
+            self.found_btn.set_tooltip_text(_("Adds the dynamic wallpapers already on this computer"))
             self.empty.set_description(_("Dynamic wallpapers change with the sun – bright at noon, warm at sunset, "
                                          "dark at night. Bring one from a Mac, a theme file, or your own photos."))
             self.stack.set_visible_child_name("empty")

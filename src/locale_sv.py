@@ -4,7 +4,6 @@ T = {
     "Accent colour from the picture": "Accentfärg från bilden",
     "Add a dynamic wallpaper": "Lägg till en dynamisk bakgrund",
     "Add your first dynamic wallpaper": "Lägg till din första dynamiska bakgrund",
-    "Add {} found on this computer": "Lägg till {} som finns på datorn",
     "Added {}": "La till {}",
     "Adding…": "Lägger till…",
     "Another app changes your wallpaper too": "En annan app byter också din bakgrund",
@@ -109,4 +108,6 @@ T = {
     "{} new dynamic wallpapers found on this computer": "{} nya dynamiska bakgrunder hittade på datorn",
     "Community": "Gemenskapen",
     "My photos": "Mina foton",
+    "Set Up Wallpapers": "Ställ in bakgrunder",
+    "Adds the dynamic wallpapers already on this computer": "Lägger till de dynamiska bakgrunder som redan finns på datorn",
 }
