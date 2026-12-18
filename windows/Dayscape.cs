@@ -538,11 +538,18 @@ namespace Dayscape
     // ---------------------------------------------------------------- gallery: Apple's wallpapers in 6K, fetched when picked
     static class Gallery
     {
-        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night; }
+        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Web, By; }
+        public const string Site = "https://windd.info";
+        // the drawn Big Sur landscapes: one picture for every time of day, straight from Apple's own server
+        const string A = "https://updates.cdn-apple.com/2025/mobileassets/072-29818/74AF556A-DC02-429B-894B-23AB61E2A5F9/com_apple_MobileAsset_DesktopPicture/";
         const string G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/", U = "https://media.512pixels.net/wp-content/uploads/2025/06/";
         public const string Credit = "512pixels.net";
         public static readonly Item[] All =
         {
+            new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip" },
+            new Item { Name = "Cliffs", MB = 78, Files = new[] { "The Cliffs.heic" }, Apple = "4ec43fc83806b6c451a59211da2824ffd353ccc9.zip" },
+            new Item { Name = "Lake", MB = 81, Files = new[] { "The Lake.heic" }, Apple = "80f7969da23eae78caac64a3c7748c68c7ddf5df.zip" },
+            new Item { Name = "Desert", MB = 74, Files = new[] { "The Desert.heic" }, Apple = "ae505af39585154da2b94a135c385a2b686a8016.zip" },
             new Item { Name = "Tahoe Beach", MB = 83, Files = new[] { "26-Tahoe-Beach-Dawn.png", "26-Tahoe-Beach-Day.png", "26-Tahoe-Beach-Dusk.png", "26-Tahoe-Beach-Night.png" },
                        Day = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Day-thumb.jpeg", Night = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Night-thumb.jpeg" },
             new Item { Name = "Tahoe", MB = 105, Files = new[] { "26-Tahoe-Light-6K.png", "26-Tahoe-Dark-6K.png" }, Day = U + "26-Tahoe-Light-6K-thumb.jpeg", Night = U + "26-Tahoe-Dark-6K-thumb.jpeg" },
@@ -555,9 +562,21 @@ namespace Dayscape
             new Item { Name = "Catalina", MB = 68, Files = new[] { "10-15-Day-6k.jpg", "10-15-Night-6k.jpg" }, Day = U + "10-15-Day-thumb.jpg", Night = U + "10-15-Night-thumb.jpg" },
             new Item { Name = "Mojave", MB = 35, Files = new[] { "10-14-Day-6k.jpg", "10-14-Night-6k.jpg" },
                        Day = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg", Night = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg" },
+            // popular themes by other people: small preview here, downloaded from their own page in the browser
+            new Item { Name = "Your Name", MB = 27, Web = "Your_Name", By = "wallpapyrus · 4K" },
+            new Item { Name = "Lofi Girl", MB = 2, Web = "LoFiGirl", By = "EugeneV · HD" },
+            new Item { Name = "Tokyo Street", MB = 32, Web = "Tokyo_Street_2", By = "zjkhy94 · 2K" },
+            new Item { Name = "Liyue Harbour", MB = 67, Web = "Liyue_Harbour", By = "Genshin Impact · 2K" },
+            new Item { Name = "Outset Island", MB = 24, Web = "Zelda_Wind_Waker_Outset_Island", By = "Matt Vince · 4K" },
+            new Item { Name = "Dreamy Bedroom", MB = 7, Web = "Dreamy_Bedroom", By = "Broc En Roll Arts · 5K" },
+            new Item { Name = "Firewatch Tower", MB = 8, Web = "Firewatch_Tower", By = "Olly Moss · 4K" },
+            new Item { Name = "BitDay", MB = 5, Web = "BitDay", By = "BloodyMarvellous · 4K" },
         };
 
-        public static bool Have(Item it) { return Store.AllThemes().Any(t => t.Name == it.Name); }
+        public static bool Have(Item it)
+        {
+            return Store.AllThemes().Any(t => t.Name == it.Name || it.Web != null && t.Name.Replace(' ', '_').Equals(it.Web, StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>Small day/night card for the gallery (two ≈50 kB pictures, fetched once and kept).</summary>
         public static string Thumb(Item it)
@@ -565,9 +584,16 @@ namespace Dayscape
             string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + ".jpg");
             if (File.Exists(out_)) return out_;
             Directory.CreateDirectory(dir);
+            if (it.Apple != null)                                   // Apple has no small previews: a little sketch of our own instead
+            {
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(it.Name.ToLowerInvariant() + ".jpg"))
+                using (var f = File.Create(out_)) s.CopyTo(f);
+                return out_;
+            }
+            string day = it.Web != null ? Site + "/images/thumbnails/" + it.Web + "_day.png" : it.Day, night = it.Web != null ? Site + "/images/thumbnails/" + it.Web + "_night.png" : it.Night;
             using (var w = Engine.Web())
-            using (var a = Image.FromStream(new MemoryStream(w.DownloadData(it.Day))))
-            using (var b = Image.FromStream(new MemoryStream(w.DownloadData(it.Night))))
+            using (var a = Image.FromStream(new MemoryStream(w.DownloadData(day))))
+            using (var b = Image.FromStream(new MemoryStream(w.DownloadData(night))))
             using (var bm = new Bitmap(480, 270))
             using (var g = Graphics.FromImage(bm))
             {
@@ -593,6 +619,26 @@ namespace Dayscape
             Directory.CreateDirectory(tmp);
             try
             {
+                if (it.Apple != null)
+                {
+                    string zip = Path.Combine(tmp, "a.zip"), heic = Path.Combine(tmp, it.Files[0]);
+                    using (var w = Engine.Web())
+                    using (var src = w.OpenRead(A + it.Apple))
+                    using (var dst = File.Create(zip))
+                    {
+                        long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
+                        if (total <= 0) total = (long)it.MB * 1000000;
+                        var buf = new byte[1 << 16]; long got = 0; int r;
+                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            dst.Write(buf, 0, r); got += r;
+                            progress(0.55 * Math.Min(1.0, got / (double)total));
+                        }
+                    }
+                    using (var z = ZipFile.OpenRead(zip)) z.GetEntry("AssetData/" + it.Files[0]).ExtractToFile(heic);
+                    File.Delete(zip);
+                    return Heic.Add(heic, "gallery", f => progress(0.55 + 0.45 * f));
+                }
                 int n = it.Files.Length;
                 for (int k = 0; k < n; k++)
                 {
@@ -632,6 +678,149 @@ namespace Dayscape
         }
     }
 
+    // ---------------------------------------------------------------- Apple's dynamic wallpapers (.heic)
+    static class Heic
+    {
+        /// <summary>Makes a theme of an Apple dynamic wallpaper: every picture in full size, with Apple's own sun positions.</summary>
+        public static Theme Add(string path, string source, Action<double> progress)
+        {
+            string kind; object plan;
+            if (!Schedule(path, out kind, out plan)) throw new InvalidDataException(T.R("That isn't a dynamic theme"));
+            string name = Path.GetFileNameWithoutExtension(path);
+            if (name.StartsWith("The ", StringComparison.OrdinalIgnoreCase)) name = name.Substring(4);
+            Directory.CreateDirectory(Store.Themes);
+            string tmp = Path.Combine(Store.Themes, ".heic-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(tmp);
+            try
+            {
+                int n = Unpack(path, tmp, progress);
+                var p = (Dictionary<string, object>)plan;
+                var entries = new List<object>();
+                if (kind == "solar")
+                    foreach (Dictionary<string, object> e in (List<object>)p["si"]) entries.Add(new[] { D(e["a"]), D(e["z"]), D(e["i"]) });
+                else if (kind == "h24")
+                    foreach (Dictionary<string, object> e in (List<object>)p["ti"]) entries.Add(new[] { D(e["t"]), D(e["i"]) });
+                else                                                // light / dark only
+                {
+                    var ap = p.ContainsKey("ap") ? (Dictionary<string, object>)p["ap"] : p;
+                    foreach (var az in new[] { 90.0, 270.0 }) { entries.Add(new[] { 6, az, D(ap["l"]) }); entries.Add(new[] { -6, az, D(ap["d"]) }); }
+                }
+                if (entries.Cast<double[]>().Any(e => e[e.Length - 1] < 0 || e[e.Length - 1] >= n)) throw new InvalidDataException(T.R("That isn't a dynamic theme"));
+                bool big = Regex.IsMatch(name, "^(beach|cliffs|lake|desert|valley|peak)$", RegexOptions.IgnoreCase);
+                var meta = new Dictionary<string, object> { { "name", name }, { "kind", kind == "h24" ? "time" : "solar" }, { "entries", entries }, { "count", n },
+                                                            { "source", source }, { "category", big ? "macOS Big Sur" : "macOS" } };
+                File.WriteAllText(Path.Combine(tmp, "theme.json"), new JavaScriptSerializer().Serialize(meta), Encoding.UTF8);
+                string dest = Store.Slug(name);
+                Directory.Move(tmp, dest);
+                var t = Theme.Load(dest);
+                Import.MakeSmall(t);
+                progress(1);
+                return t;
+            }
+            finally { Import.TryDelete(tmp); }
+        }
+
+        static double D(object o) { return Convert.ToDouble(o, CultureInfo.InvariantCulture); }
+
+        /// <summary>Runs the small reader that comes inside Dayscape.exe; turns each picture into a jpg as soon as it's there.</summary>
+        static int Unpack(string path, string dir, Action<double> progress)
+        {
+            string exe = Path.Combine(dir, "heif.exe");
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("heif.exe"))
+            using (var f = File.Create(exe)) s.CopyTo(f);
+            int done = 0; string err = "";
+            var si = new ProcessStartInfo(exe, "\"" + path + "\" \"" + Path.Combine(dir, "p") + "\"")
+                     { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            using (var pr = Process.Start(si))
+            {
+                try { pr.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+                pr.ErrorDataReceived += (o, a) => { if (a.Data != null) err = a.Data; };
+                pr.BeginErrorReadLine();
+                string line;
+                while ((line = pr.StandardOutput.ReadLine()) != null)
+                {
+                    var m = Regex.Match(line, @"^(\d+)/(\d+)");
+                    if (!m.Success) continue;
+                    string bmp = Path.Combine(dir, "p" + done + ".bmp");
+                    using (var im = Pics.Open(bmp)) Pics.SaveJpg(im, Path.Combine(dir, "img-" + done + ".jpg"), 95);
+                    File.Delete(bmp);
+                    GC.Collect();                                   // 6K pictures: give the memory back right away
+                    done++;
+                    progress(0.85 * done / double.Parse(m.Groups[2].Value));
+                }
+                pr.WaitForExit();
+                if (pr.ExitCode != 0 || done == 0) throw new InvalidDataException(T.R("Couldn't read the pictures") + (err == "" ? "" : ": " + err));
+            }
+            File.Delete(exe);
+            return done;
+        }
+
+        /// <summary>Apple keeps the schedule as a base64 plist inside the file.</summary>
+        static bool Schedule(string path, out string kind, out object plan)
+        {
+            kind = null; plan = null;
+            string s = Encoding.GetEncoding(28591).GetString(File.ReadAllBytes(path));
+            int at = s.IndexOf("apple_desktop:", StringComparison.Ordinal);
+            while (at >= 0)
+            {
+                var m = Regex.Match(s.Substring(at, Math.Min(200000, s.Length - at)), "^apple_desktop:(solar|h24|apr)(?:=\"([^\"]+)\"|>([^<]+)<)");
+                if (m.Success)
+                {
+                    kind = m.Groups[1].Value;
+                    plan = new Plist(Convert.FromBase64String((m.Groups[2].Success ? m.Groups[2] : m.Groups[3]).Value)).Root;
+                    return plan is Dictionary<string, object>;
+                }
+                at = s.IndexOf("apple_desktop:", at + 10, StringComparison.Ordinal);
+            }
+            return false;
+        }
+
+        /// <summary>Just enough of Apple's binary plist: dictionaries, lists, numbers and short text.</summary>
+        class Plist
+        {
+            readonly byte[] b; readonly int refs, offs; readonly long table;
+            public readonly object Root;
+            public Plist(byte[] data)
+            {
+                b = data;
+                if (b.Length < 40 || Encoding.ASCII.GetString(b, 0, 6) != "bplist") throw new InvalidDataException(T.R("That isn't a dynamic theme"));
+                int t = b.Length - 32;
+                offs = b[t + 6]; refs = b[t + 7]; table = Int(t + 24, 8);
+                Root = Read(Int(t + 16, 8), 0);
+            }
+            long Int(long at, int n) { long v = 0; for (int i = 0; i < n; i++) v = v << 8 | b[at + i]; return v; }
+            object Read(long obj, int deep)
+            {
+                if (deep > 12) throw new InvalidDataException();
+                long p = Int(table + obj * offs, offs);
+                int type = b[p] >> 4, low = b[p] & 15; p++;
+                if (type == 0) return low == 9;
+                if (type == 1) return (double)Int(p, 1 << low);
+                if (type == 2)
+                {
+                    var r = new byte[1 << low]; Array.Copy(b, p, r, 0, r.Length); Array.Reverse(r);
+                    return low == 2 ? BitConverter.ToSingle(r, 0) : BitConverter.ToDouble(r, 0);
+                }
+                long n = low;
+                if (low == 15) { int w = 1 << (b[p] & 15); n = Int(p + 1, w); p += 1 + w; }
+                if (type == 5) return Encoding.ASCII.GetString(b, (int)p, (int)n);
+                if (type == 10)
+                {
+                    var l = new List<object>();
+                    for (long i = 0; i < n; i++) l.Add(Read(Int(p + i * refs, refs), deep + 1));
+                    return l;
+                }
+                if (type == 13)
+                {
+                    var d = new Dictionary<string, object>();
+                    for (long i = 0; i < n; i++) d[Convert.ToString(Read(Int(p + i * refs, refs), deep + 1))] = Read(Int(p + (n + i) * refs, refs), deep + 1);
+                    return d;
+                }
+                return null;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- adding themes
     static class Import
     {
@@ -646,6 +835,7 @@ namespace Dayscape
         {
             report = progress ?? (f => { });
             Report(0);
+            if (path.EndsWith(".heic", StringComparison.OrdinalIgnoreCase)) return Heic.Add(path, "apple", f => Report(f));
             Directory.CreateDirectory(Store.Themes);
             using (var z = ZipFile.OpenRead(path))
             {
@@ -1330,7 +1520,7 @@ namespace Dayscape
                 var badge = new RectangleF(r.Right - 34, r.Bottom - 34, 26, 26);
                 using (var b = new SolidBrush(Color.FromArgb(170, 0, 0, 0))) g.FillEllipse(b, badge);
                 using (var fi = Fluent.Icons(10f))
-                    TextRenderer.DrawText(g, "\uE896", fi, Rectangle.Round(badge), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, Item.Web != null ? "\uE774" : "\uE896", fi, Rectangle.Round(badge), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 using (var f = Fluent.UI(9f))
                     TextRenderer.DrawText(g, Item.MB + " MB", f, new Rectangle(4, r.Bottom + 6, Width - 8, 22), Fluent.Sub, TextFormatFlags.Right | TextFormatFlags.NoPadding);
             }
@@ -1561,7 +1751,8 @@ namespace Dayscape
                 var card = new Card { Item = it, ForeColor = Fluent.Text };
                 var gi = it; var cd = card;
                 card.Click += (s, a) => Download(gi);
-                tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + Gallery.Credit);
+                if (it.Web != null) tip.SetToolTip(card, it.By + "\n" + T.R("Opens its page in your browser. Press Download there – Dayscape adds the theme when you come back."));
+                else tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + (it.Apple != null ? "apple.com – " + T.R("the small picture is only a sketch") : Gallery.Credit));
                 cards.Controls.Add(card);
                 ThreadPool.QueueUserWorkItem(_ =>                 // small picture from the web, only the first time
                 {
@@ -1573,7 +1764,7 @@ namespace Dayscape
             }
             var add = new Card { IsAdd = true, ForeColor = Fluent.Sub };
             add.Click += (s, a) => AddTheme();
-            tip.SetToolTip(add, T.R("Add a WinDynamicDesktop theme (.ddw) or a Dayscape theme (.zip)"));
+            tip.SetToolTip(add, T.R("Add a wallpaper from a Mac (.heic), a WinDynamicDesktop theme (.ddw) or a Dayscape theme (.zip)"));
             cards.Controls.Add(add);
             var first = cur ?? Store.AllThemes().FirstOrDefault();
             if (first != null) Select(first);
@@ -1684,9 +1875,35 @@ namespace Dayscape
         }
 
         /// <summary>Fetch a gallery theme with a progress bar, then show it.</summary>
+        DateTime webSince = DateTime.MaxValue;          // a theme page was opened: watch Downloads when you come back
+        readonly HashSet<string> webSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            if (webSince == DateTime.MaxValue || prog == null || prog.Visible) return;
+            try
+            {
+                var dir = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+                var f = dir.GetFiles("*.ddw").Where(x => (x.CreationTime > webSince || x.LastWriteTime > webSince) && !webSeen.Contains(x.FullName)).OrderByDescending(x => x.CreationTime).FirstOrDefault();
+                if (f == null) return;
+                using (f.Open(FileMode.Open, FileAccess.Read, FileShare.None)) { }     // still downloading? then next time
+                webSeen.Add(f.FullName);
+                BeginInvoke((Action)(() => AddFile(f.FullName)));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
         void Download(Gallery.Item it)
         {
             if (prog.Visible) return;
+            if (it.Web != null)
+            {
+                if (webSince == DateTime.MaxValue) webSince = DateTime.Now;
+                try { Process.Start(Gallery.Site + "/themes/free.html#" + it.Web); } catch { }
+                return;
+            }
             var ui = SynchronizationContext.Current;
             string fmt = string.Format(T.R("Downloading {0}"), it.Name) + " – {0} %";
             prog.Set(fmt, 0);
@@ -1710,11 +1927,16 @@ namespace Dayscape
         {
             if (prog.Visible) return;
             string file;
-            using (var d = new OpenFileDialog { Filter = T.R("Dynamic themes") + " (*.ddw;*.zip)|*.ddw;*.zip", Title = T.R("Add theme") })
+            using (var d = new OpenFileDialog { Filter = T.R("Dynamic themes") + " (*.heic;*.ddw;*.zip)|*.heic;*.ddw;*.zip", Title = T.R("Add theme") })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 file = d.FileName;
             }
+            AddFile(file);
+        }
+
+        void AddFile(string file)
+        {
             var ui = SynchronizationContext.Current;
             string fmt = T.R("Adding theme – {0} %");
             prog.Set(fmt, 0);

@@ -181,4 +181,8 @@ T = {
     "Medium (20 min)": "Средне (20 мин)",
     "Quick": "Быстро",
     "your system can't open .heic pictures yet – install {} from {}": "система пока не открывает изображения .heic – установите {} из {}",
+    "The small picture is only a sketch.": 'Маленькая картинка – только набросок.',
+    'Anime and games': 'Аниме и игры',
+    'Popular dynamic wallpapers by other people, from {}': 'Популярные динамические обои других авторов, с {}',
+    'Opens its page in your browser. Press Download there – Dayscape finds the file when you come back.': 'Открывает страницу в браузере. Нажмите там Download – Dayscape найдёт файл, когда вы вернётесь.',
 }

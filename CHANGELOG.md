@@ -2,6 +2,16 @@
 
 ## 0.1.4
 
+### New
+- **Beach, Cliffs, Lake and Desert** – Apple's drawn Big Sur landscapes are in the theme list, with 8 pictures each for every
+  time of day, in full 6K. They are downloaded straight from Apple's server when you click one.
+- **Anime and games:** popular dynamic wallpapers such as Your Name, Lofi Girl and Firewatch, with previews. A click opens the
+  theme's page in your browser; Dayscape picks up the file when you come back.
+
+### Windows
+- You can now add `.heic` wallpapers from a Mac. Nothing to install: the reader comes inside Dayscape.exe
+  (uses libheif and libde265, LGPL-3.0 – built by `windows/heif/build.sh`).
+
 ### Linux
 - Ubuntu, Linux Mint, Debian and openSUSE: Dayscape's own wallpapers, your own `.heic` files and the city search now work –
   the packages were missing a few parts they need, and Ubuntu 24.04 has another name for the tool that opens `.heic` pictures.

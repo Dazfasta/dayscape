@@ -427,7 +427,7 @@ class Window(Adw.ApplicationWindow):
             self.show_at(self.scale.get_value())
 
     ORDER = ["Dayscape Originals", "macOS Big Sur", "macOS Tahoe", "macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey",
-             "macOS Catalina", "macOS Mojave", "Community", "WinDynamicDesktop", "My photos"]
+             "macOS Catalina", "macOS Mojave", "Anime and games", "Community", "WinDynamicDesktop", "My photos"]
 
     def fill_strip(self):
         while (ch := self.strip.get_first_child()) is not None:
@@ -487,6 +487,7 @@ class Window(Adw.ApplicationWindow):
         for t in ts:
             groups.setdefault(t.get("category") or core.category(t["name"], t.get("source")), []).append(t)
         have = {t["name"] for t in ts if t.get("source") in ("gallery", "originals")}
+        have |= {t["name"] for t in ts if t.get("source") == "apple" and t["name"] in core.APPLE_FILES}
         for name, files, mb in core.GALLERY:                 # not downloaded yet: shown dimmed, fetched on click
             if name not in have:
                 groups.setdefault(core.category(name, "gallery"), []).append({"gallery": name, "name": name, "mb": mb,
@@ -496,11 +497,17 @@ class Window(Adw.ApplicationWindow):
             if name not in have:
                 groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": 0,
                                                                     "count": len(originals.PHASES), "drawn": True})
+        shown = {t["name"].lower() for t in ts}
+        for name, wid, mb, res, by in core.WEB_THEMES:       # on their makers' pages: a click opens the browser
+            if not shown & {name.lower(), wid.replace("_", " ").lower(), wid.lower()}:
+                groups.setdefault("Anime and games", []).append({"gallery": name, "name": name, "mb": mb, "count": 4,
+                                                                 "web": f"{core.WEB}/themes/free.html#{wid}", "res": res, "by": by})
         self.gallery_pics = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
-                tips = {"Community": _("Dynamic wallpapers made by other people"),
+                tips = {"Anime and games": _("Popular dynamic wallpapers by other people, from {}").format("windd.info"),
+                        "Community": _("Dynamic wallpapers made by other people"),
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
                         "My photos": _("Themes you made from your own photos"),
                         "Dayscape Originals": _("Click to make it – nothing is downloaded")}
@@ -555,13 +562,19 @@ class Window(Adw.ApplicationWindow):
         child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
-        if g.get("drawn"):
+        if g.get("web"):
+            child.web = g["web"]
+            icon.set_from_icon_name("web-browser-symbolic")
+            child.set_tooltip_text(f"{g['by']} · {g['res']} · {g['mb']} MB\n"
+                                   + _("Opens its page in your browser. Press Download there – Dayscape finds the file when you come back."))
+        elif g.get("drawn"):
             icon.set_from_icon_name("applications-graphics-symbolic")
             child.set_tooltip_text(_("Drawn by Dayscape for every time of day · {} pictures · 6K").format(g["count"]) + "\n"
                                    + _("Click to make it – nothing is downloaded"))
         else:
-            child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(g["count"], g["mb"]) + "\n"
-                                   + _("Click to download"))
+            apple = g["name"] in core.APPLE_FILES
+            child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(8 if apple else g["count"], g["mb"]) + "\n"
+                                   + _("Click to download") + (" – apple.com. " + _("The small picture is only a sketch.") if apple else ""))
         return child
 
     def load_gallery_thumbs(self, pics):
@@ -835,6 +848,10 @@ class Window(Adw.ApplicationWindow):
             (b.add_css_class if same or i == self.target else b.remove_css_class)("ds-on")
 
     def on_card(self, _fb, child):
+        if getattr(child, "web", None):
+            Gtk.UriLauncher.new(child.web).launch(self, None, None, None)
+            self.select_card()
+            return
         if getattr(child, "gallery", None):
             self.download(child)
             self.select_card()          # keep the ring on the theme you have until the new one is here
@@ -1040,7 +1057,7 @@ class Window(Adw.ApplicationWindow):
         tv.add_top_bar(Adw.HeaderBar())
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=18, margin_end=18, margin_bottom=18)
         box.append(Gtk.Label(label=_("Light by day, dark by night, fading at sunrise and sunset. "
-                                     "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT),
+                                     "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT + " / apple.com"),
                              wrap=True, xalign=0, css_classes=["dim-label"]))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
                            max_children_per_line=3, column_spacing=12, row_spacing=12)
@@ -1060,7 +1077,7 @@ class Window(Adw.ApplicationWindow):
             bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, visible=False, hexpand=True)
             title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
             title.append(Gtk.Label(label=name, xalign=0, css_classes=["heading"]))
-            title.append(Gtk.Label(label=_("{} pictures · 6K · {} MB").format(len(files), mb), xalign=0,
+            title.append(Gtk.Label(label=_("{} pictures · 6K · {} MB").format(8 if name in core.APPLE_FILES else len(files), mb), xalign=0,
                                    css_classes=["caption", "dim-label"]))
             row = Gtk.Box(spacing=8)
             row.append(title)

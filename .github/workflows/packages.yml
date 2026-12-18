@@ -25,13 +25,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" dist/*.deb dist/*.rpm --clobber
+  heif:
+    # the small .heic reader that goes inside Dayscape.exe
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - name: Build
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq g++-mingw-w64-x86-64-posix cmake make curl pkg-config
+          sh windows/heif/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heif
+          path: windows/heif.exe
   windows:
+    needs: heif
     # Dayscape.exe – built with the C# compiler that ships with Windows, nothing to install
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: heif
+          path: windows
       - name: Build
         shell: cmd
         run: windows\bygg.cmd

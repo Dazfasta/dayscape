@@ -4,7 +4,7 @@ A theme is a folder with numbered pictures and a theme.json that says when each 
 Once a day we work out today's timeline from the sun, render every picture that's needed in the
 exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
 pictures on its own – nothing of ours keeps running in the background."""
-import base64, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile
+import base64, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile, threading
 from datetime import timedelta
 
 import sun
@@ -170,7 +170,7 @@ def fingerprint(path):
 
 def category(name, source):
     n = name.lower()
-    if source == "apple" and n in APPLE_PLAIN:
+    if source in ("apple", "gallery") and n in APPLE_PLAIN:
         return "macOS Big Sur"
     for cat, words in APPLE:
         if any(w in n for w in words):
@@ -194,7 +194,7 @@ def _finish(dest, name, kind, entries, count, source, file=None):
     return os.path.basename(dest)
 
 
-def import_heic(path):
+def import_heic(path, source="apple", progress=None):
     """An Apple Dynamic Desktop (.heic). Returns the new theme id; raises ValueError if it isn't one."""
     meta = apple_meta(path)
     if not meta:
@@ -207,6 +207,14 @@ def import_heic(path):
         name = name[4:]
     dest = os.path.join(THEMES, _slug(name))
     tmp = tempfile.mkdtemp(prefix="dayscape-")
+    want = max([e.get("i", 0) for e in p.get("si") or p.get("ti") or []] or [1]) + 1
+    stop = threading.Event()
+
+    def watch():                                 # unpacking takes a while: count the finished pictures
+        while not stop.wait(0.4):
+            progress(0.6 + 0.35 * min(1, len(os.listdir(tmp)) / want))
+    if progress:
+        threading.Thread(target=watch, daemon=True).start()
     try:
         heif(path, os.path.join(tmp, "x.jpg"))
         files = sorted(glob.glob(os.path.join(tmp, "x*.jpg")), key=lambda s: int(re.findall(r"(\d+)", s.rsplit("x", 1)[-1])[0]) if re.findall(r"\d+", s.rsplit("x", 1)[-1]) else 0)
@@ -216,6 +224,7 @@ def import_heic(path):
         for i, f in enumerate(files):
             shutil.move(f, image({"dir": dest}, i))
     finally:
+        stop.set()
         shutil.rmtree(tmp, ignore_errors=True)
     if kind == "solar":
         entries = [[e["a"], e["z"], e["i"]] for e in p.get("si", [])]
@@ -224,7 +233,8 @@ def import_heic(path):
     else:                                       # light / dark only
         ap = p.get("ap", p)
         kind, entries = "solar", [[6, 90, ap["l"]], [-6, 90, ap["d"]], [6, 270, ap["l"]], [-6, 270, ap["d"]]]
-    return _finish(dest, name, "time" if kind == "h24" else "solar", entries, len(files), "apple", os.path.abspath(path))
+    return _finish(dest, name, "time" if kind == "h24" else "solar", entries, len(files), source,
+                   os.path.abspath(path))
 
 
 def import_ddw(path):
@@ -376,6 +386,15 @@ GALLERY = [
     ("Mojave", ["10-14-Day-6k.jpg", "10-14-Night-6k.jpg"], 35),
 ]
 GALLERY_CREDIT = "512pixels.net"
+# the drawn Big Sur landscapes: one picture for every time of day, straight from Apple's own server
+_A = "https://updates.cdn-apple.com/2025/mobileassets/072-29818/74AF556A-DC02-429B-894B-23AB61E2A5F9/com_apple_MobileAsset_DesktopPicture/"
+APPLE_FILES = {   # name: (archive, file inside it)
+    "Beach": ("c854fc48a85b79733a549908eb9959b80f08ba59.zip", "The Beach.heic"),
+    "Cliffs": ("4ec43fc83806b6c451a59211da2824ffd353ccc9.zip", "The Cliffs.heic"),
+    "Lake": ("80f7969da23eae78caac64a3c7748c68c7ddf5df.zip", "The Lake.heic"),
+    "Desert": ("ae505af39585154da2b94a135c385a2b686a8016.zip", "The Desert.heic"),
+}
+GALLERY += [(n, [f[1]], mb) for (n, f), mb in zip(APPLE_FILES.items(), (65, 78, 81, 74))]
 _T = "https://media.512pixels.net/wp-content/uploads/2025/"
 THUMBS = {   # small previews (≈ 50 kB) – shown in the gallery before anything big is downloaded
     "Tahoe Beach": (_T + "08/26-Tahoe-Beach-Day-thumb.jpeg", _T + "08/26-Tahoe-Beach-Night-thumb.jpeg"),
@@ -390,6 +409,18 @@ THUMBS = {   # small previews (≈ 50 kB) – shown in the gallery before anythi
     "Mojave": ("https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg",
                "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg"),
 }
+# popular themes by other people: shown with their small preview, downloaded from their own page in the browser
+WEB = "https://windd.info"
+WEB_THEMES = [   # name, id on windd.info, MB, size, made by
+    ('Your Name', 'Your_Name', 27, '4K', 'wallpapyrus'),
+    ('Lofi Girl', 'LoFiGirl', 2, 'HD', 'EugeneV'),
+    ('Tokyo Street', 'Tokyo_Street_2', 32, '2K', 'zjkhy94'),
+    ('Liyue Harbour', 'Liyue_Harbour', 67, '2K', 'Genshin Impact'),
+    ('Outset Island', 'Zelda_Wind_Waker_Outset_Island', 24, '4K', 'Matt Vince'),
+    ('Dreamy Bedroom', 'Dreamy_Bedroom', 7, '5K', 'Broc En Roll Arts'),
+    ('Firewatch Tower', 'Firewatch_Tower', 8, '4K', 'Olly Moss'),
+    ('BitDay', 'BitDay', 5, '4K', 'BloodyMarvellous'),
+]
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
 
@@ -443,10 +474,16 @@ def gallery_thumb(name):
         for p in tmp:
             os.remove(p)
         return out
+    if name in APPLE_FILES:                      # Apple has no small previews: a little sketch of our own instead
+        import sketches
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        sketches.save(name, out)
+        return out
     import io, urllib.request
     from PIL import Image, ImageDraw, ImageOps
     ims = []
-    for url in THUMBS[name]:
+    web = next((w[1] for w in WEB_THEMES if w[0] == name), None)
+    for url in [f"{WEB}/images/thumbnails/{web}_{x}.png" for x in ("day", "night")] if web else THUMBS[name]:
         req = urllib.request.Request(url, headers={"User-Agent": f"Dayscape/{VERSION}"})
         with urllib.request.urlopen(req, timeout=20) as r:
             ims.append(Image.open(io.BytesIO(r.read())).convert("RGB"))
@@ -457,7 +494,7 @@ def gallery_thumb(name):
 
 
 def gallery_have(name):
-    return any(t["name"] == name and t.get("source") == "gallery" for t in themes())
+    return any(t["name"] == name and t.get("source") in ("gallery", "apple") for t in themes())
 
 
 def gallery_local(name):
@@ -472,6 +509,42 @@ def gallery_local(name):
     return None
 
 
+def can_open_heic():
+    """Raises ValueError (what to install) if this system can't open .heic – asked before a big download."""
+    tool = shutil.which("heif-dec") or shutil.which("heif-convert")
+    if tool:
+        r = subprocess.run([tool, "--list-decoders"], capture_output=True, text=True)
+        part = re.search(r"HE[VI]C decoders:(.*?)(?:\n\w|\Z)", r.stdout, re.S | re.I)
+        if part and "=" not in part[1]:
+            raise ValueError(_heif_error("No decoding plugin"))
+
+
+def _from_apple(name, progress):
+    import urllib.request, zipfile
+    archive, inside = APPLE_FILES[name]
+    local = gallery_local(name)
+    if local:                                    # you already have Apple's file
+        return import_heic(os.path.join(local, inside), "gallery", progress)
+    can_open_heic()
+    tmp = tempfile.mkdtemp(prefix="dayscape-get-")
+    try:
+        z = os.path.join(tmp, "a.zip")
+        req = urllib.request.Request(_A + archive, headers={"User-Agent": f"Dayscape/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(z, "wb") as w:
+            total, got = int(r.headers.get("Content-Length") or 0), 0
+            while chunk := r.read(1 << 18):
+                w.write(chunk)
+                got += len(chunk)
+                if progress and total:
+                    progress(0.6 * got / total)
+        with zipfile.ZipFile(z) as a, a.open("AssetData/" + inside) as s, open(os.path.join(tmp, inside), "wb") as w:
+            shutil.copyfileobj(s, w, 1 << 20)
+        os.remove(z)
+        return import_heic(os.path.join(tmp, inside), "gallery", progress)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def gallery_get(name, progress=None, local_dir=None):
     """Download one gallery theme (or take it from local_dir if the files are already there) and add it."""
     import urllib.request
@@ -480,6 +553,8 @@ def gallery_get(name, progress=None, local_dir=None):
         if progress:
             progress(0.3)
         return originals.build(name)
+    if name in APPLE_FILES:
+        return _from_apple(name, progress)
     _n, files, _mb = next(g for g in GALLERY if g[0] == name)
     local_dir = local_dir or gallery_local(name)
     tmp = tempfile.mkdtemp(prefix="dayscape-get-")
