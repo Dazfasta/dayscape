@@ -528,7 +528,7 @@ def ensure_frame(key, scr, c=None):
     p = frame_path(key, scr, f)
     if not os.path.exists(p):
         os.makedirs(RENDER, exist_ok=True)
-        render(key, scr, scale=f).save(p + ".tmp.jpg", quality=93, subsampling=0)
+        render(key, scr, scale=f).save(p + ".tmp.jpg", quality=98, subsampling=0)   # near-lossless, full colour detail
         os.replace(p + ".tmp.jpg", p)
     return p
 
