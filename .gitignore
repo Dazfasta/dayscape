@@ -1,3 +1,4 @@
 __pycache__/
 dist/
 windows/Dayscape.exe
+src/dayscape-helper-*

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+### Linux
+- The background helper (top-bar icon) is rewritten in C: about 7 MB of memory instead of 36. It takes over by itself after updating.
+- On processors other than x86-64, or without a compiler when using `install.sh`, the Python helper is used as before.
+
 ## 0.1.2
 
 ### Windows

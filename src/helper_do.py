@@ -1,0 +1,76 @@
+"""The helper's heavier jobs. dayscape-helper (C, tiny) starts this for one job at a time, then it's gone again:
+  start        print the menu texts, remember today's screens
+  mode <m>     dynamic / day / night
+  refit        screens changed: make the pictures fit (only if they really changed)
+  tick         Plasma: show the picture for now, print the seconds until the next one
+  off          Dayscape off, your old wallpaper back"""
+import json, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core
+
+SHAPE = os.path.join(core.CACHE, "screens.json")
+
+
+def shape():
+    try:
+        return [[s["name"], s["x"], s["y"], s["w"], s["h"]] for s in core.screens()]
+    except Exception:
+        return None
+
+
+def remember(sh):
+    os.makedirs(core.CACHE, exist_ok=True)
+    with open(SHAPE, "w") as f:
+        json.dump(sh, f)
+
+
+def start():
+    from i18n import _
+    print("\n".join([_("Open Dayscape"), _("Wallpaper"), _("Dynamic – follows the sun"), _("Day"), _("Night"), _("Quit")]),
+          flush=True)
+    remember(shape())
+
+
+def mode(m):
+    c = core.load()
+    if c.get("mode", "dynamic") != m:
+        c["mode"] = m
+        core.save(c)
+        core.apply(c)
+
+
+def refit():
+    new = shape()
+    try:
+        with open(SHAPE) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = None
+    if new and new != old:
+        remember(new)
+        c = core.load()
+        if c.get("active"):
+            core.apply(c)
+
+
+def tick():
+    import kde
+    plan = kde.load_plan()
+    if not plan:
+        return
+    n = core.sun.now()
+    sec = n.hour * 3600 + n.minute * 60 + n.second
+    try:
+        files = kde.files_for(plan, kde.wanted(plan, sec), core.load())
+        kde.set_images(files)
+        if plan.get("lock", True):
+            kde.set_lock(next(iter(files.values())))
+    except Exception as e:
+        print("dayscape:", e, file=sys.stderr)
+    print(int(kde.next_change(plan, sec) or 0))
+
+
+if __name__ == "__main__":
+    job, args = sys.argv[1], sys.argv[2:]
+    {"start": start, "mode": mode, "refit": refit, "tick": tick, "off": core.turn_off}[job](*args)

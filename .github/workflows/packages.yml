@@ -18,7 +18,7 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm file
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm file gcc pkg-config libglib2.0-dev
       - name: Build
         run: sh packaging/build.sh dist
       - name: Attach to release

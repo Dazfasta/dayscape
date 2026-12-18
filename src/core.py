@@ -11,7 +11,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -1033,16 +1033,17 @@ AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser
                          APP_ID + ".Tray.desktop")
 
 
-HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tray.py")
+HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tray.py")      # starts the C helper where it can
+HELPERS = HELPER + "|" + os.path.join(os.path.dirname(HELPER), "dayscape-helper-")   # both, for pgrep/pkill
 
 
 def helper_running():
-    return subprocess.run(["pgrep", "-f", HELPER], capture_output=True).returncode == 0
+    return subprocess.run(["pgrep", "-f", HELPERS], capture_output=True).returncode == 0
 
 
 def restart_helper():
     if helper_running():
-        subprocess.run(["pkill", "-f", HELPER])
+        subprocess.run(["pkill", "-f", HELPERS])
         subprocess.Popen(["/usr/bin/python3", "-I", HELPER], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -1060,7 +1061,7 @@ def tray(on):
     with open(AUTOSTART, "w") as f:
         f.write(f"[Desktop Entry]\nType=Application\nName=Dayscape\nExec=/usr/bin/python3 -I {me}\n"
                 f"Icon={APP_ID}\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n")
-    if subprocess.run(["pgrep", "-f", me], capture_output=True).returncode != 0:
+    if not helper_running():
         subprocess.Popen(["/usr/bin/python3", "-I", me], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

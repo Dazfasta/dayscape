@@ -5,7 +5,17 @@ On GNOME the wallpaper itself is GNOME's job; on Plasma this helper sets each pi
 
 No GTK: the icon talks to the top bar straight over D-Bus (StatusNotifierItem + dbusmenu), so the helper
 stays tiny and sleeps between events – no timers, no polling."""
-import os, subprocess, sys, threading
+import os, platform, subprocess, sys, threading
+
+if __name__ == "__main__":
+    # the same helper in C (about 7 MB instead of 36): use it where it runs, otherwise carry on here
+    _src = os.path.dirname(os.path.abspath(__file__))
+    _bin = os.path.join(_src, "dayscape-helper-" + platform.machine())
+    try:
+        if subprocess.run([_bin, "--check"], capture_output=True, timeout=5).returncode == 0:
+            os.execv(_bin, [_bin, _src])
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core

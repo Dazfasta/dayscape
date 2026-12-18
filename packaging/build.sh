@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds dayscape_<ver>_all.deb and dayscape-<ver>-1.noarch.rpm into OUT (default: dist/).
-# Needs dpkg-deb and rpmbuild (on Ubuntu: apt install rpm). Used by .github/workflows/packages.yml.
+# Needs dpkg-deb, rpmbuild, gcc and the GLib headers (on Ubuntu: apt install rpm gcc libglib2.0-dev). Used by .github/workflows/packages.yml.
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=$(mkdir -p "${1:-$HERE/dist}" && cd "${1:-$HERE/dist}" && pwd)
@@ -14,6 +14,7 @@ R="$TMP/root"
 mkdir -p "$R/usr/share/dayscape" "$R/usr/bin" "$R/usr/share/applications" \
          "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/metainfo"
 cp -r "$HERE/src" "$HERE/data" "$R/usr/share/dayscape/"
+sh "$HERE/helper/build.sh" "$R/usr/share/dayscape/src"     # other processors fall back to tray.py
 find "$R" -name __pycache__ -prune -exec rm -rf {} +
 printf '#!/bin/sh\nexec python3 -I /usr/share/dayscape/src/app.py "$@"\n' > "$R/usr/bin/dayscape"
 chmod 755 "$R/usr/bin/dayscape"
@@ -49,6 +50,8 @@ dpkg-deb --root-owner-group --build "$D" "$OUT/dayscape_${VER}_all.deb" >/dev/nu
 S="$TMP/rpm"
 mkdir -p "$S/SPECS"
 cat > "$S/SPECS/dayscape.spec" <<SPEC
+%global _binaries_in_noarch_packages_terminate_build 0
+%global __requires_exclude_from ^/usr/share/dayscape/.*$
 Name:      dayscape
 Version:   $VER
 Release:   1

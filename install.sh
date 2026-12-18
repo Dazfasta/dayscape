@@ -12,7 +12,7 @@ ICON="$HOME/.local/share/icons/hicolor/scalable/apps/$APP.svg"
 
 if [ "$1" = "uninstall" ]; then
     rm -rf "$DEST" "$BIN" "$DESKTOP" "$ICON" "$HOME/.config/autostart/$APP.Tray.desktop"
-    pkill -f "dayscape/src/tray.py" 2>/dev/null || true
+    pkill -f "dayscape/src/(tray.py|dayscape-helper-)" 2>/dev/null || true
     systemctl --user disable --now dayscape-update.timer 2>/dev/null || true
     rm -f "$HOME/.config/systemd/user/dayscape-update.service" "$HOME/.config/systemd/user/dayscape-update.timer"
     echo "Dayscape removed. Turn it off in the app first to get your old wallpaper back."
@@ -37,6 +37,8 @@ fi
 rm -rf "$DEST"
 mkdir -p "$DEST" "$(dirname "$BIN")" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
 cp -r "$HERE/src" "$HERE/data" "$DEST/"
+# the background helper in C (about 7 MB) – built here if there's a compiler, otherwise the Python one is used
+sh "$HERE/helper/build.sh" "$DEST/src" 2>/dev/null || true
 # the daily update points at the installed copy
 [ -f "$HOME/.config/systemd/user/dayscape-update.service" ] && sed -i "s|ExecStart=.*|ExecStart=/usr/bin/python3 -I $DEST/src/core.py --update|" "$HOME/.config/systemd/user/dayscape-update.service" && systemctl --user daemon-reload
 find "$DEST" -name __pycache__ -prune -exec rm -rf {} +
