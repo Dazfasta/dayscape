@@ -57,6 +57,9 @@ class Tray(Gtk.Application):
         m.append(q)
         m.show_all()
         self.ind.set_menu(m)
+        if not core.load().get("active"):
+            self.quit()
+            return
         self.sync()
         # the window may change things too: follow the settings file (no polling)
         self.mon = Gio.File.new_for_path(core.CONF).monitor_file(Gio.FileMonitorFlags.NONE, None)
