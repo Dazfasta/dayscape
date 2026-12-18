@@ -10,6 +10,7 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -23,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyFileVersion("0.1.1.0")]
 
 namespace Dayscape
 {
@@ -737,6 +738,93 @@ namespace Dayscape
             SystemEvents.SessionSwitch += (s, e) => { if (e.Reason == SessionSwitchReason.SessionUnlock) Later(); };
             if (On) Refresh();
             if (showWindow || !On) ShowWindow();
+            try { File.Delete(Application.ExecutablePath + ".old"); } catch { }   // left from the last update
+            updTimer.Interval = 90 * 1000;                     // first look a minute after start, then every 6 h (asks GitHub at most once a day)
+            updTimer.Tick += (s, e) => { updTimer.Interval = 6 * 3600 * 1000; CheckUpdate(false); };
+            updTimer.Start();
+        }
+
+        // ---------- updates ----------
+        public const string Repo = "Dazfasta/dayscape";
+        public string NewVer;
+        System.Windows.Forms.Timer updTimer = new System.Windows.Forms.Timer();
+        public static string MyVer { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; } }
+
+        static bool Newer(string a, string b)
+        {
+            Version x, y;
+            return Version.TryParse(a, out x) && Version.TryParse(b, out y) && x > y;
+        }
+
+        static WebClient Web()
+        {
+            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2 on older Windows 10
+            var w = new WebClient();
+            w.Headers[HttpRequestHeader.UserAgent] = "Dayscape/" + MyVer;
+            return w;
+        }
+
+        /// <summary>Asks GitHub for the latest release – in the background, at most once a day unless 'now'.</summary>
+        public void CheckUpdate(bool now)
+        {
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            if (!now && Store.Str(C, "checked", "") == today) { if (NewVer == null) NewVer = Pending(); return; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string v = null;
+                try
+                {
+                    using (var w = Web())
+                    {
+                        var js = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(w.DownloadString("https://api.github.com/repos/" + Repo + "/releases/latest"));
+                        v = ((string)js["tag_name"]).TrimStart('v');
+                    }
+                }
+                catch { return; }                              // offline: try again later
+                ui.Post(__ =>
+                {
+                    C["checked"] = today; C["latest"] = v; Store.Save(C);
+                    if (!Newer(v, MyVer)) return;
+                    NewVer = v;
+                    if (Store.Str(C, "told-update", "") != v)
+                    {
+                        C["told-update"] = v; Store.Save(C);
+                        Balloon(string.Format(T.R("Dayscape {0} is ready – open Dayscape to update"), v));
+                    }
+                    if (win != null) win.Sync();
+                }, null);
+            });
+        }
+
+        string Pending() { string v = Store.Str(C, "latest", ""); return Newer(v, MyVer) ? v : null; }
+
+        /// <summary>Downloads the new exe next to this one, swaps them (a running exe may be renamed) and restarts.</summary>
+        public void Update(Action<bool> done)
+        {
+            string v = NewVer;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                bool ok = false;
+                string me = Application.ExecutablePath, fresh = me + ".new";
+                try
+                {
+                    using (var w = Web()) w.DownloadFile("https://github.com/" + Repo + "/releases/download/v" + v + "/Dayscape.exe", fresh);
+                    var b = File.ReadAllBytes(fresh);
+                    if (b.Length < 1000000 || b[0] != 'M' || b[1] != 'Z') throw new Exception("not an exe");
+                    try { File.Delete(me + ".old"); } catch { }
+                    File.Move(me, me + ".old");
+                    File.Move(fresh, me);
+                    ok = true;
+                }
+                catch { try { File.Delete(fresh); } catch { } }
+                ui.Post(__ =>
+                {
+                    if (!ok) { done(false); return; }
+                    Process.Start(me, "--wait");                // waits until this copy has let go, then opens its window
+                    tray.Visible = false;
+                    ExitThread();
+                }, null);
+            });
         }
 
         public bool On { get { return Store.Str(C, "active", "") == "True"; } }
@@ -1141,6 +1229,7 @@ namespace Dayscape
         Dictionary<string, Image> smalls = new Dictionary<string, Image>();
 
         Panel cardsBox = new Panel();
+        LinkLabel upd = new LinkLabel();
         FlowLayoutPanel strip = new FlowLayoutPanel();
         string stripKey;
         Label head = new Label();
@@ -1168,6 +1257,15 @@ namespace Dayscape
             settings.Click += (s, a_) => OpenSettings();
             tip.SetToolTip(settings, T.R("Settings"));
 
+            upd.AutoSize = true; upd.Visible = false; upd.LinkBehavior = LinkBehavior.HoverUnderline;
+            upd.Font = new Font("Segoe UI Semibold", 9.75f);
+            tip.SetToolTip(upd, T.R("Downloads the new version and restarts Dayscape – your themes and settings stay"));
+            upd.Click += (s, a_) =>
+            {
+                upd.Enabled = false; upd.Text = T.R("Updating…");
+                en.Update(ok => { if (!ok) { upd.Enabled = true; upd.Text = T.R("Couldn't update – try again later"); } });
+            };
+
             preview.BackColor = BackColor;
             tip.SetToolTip(preview, T.R("Your desktop at the time below"));
 
@@ -1194,7 +1292,7 @@ namespace Dayscape
             use.Click += (s, a_) => UseSelected();
             tip.SetToolTip(use, T.R("Your wallpaper follows the sun with this theme – on every screen"));
 
-            Controls.AddRange(new Control[] { title, place, settings, preview, now, slider, sunLbl, strip, head, cardsBox, status, use });
+            Controls.AddRange(new Control[] { title, upd, place, settings, preview, now, slider, sunLbl, strip, head, cardsBox, status, use });
             Resize += (s, a_) => Arrange();
 
             clock.Tick += (s, a_) => { if (following) UpdatePreview(); };
@@ -1209,6 +1307,7 @@ namespace Dayscape
         {
             int W = ClientSize.Width, H = ClientSize.Height, m = 20;
             title.Location = new Point(m, 12);
+            upd.Location = new Point(title.Right + 18, 20);
             settings.Location = new Point(W - m - settings.Width + 6, 10);
             place.Location = new Point(settings.Left - place.Width - 6, 20);
             int bottomH = 64;
@@ -1248,6 +1347,7 @@ namespace Dayscape
         {
             var p = en.Place();
             place.Text = p.Name;
+            if (en.NewVer != null && upd.Enabled) { upd.Text = string.Format(T.R("New version {0} – update"), en.NewVer); upd.Visible = true; }
             Arrange();
             var t = en.CurrentTheme();
             status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Name) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
@@ -1481,6 +1581,15 @@ namespace Dayscape
             var gh = new LinkLabel { Text = "github.com/Dazfasta/dayscape", AutoSize = true, Location = new Point(22, y + 22) };
             gh.Click += (s, a) => { try { Process.Start("https://github.com/Dazfasta/dayscape"); } catch { } };
             Controls.Add(gh);
+            var rep = new LinkLabel { Text = T.R("Report a problem"), AutoSize = true, Location = new Point(gh.Right + 40, y + 22) };
+            tip.SetToolTip(rep, T.R("Opens a short form on GitHub – your Dayscape and Windows versions are filled in"));
+            rep.Click += (s, a) =>
+            {
+                string body = "**What happened?**\n\n\n**What did you expect?**\n\n\n---\nDayscape " + Engine.MyVer + " · Windows " +
+                              (Environment.OSVersion.Version.Build >= 22000 ? "11" : "10") + " (" + Environment.OSVersion.Version + ") · " + CultureInfo.CurrentUICulture.Name;
+                try { Process.Start("https://github.com/" + Engine.Repo + "/issues/new?labels=windows&body=" + Uri.EscapeDataString(body)); } catch { }
+            };
+            Controls.Add(rep);
             y += 62;
 
             var un = new Button { Text = T.R("Uninstall Dayscape…"), AutoSize = true, Location = new Point(22, y), FlatStyle = FlatStyle.System };
@@ -1533,6 +1642,10 @@ namespace Dayscape
             using (var one = new Mutex(true, "Dayscape-one-" + Environment.UserName, out created))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, "Dayscape-open-" + Environment.UserName))
             {
+                if (!created && args.Contains("--wait"))               // just updated: the old copy is closing
+                {
+                    try { created = one.WaitOne(20000); } catch (AbandonedMutexException) { created = true; }
+                }
                 if (!created) { if (!tray) wake.Set(); return; }       // already running: just open its window
                 try { SetProcessDPIAware(); } catch { }
                 var en = new Engine(!tray);

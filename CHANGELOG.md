@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+### Windows
+- Updates from inside the app: when a new version is out, a "New version – update" link shows at the top; one click downloads it and restarts Dayscape. Checks GitHub at most once a day.
+- Report a problem (in Settings): opens a short GitHub form with your Dayscape and Windows versions filled in.
+
 ## 0.1.0 – first release
 
 ### Windows (new)
