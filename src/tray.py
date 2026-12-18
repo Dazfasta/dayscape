@@ -89,6 +89,10 @@ class Helper(Gio.Application):
             self.kde, self._kde_timer, self._shown = kde, None, None
             self.pmon = Gio.File.new_for_path(kde.PLAN).monitor_file(Gio.FileMonitorFlags.NONE, None)
             self.pmon.connect("changed", lambda *_a: GLib.timeout_add(300, self.kde_tick))
+            # Plasma 6 sends no signal about screens, but KWin writes every change to this file
+            self.omon = Gio.File.new_for_path(os.path.join(os.path.dirname(core.CONF_DIR), "kwinoutputconfig.json")
+                                              ).monitor_file(Gio.FileMonitorFlags.NONE, None)
+            self.omon.connect("changed", self.on_monitors)
             self.kde_tick()
 
     # ---------- the top-bar icon (StatusNotifierItem) ----------

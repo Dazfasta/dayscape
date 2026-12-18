@@ -253,6 +253,12 @@ static gboolean refit(gpointer u)
     return G_SOURCE_REMOVE;
 }
 
+static void on_outputs(GFileMonitor *m, GFile *f, GFile *o, GFileMonitorEvent e, gpointer u)
+{
+    if (plug_id) g_source_remove(plug_id);
+    plug_id = g_timeout_add(2000, refit, NULL);
+}
+
 static void on_monitors(GDBusConnection *c, const char *s, const char *o, const char *i, const char *n, GVariant *v, gpointer u)
 {
     if (plug_id) g_source_remove(plug_id);
@@ -346,13 +352,20 @@ int main(int argc, char **argv)
     g_dbus_connection_signal_subscribe(bus, NULL, "org.gnome.Mutter.DisplayConfig", "MonitorsChanged", NULL, NULL, 0, on_monitors, NULL, NULL);
     g_dbus_connection_signal_subscribe(bus, NULL, "org.kde.kscreen.Backend", "configChanged", NULL, NULL, 0, on_monitors, NULL, NULL);
 
-    GFileMonitor *m1 = watch(conf, G_CALLBACK(on_conf)), *m2 = NULL;
+    GFileMonitor *m1 = watch(conf, G_CALLBACK(on_conf)), *m2 = NULL, *m3 = NULL;
     g_autofree char *desk = g_ascii_strup(g_getenv("XDG_CURRENT_DESKTOP") ? g_getenv("XDG_CURRENT_DESKTOP") : "", -1);
     kde = strstr(desk, "KDE") != NULL;
-    if (kde) { m2 = watch(plan, G_CALLBACK(on_plan)); kde_tick(NULL); }
+    if (kde) {
+        m2 = watch(plan, G_CALLBACK(on_plan));
+        /* Plasma 6 sends no signal about screens, but KWin writes every change to this file */
+        g_autofree char *outputs = g_build_filename(g_get_user_config_dir(), "kwinoutputconfig.json", NULL);
+        m3 = watch(outputs, G_CALLBACK(on_outputs));
+        kde_tick(NULL);
+    }
     g_main_loop_run(loop);
     g_clear_object(&m1);
     g_clear_object(&m2);
+    g_clear_object(&m3);
     g_dbus_connection_flush_sync(bus, NULL, NULL);
     return 0;
 }
