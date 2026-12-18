@@ -408,7 +408,7 @@ class Window(Adw.ApplicationWindow):
         else:
             self.show_at(self.scale.get_value())
 
-    ORDER = ["macOS Tahoe", "macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey", "macOS Big Sur", "macOS Catalina",
+    ORDER = ["Dayscape Originals", "macOS Tahoe", "macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey", "macOS Big Sur", "macOS Catalina",
              "macOS Mojave", "Community", "WinDynamicDesktop", "My photos"]
 
     def fill_strip(self):
@@ -468,18 +468,24 @@ class Window(Adw.ApplicationWindow):
         groups = {}
         for t in ts:
             groups.setdefault(t.get("category") or core.category(t["name"], t.get("source")), []).append(t)
-        have = {t["name"] for t in ts if t.get("source") == "gallery"}
+        have = {t["name"] for t in ts if t.get("source") in ("gallery", "originals")}
         for name, files, mb in core.GALLERY:                 # not downloaded yet: shown dimmed, fetched on click
             if name not in have:
                 groups.setdefault(core.category(name, "gallery"), []).append({"gallery": name, "name": name, "mb": mb,
                                                                                "count": len(files)})
+        import originals
+        for name in originals.SCENES:                     # drawn by the app itself – made on click, nothing downloaded
+            if name not in have:
+                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": 0,
+                                                                    "count": len(originals.PHASES), "drawn": True})
         self.gallery_pics = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
                 tips = {"Community": _("Dynamic wallpapers made by other people"),
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
-                        "My photos": _("Themes you made from your own photos")}
+                        "My photos": _("Themes you made from your own photos"),
+                        "Dayscape Originals": _("Click to make it – nothing is downloaded")}
                 self.cats.append(Gtk.Label(label=_(cat), xalign=0, css_classes=["title-4"], margin_top=6,
                                            tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
@@ -531,8 +537,13 @@ class Window(Adw.ApplicationWindow):
         child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
-        child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(g["count"], g["mb"]) + "\n"
-                               + _("Click to download"))
+        if g.get("drawn"):
+            icon.set_from_icon_name("applications-graphics-symbolic")
+            child.set_tooltip_text(_("Drawn by Dayscape for every time of day · {} pictures · 6K").format(g["count"]) + "\n"
+                                   + _("Click to make it – nothing is downloaded"))
+        else:
+            child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(g["count"], g["mb"]) + "\n"
+                                   + _("Click to download"))
         return child
 
     def load_gallery_thumbs(self, pics):

@@ -186,4 +186,7 @@ T = {
     "Lock screen": "Låsskärm",
     "Follows your wallpaper automatically": "Följer din bakgrund automatiskt",
     "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME visar din bakgrund, lätt suddig, bakom låsskärmen",
+    "Drawn by Dayscape for every time of day · {} pictures · 6K": "Ritad av Dayscape för varje tid på dygnet · {} bilder · 6K",
+    "Click to make it – nothing is downloaded": "Klicka för att skapa den – inget laddas ner",
+    "Dayscape Originals": "Dayscape Originals",
 }

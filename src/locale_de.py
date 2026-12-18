@@ -157,4 +157,7 @@ T = {
     "Lock screen": "Sperrbildschirm",
     "Follows your wallpaper automatically": "Folgt deinem Hintergrund automatisch",
     "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME zeigt deinen Hintergrund leicht verschwommen hinter dem Sperrbildschirm",
+    "Drawn by Dayscape for every time of day · {} pictures · 6K": "Von Dayscape für jede Tageszeit gezeichnet · {} Bilder · 6K",
+    "Click to make it – nothing is downloaded": "Klicken zum Erstellen – nichts wird heruntergeladen",
+    "Dayscape Originals": "Dayscape Originals",
 }

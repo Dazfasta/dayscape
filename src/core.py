@@ -140,7 +140,8 @@ def category(name, source):
     for cat, words in APPLE:
         if any(w in n for w in words):
             return "macOS " + cat
-    return {"windd": "WinDynamicDesktop", "photos": "My photos", "one-photo": "My photos"}.get(source, "Community")
+    return {"windd": "WinDynamicDesktop", "photos": "My photos", "one-photo": "My photos",
+            "originals": "Dayscape Originals"}.get(source, "Community")
 
 
 def _finish(dest, name, kind, entries, count, source, file=None):
@@ -395,6 +396,18 @@ def gallery_thumb(name):
     out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + ".jpg")
     if os.path.exists(out):
         return out
+    import originals
+    if name in originals.SCENES:                 # drawn: make the two halves right here
+        from PIL import Image
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        tmp = [out + f".{k}.jpg" for k in (0, 1)]
+        originals.render(name, originals.PHASES[4], tmp[0], 960, 540)
+        originals.render(name, originals.PHASES[0], tmp[1], 960, 540)
+        with Image.open(tmp[0]) as a, Image.open(tmp[1]) as b:
+            _split(a, b).save(out, quality=90)
+        for p in tmp:
+            os.remove(p)
+        return out
     import io, urllib.request
     from PIL import Image, ImageDraw, ImageOps
     ims = []
@@ -427,6 +440,11 @@ def gallery_local(name):
 def gallery_get(name, progress=None, local_dir=None):
     """Download one gallery theme (or take it from local_dir if the files are already there) and add it."""
     import urllib.request
+    import originals
+    if name in originals.SCENES:
+        if progress:
+            progress(0.3)
+        return originals.build(name)
     _n, files, _mb = next(g for g in GALLERY if g[0] == name)
     local_dir = local_dir or gallery_local(name)
     tmp = tempfile.mkdtemp(prefix="dayscape-get-")
