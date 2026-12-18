@@ -8,6 +8,7 @@
 - Dunes included, WinDynamicDesktop themes (.ddw) can be added, 8 languages, Dynamic / Day / Night from the tray.
 - Quit gives your old wallpaper back; Uninstall removes everything.
 
+### Linux
 - Wallpapers that follow the sun for your location, with fades of up to an hour.
 - GNOME (native time-based wallpaper) and KDE Plasma (helper with stepped fades), lock screen included.
 - One theme per screen, pictures made for each screen's exact size; follows newly plugged-in screens.
