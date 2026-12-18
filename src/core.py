@@ -363,7 +363,10 @@ def screens():
         _serial, monitors, logical, props = r
         sizes, models = {}, {}
         for (conn, vendor, product, _serial), modes, p in monitors:
-            models[conn] = str(p.get("display-name") or product or conn)
+            if p.get("is-builtin"):
+                models[conn] = "built-in"
+            else:                                   # the model ("XG27AQDMG") says most; else GNOME's name
+                models[conn] = str(product if product and product.lower() not in ("unknown", "") else p.get("display-name") or conn)
             for m in modes:
                 if m[6].get("is-current"):
                     sizes[conn] = (m[1], m[2])
@@ -378,7 +381,13 @@ def screens():
                 x, y = round(x * scale), round(y * scale)
             out.append({"name": conn, "x": x, "y": y, "w": w, "h": h, "model": models.get(conn, conn)})
         if out:
-            return sorted(out, key=lambda s: (s["x"], s["y"]))
+            out.sort(key=lambda s: (s["x"], s["y"]))
+            seen = {}
+            for s in out:                            # two of the same model: "ROG PG278QE", "ROG PG278QE 2"
+                seen[s["model"]] = seen.get(s["model"], 0) + 1
+                if seen[s["model"]] > 1:
+                    s["model"] += f" {seen[s['model']]}"
+            return out
     except Exception:
         pass
     return [{"name": "screen", "x": 0, "y": 0, "w": 1920, "h": 1080}]

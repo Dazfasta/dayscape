@@ -110,4 +110,5 @@ T = {
     "My photos": "Mina foton",
     "Set Up Wallpapers": "Ställ in bakgrunder",
     "Adds the dynamic wallpapers already on this computer": "Lägger till de dynamiska bakgrunder som redan finns på datorn",
+    "Built-in screen": "Inbyggd skärm",
 }

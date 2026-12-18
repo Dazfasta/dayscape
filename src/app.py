@@ -179,6 +179,7 @@ class Window(Adw.ApplicationWindow):
         # who the theme cards choose for: every screen, or one of them
         self.target_box = Gtk.Box(spacing=12)
         self.target_box.append(Gtk.Label(label=_("Theme for:"), css_classes=["heading"]))
+        # many screens: the row scrolls instead of pushing the window wider
         tb = Gtk.Box(css_classes=["linked"])
         self.target_btns = []
         first = None
@@ -189,7 +190,8 @@ class Window(Adw.ApplicationWindow):
             b.connect("toggled", lambda bt, i=i: bt.get_active() and self.choose_target(i - 1))
             tb.append(b)
             self.target_btns.append(b)
-        self.target_box.append(tb)
+        self.target_box.append(Gtk.ScrolledWindow(child=tb, hexpand=True, propagate_natural_width=True,
+                                                  vscrollbar_policy=Gtk.PolicyType.NEVER))
         self.target_box.set_visible(len(self.scr) > 1)
         box.append(self.target_box)
 
@@ -485,15 +487,15 @@ class Window(Adw.ApplicationWindow):
         return None
 
     def screen_name(self, i):
-        if len(self.scr) == 2 and self.layout() == "row":
-            return (_("Left"), _("Right"))[i]
-        if len(self.scr) == 2 and self.layout() == "column":
-            return (_("Top"), _("Bottom"))[i]
-        return _("Screen {}").format(i + 1)
+        """The screen's own model name, as GNOME reads it from the monitor."""
+        m = self.scr[i].get("model") or ""
+        if m.startswith("built-in"):
+            return _("Built-in screen") + m[8:]
+        return m or _("Screen {}").format(i + 1)
 
     def screen_info(self, i):
         s = self.scr[i]
-        return f"{s.get('model', s['name'])} · {s['w']}×{s['h']}"
+        return f"{self.screen_name(i)} · {s['w']}×{s['h']} · {s['name']}"
 
     def on_monitors(self, *_a):
         """A screen was plugged in or out: rebuild for the new layout (and redo the wallpaper if on)."""
