@@ -155,4 +155,6 @@ T = {
     "Themes you made from your own photos": "Teman du gjort av dina egna foton",
     "Apple's wallpapers from {}": "Apples bakgrunder från {}",
     "Turn it off any time in the menu (☰) or with Quit on the top-bar icon": "Stäng av när du vill i menyn (☰) eller med Avsluta på ikonen i systemfältet",
+    "Double-click to set as wallpaper · Right-click to remove": "Dubbelklicka för att sätta som bakgrund · Högerklicka för att ta bort",
+    "Wallpaper set": "Bakgrund satt",
 }

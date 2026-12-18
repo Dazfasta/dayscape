@@ -450,10 +450,14 @@ class Window(Adw.ApplicationWindow):
                 v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
                 child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
                 child.tid = t["id"]
-                child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n" + _("Right-click to remove"))
+                child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n"
+                                   + _("Double-click to set as wallpaper · Right-click to remove"))
                 click = Gtk.GestureClick(button=3)
                 click.connect("pressed", lambda g, _n, x, y, t=t, ch=child: self.card_menu(ch, t, x, y))
                 child.add_controller(click)
+                dbl = Gtk.GestureClick(button=1)
+                dbl.connect("pressed", lambda g, n, _x, _y: n == 2 and self.use_now())
+                child.add_controller(dbl)
                 flow.append(child)
 
         if self.gallery_pics:
@@ -763,6 +767,13 @@ class Window(Adw.ApplicationWindow):
             if msg:
                 self.toast.add_toast(Adw.Toast(title=msg, timeout=4))
         threading.Thread(target=work, daemon=True).start()
+
+    def use_now(self):
+        """Double-click on a theme: it's your wallpaper right away."""
+        if self.c.get("active"):
+            self.toast.add_toast(Adw.Toast(title=_("Wallpaper set"), timeout=2))   # changed() already applies it
+        else:
+            self.activate_dayscape()
 
     def activate_dayscape(self):
         ext = core.other_changer()
