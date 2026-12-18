@@ -20,6 +20,12 @@ CONF = os.path.join(CONF_DIR, "config.json")
 BG = "org.gnome.desktop.background"
 SMOOTH = 60 * 60          # longest crossfade, seconds (Apple-like: the light changes slowly)
 QUICK = 3                 # "smooth transitions" off
+FADES = {"slow": SMOOTH, "medium": 1200, "quick": QUICK}
+
+
+def fade(c):
+    """Longest crossfade in seconds: slow (an hour), medium (20 minutes) or quick (a moment)."""
+    return FADES.get(c.get("fade") or ("slow" if c.get("smooth", True) else "quick"), SMOOTH)
 PREVIEW_W = 1280          # stored small copies for the window
 
 
@@ -660,7 +666,7 @@ def blend(segs, sec, smooth=True):
     n = len(segs)
     starts = [s for s, _k in segs]
     cur = max(i for i in range(n) if starts[i] <= sec)
-    cap = SMOOTH if smooth else QUICK
+    cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
     def length(i):
         return (starts[i + 1] if i + 1 < n else 86400 + starts[0]) - starts[i]
     for i in range(n):
@@ -787,7 +793,7 @@ def build_xml(segs, scr, day0, smooth=True, progress=None, c=None):
         n -= 1
     if n == 1:
         return f'<background><static><duration>86400</duration><file>{files[0]}</file></static></background>', files
-    cap = SMOOTH if smooth else QUICK
+    cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
     trans = [min(cap, lens[i] / 2, lens[(i + 1) % n] / 2) for i in range(n)]       # fade out of segment i
     start = starts[0] + trans[-1] / 2
     begin = day0 + timedelta(seconds=start - (86400 if start > 0 else 0))          # never in the future
@@ -823,17 +829,17 @@ def apply(c=None, progress=None):
     if c.get("mode") != "at" and len(segs) > 1:
         # show the picture for right now at once; the rest of the day is made just after
         sec = sun.now().hour * 3600 + sun.now().minute * 60
-        cur = blend(segs, sec, c.get("smooth", True))[0]
+        cur = blend(segs, sec, fade(c))[0]
         _set_uri(_write_xml(f"<background><static><duration>86400</duration><file>{ensure_frame(cur, scr, c)}"
                             f"</file></static></background>", day0, "now"), c)
     if c.get("mode") == "at":                    # stopped where you let go of the slider – even mid-fade
-        a, b, f = blend(segs, c.get("at", 43200), c.get("smooth", True))
+        a, b, f = blend(segs, c.get("at", 43200), fade(c))
         pa = ensure_frame(a, scr, c)
         if b is not None and 0.02 < f < 0.98:
             pa = blend_file(pa, ensure_frame(b, scr, c), f)
         xml, files = f"<background><static><duration>86400</duration><file>{pa}</file></static></background>", [pa]
     else:
-        xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
+        xml, files = build_xml(segs, scr, day0, fade(c), progress, c)
     out = _write_xml(xml, day0, hashlib.sha1(xml.encode()).hexdigest()[:6])
     _set_uri(out, c)
     c["active"] = True

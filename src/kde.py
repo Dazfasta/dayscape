@@ -130,7 +130,7 @@ def write_plan(c, segs, scr, day0, at=None):
     with ThreadPoolExecutor(max_workers=4) as ex:
         files = set(ex.map(lambda j: frame(j[1], scr[j[0]], c), jobs))
     plan = {"day0": day0.isoformat(), "segs": [[s, [list(p) for p in k]] for s, k in segs], "scr": scr,
-            "smooth": c.get("smooth", True), "at": at, "lock": c.get("lockscreen", True)}
+            "smooth": core.fade(c), "at": at, "lock": c.get("lockscreen", True)}
     tmp = PLAN + ".tmp"
     with open(tmp, "w") as f:
         json.dump(plan, f)

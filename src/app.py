@@ -7,6 +7,7 @@ from datetime import timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
 import sun
+import updater
 from i18n import _
 
 # Draw with the CPU (cairo): just as smooth for a small, mostly still window, and ~250 MB less memory.
@@ -107,6 +108,7 @@ class Window(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(_("Find more online"), "win.more")
         menu.append(_("Turn off Dayscape"), "win.off")
+        menu.append(_("Report a problem"), "win.report")
         menu.append(_("About Dayscape"), "win.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
         self.use = Gtk.Button(label=_("Use as wallpaper"), css_classes=["suggested-action"],
@@ -117,11 +119,16 @@ class Window(Adw.ApplicationWindow):
         self.banner = Adw.Banner(button_label=_("Add"))
         self.banner.connect("button-clicked", lambda b: (b.set_revealed(False), self.import_paths(self._new)))
         tv.add_top_bar(self.banner)
+        self.upd_banner = Adw.Banner(button_label=_("Update"))
+        self.upd_banner.connect("button-clicked", lambda *_a: self.start_update())
+        tv.add_top_bar(self.upd_banner)
+        threading.Thread(target=lambda: GLib.idle_add(self.show_update, updater.newer_version(core.VERSION)),
+                         daemon=True).start()
         self._new = []
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
         for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one), ("more", self.on_more),
-                         ("off", self.on_off), ("about", self.on_about)):
+                         ("off", self.on_off), ("about", self.on_about), ("report", self.on_report)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda *_a, f=fn: f())
             self.add_action(a)
@@ -245,8 +252,14 @@ class Window(Adw.ApplicationWindow):
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
             return r
-        switch("smooth", _("Smooth transitions"), _("The light changes slowly, like a real day"),
-               _("Off: pictures switch in a moment instead of fading over up to an hour"))
+        fades = [("slow", _("Slow (1 hour)")), ("medium", _("Medium (20 min)")), ("quick", _("Quick"))]
+        frow = Adw.ComboRow(title=_("Transitions"), subtitle=_("How long one picture takes to fade into the next"),
+                            model=Gtk.StringList.new([t for _k, t in fades]),
+                            tooltip_text=_("Slow is like a real day: the light changes so gently you hardly notice"))
+        cur = self.c.get("fade") or ("slow" if self.c.get("smooth", True) else "quick")
+        frow.set_selected([k for k, _t in fades].index(cur) if cur in dict(fades) else 0)
+        frow.connect("notify::selected", lambda r, _p: self.set_opt("fade", fades[r.get_selected()][0]))
+        g.add(frow)
         switch("tray", _("Icon in the top bar"), _("Right-click it for Day, Night or Dynamic"),
                _("A small icon to switch the wallpaper quickly. Quit there turns Dayscape off."))
         switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
@@ -273,6 +286,10 @@ class Window(Adw.ApplicationWindow):
         if core.desktop() == "gnome" and "accent-color" in core._gs("list-keys", core.IFACE).split():
             switch("accent", _("Accent colour from the picture"), _("Buttons and highlights match your wallpaper"),
                    _("Picks the GNOME accent colour closest to the picture shown"))
+        self.space_row = Adw.ActionRow(title=_("Space used"), subtitle="",
+                                       tooltip_text=_("Your themes in full size. Right-click a theme to remove it."))
+        self.space_row.add_prefix(Gtk.Image(icon_name="drive-harddisk-symbolic"))
+        g.add(self.space_row)
         sbox.append(g)
 
         look = Adw.PreferencesGroup(title=_("Appearance"))
@@ -369,6 +386,7 @@ class Window(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def refresh_state(self):
+        self.show_space()
         loc = self.c["location"]
         day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
         rise, sett = core._sun_times(day0, loc)
@@ -626,7 +644,7 @@ class Window(Adw.ApplicationWindow):
         lk = core.locked_key(self.c, segs[0][1])
         if lk:
             return lk, None, 0
-        return core.blend(segs, sec, self.c.get("smooth", True))
+        return core.blend(segs, sec, core.fade(self.c))
 
     def show_at(self, sec):
         from PIL import Image
@@ -918,6 +936,95 @@ class Window(Adw.ApplicationWindow):
 
     def on_more(self):
         Gtk.UriLauncher.new("https://dynamicwallpaper.club/gallery").launch(self, None, None, None)
+
+    def show_space(self):
+        """How much room the themes take (counted in the background – never slows the window)."""
+        if getattr(self, "_counting", False):
+            return
+        self._counting = True
+
+        def count():
+            total = 0
+            for base in (core.THEMES, core.RENDER):
+                for dp, _d, fs in os.walk(base):
+                    for f in fs:
+                        try:
+                            total += os.path.getsize(os.path.join(dp, f))
+                        except OSError:
+                            pass
+            n = len(core.themes())
+            GLib.idle_add(lambda: (self.space_row.set_subtitle(_("{} themes · {}").format(n, GLib.format_size(total))),
+                                   setattr(self, "_counting", False), False)[-1])
+        threading.Thread(target=count, daemon=True).start()
+
+    # ---------- updates & problems ----------
+    def show_update(self, ver):
+        if ver:
+            self.new_ver = ver
+            self.upd_banner.set_title(_("Dayscape {} is available").format(ver))
+            if updater.can_update():
+                self.upd_banner.set_tooltip_text(_("Downloads and installs the new version. Your themes and settings are kept."))
+            else:
+                self.upd_banner.set_button_label(_("Open"))
+            self.upd_banner.set_revealed(True)
+        return False
+
+    def start_update(self):
+        if not updater.can_update():
+            Gio.AppInfo.launch_default_for_uri(f"https://github.com/{updater.REPO}/releases/latest", None)
+            return
+        self.upd_banner.set_revealed(False)
+        d = Adw.AlertDialog(heading=_("Updating Dayscape…"))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        lbl = Gtk.Label(label=_("Downloading…"), css_classes=["dim-label"])
+        bar = Gtk.ProgressBar()
+        box.append(lbl)
+        box.append(bar)
+        d.set_extra_child(box)
+        d.set_can_close(False)
+        d.present(self)
+
+        def prog(frac, step):
+            def ui():
+                lbl.set_label(_("Downloading…") if step == "download" else _("Installing…"))
+                bar.set_fraction(frac) if frac is not None else bar.pulse()
+                return False
+            GLib.idle_add(ui)
+
+        def done(ok):
+            if ok:
+                core.restart_helper()             # the top-bar helper runs the new code too
+                updater.restart()
+                self.get_application().quit()
+            else:
+                d.set_heading(_("Update failed"))
+                lbl.set_label(_("Nothing was changed. Try again later."))
+                bar.set_visible(False)
+                d.add_response("close", _("Close"))
+                d.set_can_close(True)
+            return False
+        threading.Thread(target=lambda: GLib.idle_add(done, updater.update(self.new_ver, prog)), daemon=True).start()
+
+    def on_report(self):
+        """A new GitHub issue with the computer's details filled in – the person sees and edits it before posting."""
+        import getpass, platform, urllib.parse
+        home, user = os.path.expanduser("~"), getpass.getuser()
+        info = [f"- Dayscape {core.VERSION}", f"- Desktop: {os.environ.get('XDG_CURRENT_DESKTOP', '?')} "
+                f"({os.environ.get('XDG_SESSION_TYPE', '?')})", f"- Kernel {platform.release()}",
+                f"- Screens: " + ", ".join(f"{s['w']}×{s['h']}" for s in self.scr),
+                f"- Language: {os.environ.get('LANG', '?')}"]
+        try:
+            with open("/etc/os-release") as f:
+                info.insert(1, "- " + next(l.split("=", 1)[1].strip().strip('"') for l in f if l.startswith("PRETTY_NAME=")))
+        except (OSError, StopIteration):
+            pass
+        body = "\n".join(["### What happened?", "<!-- Write in your own words what is wrong. Any language is fine. -->",
+                          "", "", "### My computer", *info]).replace(home, "~")
+        if len(user) > 2:
+            body = body.replace(user, "<user>")
+        url = f"https://github.com/{updater.REPO}/issues/new?" + urllib.parse.urlencode(
+            {"title": "Problem: ", "body": body}, quote_via=urllib.parse.quote)
+        Gio.AppInfo.launch_default_for_uri(url, None)
 
     def on_about(self):
         Adw.AboutDialog(application_name="Dayscape", application_icon=core.APP_ID, version=core.VERSION,
