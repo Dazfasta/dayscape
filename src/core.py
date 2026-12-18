@@ -8,6 +8,7 @@ import base64, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, 
 from datetime import timedelta
 
 import sun
+from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
 VERSION = "0.1.0"
@@ -707,10 +708,14 @@ def render(key, scr, small=False, size=None, scale=1.0):
         t = theme(tid)
         w, h = max(1, round(s["w"] * f)), max(1, round(s["h"] * f))
         src = image(t, i, small)
-        if src not in cache:
+        if (src, w, h) not in cache:
             im = Image.open(src)
-            im.draft("RGB", (w * 2, h * 2))       # JPEG: decode at a smaller size straight away – much faster
-            cache[src] = im.convert("RGB")
+            W0, H0 = im.size
+            k = max(w / W0, h / H0)               # how much the picture is shrunk to cover the screen
+            # JPEG can decode at 1/2, 1/4, 1/8 size straight away – ask for just enough pixels: much faster
+            im.draft("RGB", (math.ceil(W0 * k), math.ceil(H0 * k)))
+            cache[(src, w, h)] = im.convert("RGB")
+        src = (src, w, h)
         canvas.paste(ImageOps.fit(cache[src], (w, h), Image.LANCZOS), (round((s["x"] - x0) * f), round((s["y"] - y0) * f)))
     return canvas
 
@@ -728,11 +733,11 @@ def ensure_frame(key, scr, c=None):
 def build_xml(segs, scr, day0, smooth=True, progress=None, c=None):
     """GNOME's own time-based wallpaper: pictures held, then crossfaded, cycling every 24 h."""
     n = len(segs)
-    files = []
-    for i, (_s, key) in enumerate(segs):
-        files.append(ensure_frame(key, scr, c))
-        if progress:
-            progress((i + 1) / n)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(4, n)) as ex:     # decoding and resizing run in parallel
+        files = list(ex.map(lambda k: ensure_frame(k, scr, c), [key for _s, key in segs]))
+    if progress:
+        progress(1.0)
     starts = [s for s, _k in segs]
     lens = [((starts[i + 1] if i + 1 < n else 86400) - starts[i]) for i in range(n)]
     if n > 1 and segs[-1][1] == segs[0][1]:      # same picture across midnight: one segment, begun yesterday
@@ -773,6 +778,12 @@ def apply(c=None, progress=None):
     lk = locked_key(c, segs[0][1])
     if lk:                                       # one picture all day: Day, Night, or one you double-clicked
         segs = [(0, lk)]
+    if c.get("mode") != "at" and len(segs) > 1:
+        # show the picture for right now at once; the rest of the day is made just after
+        sec = sun.now().hour * 3600 + sun.now().minute * 60
+        cur = blend(segs, sec, c.get("smooth", True))[0]
+        _set_uri(_write_xml(f"<background><static><duration>86400</duration><file>{ensure_frame(cur, scr, c)}"
+                            f"</file></static></background>", day0, "now"), c)
     if c.get("mode") == "at":                    # stopped where you let go of the slider – even mid-fade
         a, b, f = blend(segs, c.get("at", 43200), c.get("smooth", True))
         pa = ensure_frame(a, scr, c)
@@ -787,15 +798,8 @@ def apply(c=None, progress=None):
         xml, files = f"<background><static><duration>86400</duration><file>{pa}</file></static></background>", [pa]
     else:
         xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
-    if not c.get("active"):
-        c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}
-    out = os.path.join(DATA_DIR, f"today-{day0:%Y%m%d}-{hashlib.sha1(xml.encode()).hexdigest()[:6]}.xml")
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(xml)
-    uri = "file://" + out
-    subprocess.run(["gsettings", "set", BG, "picture-options", "spanned"])
-    subprocess.run(["gsettings", "set", BG, "picture-uri", uri])
-    subprocess.run(["gsettings", "set", BG, "picture-uri-dark", uri])
+    out = _write_xml(xml, day0, hashlib.sha1(xml.encode()).hexdigest()[:6])
+    _set_uri(out, c)
     c["active"] = True
     save(c)
     _tidy(keep=set(files) | {out})
@@ -873,6 +877,25 @@ def _extras(c, day0, segs, scr, files):
                     ["gsettings", "set", IFACE, "accent-color", accent_of(files[i])])
 
 
+def _write_xml(xml, day0, tag):
+    out = os.path.join(DATA_DIR, f"today-{day0:%Y%m%d}-{tag}.xml")
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(xml)
+    return out
+
+
+def _set_uri(path, c):
+    if not c.get("active") and "previous" not in c:
+        c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}
+    uri = "file://" + path
+    s = Gio.Settings.new(BG)                     # in-process: no gsettings program started each time
+    s.set_string("picture-options", "spanned")
+    s.set_string("picture-uri", uri)
+    s.set_string("picture-uri-dark", uri)
+    Gio.Settings.sync()
+
+
 def turn_off(c=None):
     c = c or load()
     prev = c.get("previous") or {}
@@ -880,6 +903,7 @@ def turn_off(c=None):
         v = prev.get(k)
         subprocess.run(["gsettings", "reset", BG, k] if not v else ["gsettings", "set", BG, k, v.strip("'")])
     c["active"] = False
+    c.pop("previous", None)                      # next time, remember whatever wallpaper you have then
     save(c)
     subprocess.run(["systemctl", "--user", "stop", "dayscape-dark.timer", "dayscape-light.timer", "dayscape-accent*.timer"],
                    capture_output=True)

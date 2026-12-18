@@ -800,7 +800,7 @@ class Window(Adw.ApplicationWindow):
         if self.c.get("active"):
             if getattr(self, "_pending", None):
                 GLib.source_remove(self._pending)
-            self._pending = GLib.timeout_add(500, self._apply_later)
+            self._pending = GLib.timeout_add(150, self._apply_later)
 
     def _apply_later(self):
         self._pending = None
