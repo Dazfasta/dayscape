@@ -1,0 +1,1486 @@
+// Dayscape for Windows – wallpaper that follows the sun.
+// One small exe: sleeps in the taskbar corner and wakes only when the picture should change.
+// Build: bygg.cmd (the C# compiler that comes with Windows – nothing to install).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("Dayscape")]
+[assembly: AssemblyProduct("Dayscape")]
+[assembly: AssemblyDescription("Wallpaper that follows the sun")]
+[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyFileVersion("0.1.0.0")]
+
+namespace Dayscape
+{
+    // ---------------------------------------------------------------- where the sun is (NOAA, ~1 minute)
+    static class Sun
+    {
+        public static void Position(DateTime utc, double lat, double lon, out double alt, out double az)
+        {
+            int day = utc.DayOfYear;
+            double hour = utc.Hour + utc.Minute / 60.0 + utc.Second / 3600.0;
+            double g = 2 * Math.PI / 365 * (day - 1 + (hour - 12) / 24);
+            double eq = 229.18 * (0.000075 + 0.001868 * Math.Cos(g) - 0.032077 * Math.Sin(g)
+                                  - 0.014615 * Math.Cos(2 * g) - 0.040849 * Math.Sin(2 * g));
+            double decl = 0.006918 - 0.399912 * Math.Cos(g) + 0.070257 * Math.Sin(g) - 0.006758 * Math.Cos(2 * g)
+                          + 0.000907 * Math.Sin(2 * g) - 0.002697 * Math.Cos(3 * g) + 0.00148 * Math.Sin(3 * g);
+            double tst = hour * 60 + eq + 4 * lon;
+            double ha = (tst / 4 - 180) * Math.PI / 180;
+            double la = lat * Math.PI / 180;
+            double cz = Math.Max(-1, Math.Min(1, Math.Sin(la) * Math.Sin(decl) + Math.Cos(la) * Math.Cos(decl) * Math.Cos(ha)));
+            double zen = Math.Acos(cz);
+            alt = 90 - zen * 180 / Math.PI;
+            double den = Math.Cos(la) * Math.Sin(zen);
+            if (Math.Abs(den) < 1e-9) { az = 180; return; }
+            double a = Math.Acos(Math.Max(-1, Math.Min(1, (Math.Sin(la) * cz - Math.Sin(decl)) / den))) * 180 / Math.PI;
+            az = ha > 0 ? (a + 180) % 360 : (540 - a) % 360;
+        }
+
+        public static double Altitude(DateTime local, double lat, double lon)
+        {
+            double alt, az;
+            Position(local.ToUniversalTime(), lat, lon, out alt, out az);
+            return alt;
+        }
+
+        /// <summary>Sunrise and sunset as seconds after midnight; -1 when the sun doesn't rise/set that day.</summary>
+        public static void Times(DateTime day0, double lat, double lon, out int rise, out int set)
+        {
+            rise = set = -1;
+            double prev = Altitude(day0, lat, lon);
+            for (int m = 5; m <= 24 * 60; m += 5)
+            {
+                double a = Altitude(day0.AddMinutes(m), lat, lon);
+                if (prev < -0.833 && a >= -0.833 && rise < 0) rise = m * 60;
+                if (prev >= -0.833 && a < -0.833) set = m * 60;
+                prev = a;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- a theme: pictures + when to show each
+    class Theme
+    {
+        public string Id, Dir, Name, Kind, Category;
+        public int Count;
+        public List<double[]> Solar = new List<double[]>();          // [altitude, azimuth, picture]
+        public List<double[]> Timed = new List<double[]>();          // [fraction of day, picture]
+        public Dictionary<string, int[]> Phases = new Dictionary<string, int[]>();
+
+        public string Img(int i) { return Path.Combine(Dir, "img-" + i + ".jpg"); }
+        public string Small(int i)
+        {
+            string s = Path.Combine(Dir, "small-" + i + ".jpg");
+            return File.Exists(s) ? s : Img(i);
+        }
+
+        public static Theme Load(string dir)
+        {
+            try
+            {
+                var js = new JavaScriptSerializer();
+                var d = (Dictionary<string, object>)js.DeserializeObject(File.ReadAllText(Path.Combine(dir, "theme.json"), Encoding.UTF8));
+                var t = new Theme { Id = Path.GetFileName(dir), Dir = dir };
+                t.Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : t.Id;
+                t.Kind = d.ContainsKey("kind") ? Convert.ToString(d["kind"]) : "solar";
+                t.Count = Convert.ToInt32(d["count"]);
+                t.Category = d.ContainsKey("category") && d["category"] != null ? Convert.ToString(d["category"]) : "";
+                if (t.Kind == "phases")
+                {
+                    foreach (var kv in (Dictionary<string, object>)d["entries"])
+                        t.Phases[kv.Key] = ((object[])kv.Value).Select(x => Convert.ToInt32(x)).ToArray();
+                }
+                else
+                {
+                    foreach (object[] e in (object[])d["entries"])
+                    {
+                        var row = e.Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray();
+                        if (t.Kind == "solar") t.Solar.Add(row); else t.Timed.Add(row);
+                    }
+                }
+                for (int i = 0; i < t.Count; i++) if (!File.Exists(t.Img(i))) return null;
+                return t;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Which picture belongs to this moment.</summary>
+        public int Pick(DateTime local, double lat, double lon, int rise, int set)
+        {
+            if (Kind == "solar")
+            {
+                double alt, az;
+                Sun.Position(local.ToUniversalTime(), lat, lon, out alt, out az);
+                var half = Solar.Where(x => (x[1] < 180) == (az < 180)).ToList();   // morning pictures before noon
+                if (half.Count == 0) half = Solar;
+                return (int)half.OrderBy(x => Math.Abs(x[0] - alt)).First()[2];
+            }
+            int sec = (int)local.TimeOfDay.TotalSeconds;
+            if (Kind == "time")
+            {
+                double f = sec / 86400.0;
+                var before = Timed.Where(x => x[0] <= f).ToList();
+                return (int)(before.Count > 0 ? before.OrderBy(x => x[0]).Last() : Timed.OrderBy(x => x[0]).Last())[1];
+            }
+            // phases (WinDynamicDesktop): an hour either side of sunrise/sunset, day and night in between
+            Func<string, int[]> L = k => Phases.ContainsKey(k) ? Phases[k] : new int[0];
+            if (rise < 0 || set < 0)
+            {
+                var lst = Sun.Altitude(local, lat, lon) > 0 ? (L("day").Length > 0 ? L("day") : L("night"))
+                                                              : (L("night").Length > 0 ? L("night") : L("day"));
+                return lst.Length > 0 ? lst[0] : 0;
+            }
+            const int H = 3600;
+            var spans = new[] { Tuple.Create("sunrise", rise - H, rise + H), Tuple.Create("day", rise + H, set - H),
+                                Tuple.Create("sunset", set - H, set + H), Tuple.Create("night", set + H, rise - H + 86400) };
+            foreach (var sp in spans)
+            {
+                int s = sp.Item1 != "night" || sec >= sp.Item2 ? sec : sec + 86400;
+                var lst = L(sp.Item1);
+                if (sp.Item2 <= s && s < sp.Item3 && lst.Length > 0)
+                    return lst[Math.Min(lst.Length - 1, (int)((s - sp.Item2) / (double)Math.Max(1, sp.Item3 - sp.Item2) * lst.Length))];
+            }
+            var any = L("night").Length > 0 ? L("night") : L("day").Length > 0 ? L("day") : L("sunrise");
+            return any.Length > 0 ? any[0] : 0;
+        }
+
+        /// <summary>Brightest and darkest picture.</summary>
+        public void DayNight(out int day, out int night)
+        {
+            if (Kind == "solar")
+            {
+                day = (int)Solar.OrderBy(x => x[0]).Last()[2];
+                night = (int)Solar.OrderBy(x => x[0]).First()[2];
+            }
+            else if (Kind == "time")
+            {
+                day = (int)Timed.OrderBy(x => Math.Abs(x[0] - 0.5)).First()[1];
+                night = (int)Timed.OrderBy(x => Math.Min(x[0], 1 - x[0])).First()[1];
+            }
+            else
+            {
+                int[] d = Phases.ContainsKey("day") && Phases["day"].Length > 0 ? Phases["day"] : new[] { 0 };
+                int[] n = Phases.ContainsKey("night") && Phases["night"].Length > 0 ? Phases["night"] : new[] { Count - 1 };
+                day = d[d.Length / 2]; night = n[n.Length / 2];
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- today's plan: which picture when, and the fades
+    class Seg { public int Start; public int Pic; }
+
+    class Plan
+    {
+        public List<Seg> Segs = new List<Seg>();
+        public int Rise = -1, Set = -1;
+        public DateTime Day0;
+
+        public static Plan Make(Theme t, double lat, double lon, DateTime day0)
+        {
+            var p = new Plan { Day0 = day0 };
+            Sun.Times(day0, lat, lon, out p.Rise, out p.Set);
+            var raw = new List<Seg>();
+            for (int m = 0; m < 24 * 60; m += 2)
+            {
+                int pic = t.Pick(day0.AddMinutes(m), lat, lon, p.Rise, p.Set);
+                if (raw.Count == 0 || raw[raw.Count - 1].Pic != pic) raw.Add(new Seg { Start = m * 60, Pic = pic });
+            }
+            // a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
+            var kept = new List<Seg>();
+            for (int i = 0; i < raw.Count; i++)
+            {
+                int end = i + 1 < raw.Count ? raw[i + 1].Start : 86400;
+                if (i == 0 || end - raw[i].Start >= 360) kept.Add(raw[i]);
+            }
+            foreach (var s in kept)
+                if (p.Segs.Count == 0 || p.Segs[p.Segs.Count - 1].Pic != s.Pic) p.Segs.Add(s);
+            return p;
+        }
+
+        /// <summary>What shows at second 'sec': picture a, fading into b (or -1) by f. Also when this fade
+        /// started and how long it is (for the next step). Fades are centred on each switch.</summary>
+        public void At(double sec, int cap, out int a, out int b, out double f, out double fadeStart, out double fadeLen)
+        {
+            a = Segs.Count > 0 ? Segs[0].Pic : 0; b = -1; f = 0; fadeStart = fadeLen = 0;
+            int n = Segs.Count;
+            if (n == 0) return;
+            int cur = 0;
+            for (int i = 0; i < n; i++) if (Segs[i].Start <= sec) cur = i;
+            a = Segs[cur].Pic;
+            if (n < 2) return;
+            for (int i = 0; i < n; i++)
+            {
+                int prev = (i - 1 + n) % n;
+                if (Segs[prev].Pic == Segs[i].Pic) continue;
+                double T = Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
+                foreach (double bb in new double[] { Segs[i].Start, Segs[i].Start + 86400, Segs[i].Start - 86400 })
+                {
+                    if (bb - T / 2 <= sec && sec < bb + T / 2)
+                    {
+                        a = Segs[prev].Pic; b = Segs[i].Pic;
+                        f = (sec - (bb - T / 2)) / T; fadeStart = bb - T / 2; fadeLen = T;
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Seconds (after midnight) when the next fade begins after 'sec'; 86400+ = tomorrow.</summary>
+        public double NextFade(double sec, int cap)
+        {
+            int n = Segs.Count;
+            double best = 86400 + 60;
+            if (n < 2) return best;
+            for (int i = 0; i < n; i++)
+            {
+                int prev = (i - 1 + n) % n;
+                if (Segs[prev].Pic == Segs[i].Pic) continue;
+                double T = Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
+                foreach (double bb in new double[] { Segs[i].Start, Segs[i].Start + 86400 })
+                    if (bb - T / 2 > sec + 0.5 && bb - T / 2 < best) best = bb - T / 2;
+            }
+            return best;
+        }
+
+        int Len(int i)
+        {
+            int n = Segs.Count;
+            return (i + 1 < n ? Segs[i + 1].Start : 86400 + Segs[0].Start) - Segs[i].Start;
+        }
+    }
+
+    // ---------------------------------------------------------------- Windows' own wallpaper switch
+    [StructLayout(LayoutKind.Sequential)]
+    struct RECT { public int Left, Top, Right, Bottom; }
+
+    [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDesktopWallpaper
+    {
+        void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitorID, [MarshalAs(UnmanagedType.LPWStr)] string wallpaper);
+        [return: MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitorID);
+        [return: MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint monitorIndex);
+        uint GetMonitorDevicePathCount();
+        RECT GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitorID);
+        void SetBackgroundColor(uint color);
+        uint GetBackgroundColor();
+        void SetPosition(int position);
+        int GetPosition();
+    }
+
+    [ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")]
+    class DesktopWallpaperClass { }
+
+    static class Wall
+    {
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool SystemParametersInfo(int action, int param, string vparam, int winIni);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool SystemParametersInfo(int action, int param, StringBuilder vparam, int winIni);
+
+        static IDesktopWallpaper Com()
+        {
+            try { return (IDesktopWallpaper)new DesktopWallpaperClass(); } catch { return null; }
+        }
+
+        public static void Set(string path)
+        {
+            var w = Com();
+            if (w != null)
+            {
+                try
+                {
+                    w.SetPosition(4);                       // fill: covers every screen, nothing stretched
+                    w.SetWallpaper(null, path);
+                    Marshal.ReleaseComObject(w);
+                    return;
+                }
+                catch { }
+            }
+            SystemParametersInfo(0x14, 0, path, 3);        // SPI_SETDESKWALLPAPER, save + tell everyone
+        }
+
+        /// <summary>The wallpaper you had, per screen, so Quit can give it back.</summary>
+        public static List<string[]> Current()
+        {
+            var list = new List<string[]>();
+            var w = Com();
+            if (w != null)
+            {
+                try
+                {
+                    uint n = w.GetMonitorDevicePathCount();
+                    for (uint i = 0; i < n; i++)
+                    {
+                        string id = w.GetMonitorDevicePathAt(i);
+                        list.Add(new[] { id, w.GetWallpaper(id) ?? "" });
+                    }
+                    list.Add(new[] { "position", w.GetPosition().ToString() });
+                    Marshal.ReleaseComObject(w);
+                    return list;
+                }
+                catch { list.Clear(); }
+            }
+            var sb = new StringBuilder(520);
+            SystemParametersInfo(0x73, sb.Capacity, sb, 0);          // SPI_GETDESKWALLPAPER
+            list.Add(new[] { "", sb.ToString() });
+            return list;
+        }
+
+        public static void Restore(List<string[]> old)
+        {
+            if (old == null || old.Count == 0) return;
+            var w = Com();
+            try
+            {
+                foreach (var o in old)
+                {
+                    if (o[0] == "position") { if (w != null) w.SetPosition(int.Parse(o[1])); continue; }
+                    if (w != null && o[0] != "") w.SetWallpaper(o[0], o[1]);
+                    else SystemParametersInfo(0x14, 0, o[1], 3);
+                }
+            }
+            catch { }
+            if (w != null) Marshal.ReleaseComObject(w);
+        }
+    }
+
+    // ---------------------------------------------------------------- settings + files
+    static class Store
+    {
+        public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dayscape");
+        public static readonly string Themes = Path.Combine(Data, "themes");
+        public static readonly string Cache = Path.Combine(Data, "cache");
+        public static readonly string ConfFile = Path.Combine(Data, "config.json");
+        public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Dayscape");
+        public static readonly string Exe = Path.Combine(Home, "Dayscape.exe");
+        public static readonly string StartMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Dayscape.lnk");
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        public static Dictionary<string, object> Load()
+        {
+            try
+            {
+                var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(ConfFile, Encoding.UTF8));
+                if (d != null) return d;
+            }
+            catch { }
+            return new Dictionary<string, object>();
+        }
+
+        public static void Save(Dictionary<string, object> c)
+        {
+            Directory.CreateDirectory(Data);
+            string tmp = ConfFile + ".tmp";
+            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(c), Encoding.UTF8);
+            if (File.Exists(ConfFile)) File.Replace(tmp, ConfFile, null); else File.Move(tmp, ConfFile);
+        }
+
+        public static string Str(Dictionary<string, object> c, string k, string def)
+        {
+            object v;
+            return c.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : def;
+        }
+
+        public static double Num(Dictionary<string, object> c, string k, double def)
+        {
+            object v;
+            return c.TryGetValue(k, out v) && v != null ? Convert.ToDouble(v, CultureInfo.InvariantCulture) : def;
+        }
+
+        public static List<Theme> AllThemes()
+        {
+            var list = new List<Theme>();
+            if (!Directory.Exists(Themes)) return list;
+            foreach (var d in Directory.GetDirectories(Themes))
+            {
+                if (Path.GetFileName(d).StartsWith(".")) continue;
+                var t = Theme.Load(d);
+                if (t != null) list.Add(t);
+            }
+            // Dayscape's own first, then by name
+            return list.OrderBy(t => t.Category == "Dayscape Originals" ? 0 : 1).ThenBy(t => t.Name).ToList();
+        }
+
+        public static bool Autostart
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("Dayscape") != null; }
+            set
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (value) k.SetValue("Dayscape", "\"" + Application.ExecutablePath + "\" --tray");
+                    else if (k.GetValue("Dayscape") != null) k.DeleteValue("Dayscape");
+                }
+            }
+        }
+
+        public static string Slug(string name)
+        {
+            string s = Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+            if (s == "") s = "theme";
+            string d = Path.Combine(Themes, s);
+            int n = 2;
+            while (Directory.Exists(d)) d = Path.Combine(Themes, s + "-" + n++);
+            return d;
+        }
+    }
+
+    // ---------------------------------------------------------------- pictures
+    static class Pics
+    {
+        /// <summary>Opens a picture without keeping the file locked.</summary>
+        public static Bitmap Open(string path)
+        {
+            using (var ms = new MemoryStream(File.ReadAllBytes(path)))
+            using (var im = Image.FromStream(ms))
+                return new Bitmap(im);
+        }
+
+        public static Bitmap OpenSmall(string path, int maxW)
+        {
+            using (var ms = new MemoryStream(File.ReadAllBytes(path)))
+            using (var im = Image.FromStream(ms, false, false))
+            {
+                double s = Math.Min(1.0, maxW / (double)im.Width);
+                var bm = new Bitmap(Math.Max(1, (int)(im.Width * s)), Math.Max(1, (int)(im.Height * s)));
+                using (var g = Graphics.FromImage(bm))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(im, 0, 0, bm.Width, bm.Height);
+                }
+                return bm;
+            }
+        }
+
+        /// <summary>a, with b laid over it at strength f (0–1).</summary>
+        public static Bitmap Mix(Image a, Image b, double f, int w, int h)
+        {
+            var bm = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            using (var g = Graphics.FromImage(bm))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(a, 0, 0, w, h);
+                if (b != null && f > 0)
+                {
+                    var cm = new ColorMatrix { Matrix33 = (float)f };
+                    using (var ia = new ImageAttributes())
+                    {
+                        ia.SetColorMatrix(cm);
+                        g.DrawImage(b, new Rectangle(0, 0, w, h), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, ia);
+                    }
+                }
+            }
+            return bm;
+        }
+
+        public static void SaveJpg(Image im, string path, long quality)
+        {
+            var enc = ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == "image/jpeg");
+            using (var p = new EncoderParameters(1))
+            {
+                p.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                im.Save(path, enc, p);
+            }
+        }
+
+        /// <summary>The theme's card: day on the left, night on the right, split diagonally. Made once.</summary>
+        public static string Card(Theme t)
+        {
+            string out_ = Path.Combine(t.Dir, "card.jpg");
+            if (File.Exists(out_)) return out_;
+            int d, n;
+            t.DayNight(out d, out n);
+            using (var a = OpenSmall(t.Small(d), 640))
+            using (var b = OpenSmall(t.Small(n), 640))
+            using (var bm = new Bitmap(480, 270))
+            using (var g = Graphics.FromImage(bm))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                DrawCover(g, a, new Rectangle(0, 0, 480, 270));
+                using (var path = new GraphicsPath())
+                {
+                    path.AddPolygon(new[] { new PointF(480 * 0.58f, 0), new PointF(480, 0), new PointF(480, 270), new PointF(480 * 0.42f, 270) });
+                    g.SetClip(path);
+                    DrawCover(g, b, new Rectangle(0, 0, 480, 270));
+                }
+                SaveJpg(bm, out_, 90);
+            }
+            return out_;
+        }
+
+        public static void DrawCover(Graphics g, Image im, Rectangle r)
+        {
+            double s = Math.Max(r.Width / (double)im.Width, r.Height / (double)im.Height);
+            double w = r.Width / s, h = r.Height / s;
+            g.DrawImage(im, r, new RectangleF((float)((im.Width - w) / 2), (float)((im.Height - h) / 2), (float)w, (float)h), GraphicsUnit.Pixel);
+        }
+    }
+
+    // ---------------------------------------------------------------- adding themes
+    static class Import
+    {
+        /// <summary>A WinDynamicDesktop theme (.ddw) or a Dayscape theme (.zip). Returns the new theme.</summary>
+        public static Theme File_(string path)
+        {
+            Directory.CreateDirectory(Store.Themes);
+            using (var z = ZipFile.OpenRead(path))
+            {
+                var meta = z.Entries.FirstOrDefault(e => e.Name.Equals("theme.json", StringComparison.OrdinalIgnoreCase));
+                if (meta == null) throw new InvalidDataException(T.R("That isn't a dynamic theme"));
+                string json;
+                using (var r = new StreamReader(meta.Open(), Encoding.UTF8)) json = r.ReadToEnd();
+                var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(json);
+                if (d.ContainsKey("kind")) return Ours(z, d, Path.GetFileNameWithoutExtension(path));
+                return Windd(z, d, Path.GetFileNameWithoutExtension(path));
+            }
+        }
+
+        static Theme Ours(ZipArchive z, Dictionary<string, object> d, string fallback)
+        {
+            string name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : fallback;
+            string dest = Store.Slug(name);
+            Directory.CreateDirectory(dest);
+            foreach (var e in z.Entries)
+                if (e.Name != "" && Regex.IsMatch(e.Name, @"^(img|small)-\d+\.jpg$|^theme\.json$", RegexOptions.IgnoreCase))
+                    e.ExtractToFile(Path.Combine(dest, e.Name.ToLowerInvariant()), true);
+            var t = Theme.Load(dest);
+            if (t == null) { TryDelete(dest); throw new InvalidDataException(T.R("That isn't a dynamic theme")); }
+            MakeSmall(t);
+            return t;
+        }
+
+        static Theme Windd(ZipArchive z, Dictionary<string, object> d, string fallback)
+        {
+            string pat = "^(?:.*/)?" + Regex.Escape(Convert.ToString(d["imageFilename"])).Replace(@"\*", @"(\d+)") + "$";
+            var found = new Dictionary<int, ZipArchiveEntry>();
+            foreach (var e in z.Entries)
+            {
+                var m = Regex.Match(e.FullName, pat, RegexOptions.IgnoreCase);
+                if (m.Success) found[int.Parse(m.Groups[1].Value)] = e;
+            }
+            var lists = new Dictionary<string, int[]>();
+            foreach (var k in new[] { "sunrise", "day", "sunset", "night" })
+            {
+                object v;
+                lists[k] = d.TryGetValue(k + "ImageList", out v) && v is object[] ? ((object[])v).Select(x => Convert.ToInt32(x)).ToArray() : new int[0];
+            }
+            var used = lists.Values.SelectMany(x => x).Distinct().Where(found.ContainsKey).OrderBy(x => x).ToList();
+            if (used.Count == 0) throw new InvalidDataException(T.R("That isn't a dynamic theme"));
+            string name = d.ContainsKey("displayName") && d["displayName"] != null ? Convert.ToString(d["displayName"]) : fallback;
+            string dest = Store.Slug(name);
+            Directory.CreateDirectory(dest);
+            var idx = new Dictionary<int, int>();
+            for (int k = 0; k < used.Count; k++)
+            {
+                string tmp = Path.Combine(dest, "src-" + k);
+                found[used[k]].ExtractToFile(tmp, true);
+                using (var im = Pics.Open(tmp)) Pics.SaveJpg(im, Path.Combine(dest, "img-" + k + ".jpg"), 95);
+                File.Delete(tmp);
+                idx[used[k]] = k;
+            }
+            var entries = new Dictionary<string, object>();
+            foreach (var kv in lists) entries[kv.Key] = kv.Value.Where(idx.ContainsKey).Select(i => idx[i]).ToArray();
+            var meta = new Dictionary<string, object> { { "name", name }, { "kind", "phases" }, { "entries", entries },
+                                                        { "count", used.Count }, { "source", "windd" }, { "category", "WinDynamicDesktop" } };
+            File.WriteAllText(Path.Combine(dest, "theme.json"), new JavaScriptSerializer().Serialize(meta), Encoding.UTF8);
+            var t = Theme.Load(dest);
+            MakeSmall(t);
+            return t;
+        }
+
+        static void MakeSmall(Theme t)
+        {
+            for (int i = 0; i < t.Count; i++)
+            {
+                string s = Path.Combine(t.Dir, "small-" + i + ".jpg");
+                if (File.Exists(s)) continue;
+                using (var bm = Pics.OpenSmall(t.Img(i), 640)) Pics.SaveJpg(bm, s, 85);
+            }
+        }
+
+        /// <summary>Dayscape's own Dunes comes inside the exe – unpacked the first time.</summary>
+        public static void Builtin()
+        {
+            string dest = Path.Combine(Store.Themes, "dayscape-dunes");
+            if (Directory.Exists(dest)) return;
+            Directory.CreateDirectory(Store.Themes);
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("dunes.zip"))
+            {
+                if (s == null) return;
+                string tmp = dest + ".tmp";
+                TryDelete(tmp);
+                using (var z = new ZipArchive(s)) z.ExtractToDirectory(tmp);
+                Directory.Move(tmp, dest);
+            }
+        }
+
+        public static void TryDelete(string dir)
+        {
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    // ---------------------------------------------------------------- places
+    class City
+    {
+        public string Name, Country;
+        public double Lat, Lon;
+        public override string ToString() { return Name + ", " + Country; }
+    }
+
+    static class Cities
+    {
+        static List<City> all;
+        public static List<City> All
+        {
+            get
+            {
+                if (all != null) return all;
+                all = new List<City>();
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("cities.txt"))
+                using (var r = new StreamReader(s, Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = r.ReadLine()) != null)
+                    {
+                        var p = line.Split('|');
+                        if (p.Length == 4)
+                            all.Add(new City { Name = p[0], Country = p[1], Lat = double.Parse(p[2], CultureInfo.InvariantCulture), Lon = double.Parse(p[3], CultureInfo.InvariantCulture) });
+                    }
+                }
+                return all;
+            }
+        }
+
+        public static City Find(string text)
+        {
+            text = (text ?? "").Trim();
+            return All.FirstOrDefault(c => c.ToString().Equals(text, StringComparison.OrdinalIgnoreCase))
+                ?? All.FirstOrDefault(c => c.Name.Equals(text.Split(',')[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>A first guess from Windows' time zone and region – you can change it any time.</summary>
+        public static City Guess()
+        {
+            try
+            {
+                string country = new RegionInfo(CultureInfo.CurrentCulture.Name).EnglishName;
+                string tz = TimeZoneInfo.Local.DisplayName;
+                int i = tz.IndexOf(')');
+                var names = (i >= 0 ? tz.Substring(i + 1) : tz).Split(',').Select(x => x.Trim()).ToList();
+                var inCountry = All.Where(c => c.Country == country).ToList();
+                foreach (var n in names)
+                {
+                    var c = inCountry.FirstOrDefault(x => x.Name == n);
+                    if (c != null) return c;
+                }
+                foreach (var n in names)
+                {
+                    var c = All.FirstOrDefault(x => x.Name == n);
+                    if (c != null) return c;
+                }
+                if (inCountry.Count > 0) return inCountry[0];
+            }
+            catch { }
+            return All.FirstOrDefault(c => c.Name == "London") ?? new City { Name = "London", Country = "United Kingdom", Lat = 51.5, Lon = -0.13 };
+        }
+    }
+
+    // ---------------------------------------------------------------- the part that runs all day
+    class Engine : ApplicationContext
+    {
+        public static Engine Me;
+        public Dictionary<string, object> C;
+        NotifyIcon tray;
+        ToolStripMenuItem miDyn, miDay, miNight;
+        System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+        System.Windows.Forms.Timer settle = new System.Windows.Forms.Timer();
+        MainForm win;
+        Plan plan;
+        Theme theme;
+        string shownKey;
+        int frameFlip;
+        SynchronizationContext ui;
+        volatile bool busy;
+
+        public Engine(bool showWindow)
+        {
+            Me = this;
+            ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            C = Store.Load();
+            try { Import.Builtin(); } catch { }
+            BuildTray();
+            timer.Tick += (s, e) => { timer.Stop(); Tick(); };
+            settle.Interval = 2000;
+            settle.Tick += (s, e) => { settle.Stop(); shownKey = null; Refresh(); };
+            SystemEvents.DisplaySettingsChanged += (s, e) => Later();
+            SystemEvents.TimeChanged += (s, e) => Later();
+            SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) Later(); };
+            SystemEvents.SessionSwitch += (s, e) => { if (e.Reason == SessionSwitchReason.SessionUnlock) Later(); };
+            if (On) Refresh();
+            if (showWindow || !On) ShowWindow();
+        }
+
+        public bool On { get { return Store.Str(C, "active", "") == "True"; } }
+        public bool IsGone;
+        bool pending;
+
+        public void Balloon(string text)
+        {
+            tray.BalloonTipTitle = "Dayscape";
+            tray.BalloonTipText = text;
+            tray.ShowBalloonTip(5000);
+        }
+
+        void Later() { ui.Post(_ => { settle.Stop(); settle.Start(); }, null); }
+
+        // ---------- tray ----------
+        void BuildTray()
+        {
+            var menu = new ContextMenuStrip();
+            var open = new ToolStripMenuItem(T.R("Open Dayscape"), null, (s, e) => ShowWindow());
+            open.Font = new Font(open.Font, FontStyle.Bold);
+            menu.Items.Add(open);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem(T.R("Wallpaper")) { Enabled = false });
+            miDyn = new ToolStripMenuItem(T.R("Dynamic – follows the sun"), null, (s, e) => SetMode("dynamic"));
+            miDay = new ToolStripMenuItem(T.R("Day"), null, (s, e) => SetMode("day"));
+            miNight = new ToolStripMenuItem(T.R("Night"), null, (s, e) => SetMode("night"));
+            miDyn.ToolTipText = T.R("The picture changes with the sun where you are");
+            miDay.ToolTipText = T.R("Keep the brightest picture all day");
+            miNight.ToolTipText = T.R("Keep the darkest picture all day");
+            menu.Items.AddRange(new ToolStripItem[] { miDyn, miDay, miNight, new ToolStripSeparator() });
+            var quit = new ToolStripMenuItem(T.R("Quit"), null, (s, e) => QuitAll());
+            quit.ToolTipText = T.R("Turns Dayscape off and brings back your old wallpaper");
+            menu.Items.Add(quit);
+            menu.ShowItemToolTips = true;
+            menu.Opening += (s, e) => SyncMenu();
+            tray = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Text = "Dayscape", ContextMenuStrip = menu, Visible = true };
+            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
+        }
+
+        void SyncMenu()
+        {
+            string m = Store.Str(C, "mode", "dynamic");
+            miDyn.Checked = m == "dynamic"; miDay.Checked = m == "day"; miNight.Checked = m == "night";
+            foreach (var mi in new[] { miDyn, miDay, miNight }) mi.Enabled = On;
+        }
+
+        public void ShowWindow()
+        {
+            if (win == null || win.IsDisposed)
+            {
+                win = new MainForm(this);
+                win.FormClosed += (s, e) => { win = null; Trim(); };
+                win.Show();
+            }
+            if (win.WindowState == FormWindowState.Minimized) win.WindowState = FormWindowState.Normal;
+            win.Activate();
+        }
+
+        public void SetMode(string m)
+        {
+            C["mode"] = m;
+            Store.Save(C);
+            shownKey = null;
+            Refresh();
+            if (win != null) win.Sync();
+        }
+
+        // ---------- turning on and off ----------
+        public void Use(Theme t)
+        {
+            if (!On)
+            {
+                C["previous"] = Wall.Current().Select(x => (object)x).ToArray();
+                Store.Autostart = true;
+            }
+            C["theme"] = t.Id;
+            C["active"] = "True";
+            C["mode"] = "dynamic";
+            Store.Save(C);
+            plan = null; shownKey = null;
+            Refresh();
+        }
+
+        public void TurnOff()
+        {
+            timer.Stop();
+            object prev;
+            if (C.TryGetValue("previous", out prev) && prev is object[])
+                Wall.Restore(((object[])prev).Select(o => ((object[])o).Select(x => Convert.ToString(x)).ToArray()).ToList());
+            C.Remove("previous");
+            C["active"] = "False";
+            Store.Save(C);
+            Store.Autostart = false;
+            shownKey = null;
+        }
+
+        void QuitAll()
+        {
+            TurnOff();
+            tray.Visible = false;
+            if (win != null) win.Close();
+            ExitThread();
+        }
+
+        public void Uninstall()
+        {
+            TurnOff();
+            tray.Visible = false;
+            try { File.Delete(Store.StartMenu); } catch { }
+            Import.TryDelete(Store.Data);
+            // the exe can't delete itself while running: a tiny delayed clean-up does it
+            string me = Path.GetDirectoryName(Application.ExecutablePath);
+            if (me.Equals(Store.Home, StringComparison.OrdinalIgnoreCase))
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 2 /nobreak >nul & rmdir /s /q \"" + me + "\"")
+                { CreateNoWindow = true, UseShellExecute = false });
+            ExitThread();
+        }
+
+        // ---------- the clock ----------
+        public Theme CurrentTheme()
+        {
+            string id = Store.Str(C, "theme", "");
+            if (theme == null || theme.Id != id) { theme = Store.AllThemes().FirstOrDefault(x => x.Id == id); plan = null; }
+            return theme;
+        }
+
+        public City Place()
+        {
+            var name = Store.Str(C, "city", "");
+            if (name == "")
+            {
+                var g = Cities.Guess();
+                C["city"] = g.ToString(); C["lat"] = g.Lat; C["lon"] = g.Lon;
+                try { Store.Save(C); } catch { }
+                return g;
+            }
+            return new City { Name = name.Split(',')[0], Country = "", Lat = Store.Num(C, "lat", 51.5), Lon = Store.Num(C, "lon", 0) };
+        }
+
+        public int Cap()
+        {
+            switch (Store.Str(C, "fade", "slow")) { case "medium": return 1200; case "quick": return 3; default: return 3600; }
+        }
+
+        public Plan PlanFor(Theme t, DateTime day0)
+        {
+            var p = Place();
+            return Plan.Make(t, p.Lat, p.Lon, day0);
+        }
+
+        public void Refresh()
+        {
+            theme = null; plan = null;
+            Tick();
+        }
+
+        /// <summary>Show the right picture now, then sleep until the next change.</summary>
+        void Tick()
+        {
+            timer.Stop();
+            if (!On) return;
+            var t = CurrentTheme();
+            if (t == null) return;
+            var now = DateTime.Now;
+            if (plan == null || plan.Day0 != now.Date) plan = PlanFor(t, now.Date);
+            double sec = (now - now.Date).TotalSeconds;
+            string mode = Store.Str(C, "mode", "dynamic");
+            int a, b; double f, fs, fl;
+            double wait;
+            if (mode == "day" || mode == "night")
+            {
+                int d, n; t.DayNight(out d, out n);
+                a = mode == "day" ? d : n; b = -1; f = 0;
+                wait = 86400 - sec + 5;
+            }
+            else
+            {
+                plan.At(sec, Cap(), out a, out b, out f, out fs, out fl);
+                if (b >= 0 && fl > 30)
+                {
+                    int steps = Math.Max(2, Math.Min(24, (int)(fl / 90)));
+                    int k = Math.Min(steps - 1, (int)(f * steps));
+                    f = (k + 1) / (double)(steps + 1);
+                    wait = fs + (k + 1) * fl / steps - sec;
+                }
+                else
+                {
+                    if (b >= 0) { a = b; b = -1; }
+                    wait = plan.NextFade(sec, Cap()) - sec;
+                }
+                double toMidnight = 86400 - sec + 5;
+                if (wait > toMidnight) wait = toMidnight;
+            }
+            Show(t, a, b, f);
+            timer.Interval = (int)Math.Max(1000, Math.Min(int.MaxValue, wait * 1000));
+            timer.Start();
+        }
+
+        void Show(Theme t, int a, int b, double f)
+        {
+            string key = t.Id + ":" + a + ":" + b + ":" + f.ToString("0.000", CultureInfo.InvariantCulture);
+            if (key == shownKey) return;
+            if (busy) { pending = true; return; }
+            shownKey = key;
+            if (b < 0) { Wall.Set(t.Img(a)); return; }
+            busy = true;
+            // mixing two big pictures takes a moment – do it quietly in the background
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string path = null;
+                try
+                {
+                    Directory.CreateDirectory(Store.Cache);
+                    using (var A = Pics.Open(t.Img(a)))
+                    using (var B = Pics.Open(t.Img(b)))
+                    {
+                        int w = A.Width, h = A.Height;
+                        var biggest = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
+                        double s_ = Math.Min(1.0, Math.Max(biggest.Width / (double)w, biggest.Height / (double)h));
+                        w = (int)(w * s_); h = (int)(h * s_);
+                        using (var m = Pics.Mix(A, B, f, w, h))
+                        {
+                            frameFlip ^= 1;
+                            path = Path.Combine(Store.Cache, "frame-" + frameFlip + ".jpg");
+                            Pics.SaveJpg(m, path, 92);
+                        }
+                    }
+                }
+                catch { path = null; }
+                ui.Post(__ =>
+                {
+                    busy = false;
+                    if (path != null) Wall.Set(path); else shownKey = null;
+                    Trim();
+                    if (pending) { pending = false; Tick(); }
+                }, null);
+            });
+        }
+
+        [DllImport("psapi.dll")] static extern int EmptyWorkingSet(IntPtr h);
+
+        /// <summary>Give memory back after big pictures – the helper should be nearly invisible.</summary>
+        public static void Trim()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            try { EmptyWorkingSet(Process.GetCurrentProcess().Handle); } catch { }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { tray.Dispose(); timer.Dispose(); settle.Dispose(); }
+            base.Dispose(disposing);
+        }
+    }
+
+    // ---------------------------------------------------------------- the window
+    class Preview : Control
+    {
+        public Image Pic;
+        public string Big = "", SmallText = "";
+        public Preview() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            // 16:9, as big as fits, centred, rounded corners
+            int w = Width, h = (int)(Width * 9 / 16.0);
+            if (h > Height) { h = Height; w = (int)(h * 16 / 9.0); }
+            var r = new Rectangle((Width - w) / 2, (Height - h) / 2, w, h);
+            using (var path = Round(r, 14))
+            {
+                if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                else using (var br = new SolidBrush(Color.FromArgb(230, 230, 235))) g.FillPath(br, path);
+            }
+            if (Big != "")
+            {
+                using (var fb = new Font("Segoe UI Semibold", 22f))
+                using (var fs = new Font("Segoe UI", 9f))
+                {
+                    var s1 = g.MeasureString(Big, fb); var s2 = g.MeasureString(SmallText, fs);
+                    var box = new RectangleF(r.Left + 16, r.Bottom - 16 - s1.Height - s2.Height - 12, Math.Max(s1.Width, s2.Width) + 20, s1.Height + s2.Height + 12);
+                    using (var p2 = Round(Rectangle.Round(box), 10))
+                    using (var br = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillPath(br, p2);
+                    g.DrawString(Big, fb, Brushes.White, box.Left + 10, box.Top + 4);
+                    using (var br = new SolidBrush(Color.FromArgb(220, 255, 255, 255)))
+                        g.DrawString(SmallText, fs, br, box.Left + 11, box.Top + 4 + s1.Height);
+                }
+            }
+        }
+
+        public static GraphicsPath Round(Rectangle r, int rad)
+        {
+            var p = new GraphicsPath();
+            int d = rad * 2;
+            p.AddArc(r.Left, r.Top, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+
+    class Card : Control
+    {
+        public Theme Theme;
+        public Image Pic;
+        public bool Selected, InUse, IsAdd;
+        public Card() { DoubleBuffered = true; Size = new Size(212, 150); Cursor = Cursors.Hand; Margin = new Padding(6); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : BackColor);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            var r = new Rectangle(4, 4, Width - 8, (int)((Width - 8) * 9 / 16.0));
+            using (var path = Preview.Round(r, 10))
+            {
+                if (IsAdd)
+                {
+                    using (var pen = new Pen(Color.FromArgb(170, 170, 180), 1.5f) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, path);
+                    using (var f = new Font("Segoe UI Light", 30f))
+                    {
+                        var s = g.MeasureString("+", f);
+                        g.DrawString("+", f, Brushes.Gray, r.Left + (r.Width - s.Width) / 2, r.Top + (r.Height - s.Height) / 2);
+                    }
+                }
+                else
+                {
+                    if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                    if (Selected) using (var pen = new Pen(SystemColors.Highlight, 3)) g.DrawPath(pen, path);
+                }
+            }
+            string label = IsAdd ? T.R("Add theme") : Theme.Name + (InUse ? "  ✓" : "");
+            using (var f = new Font("Segoe UI", 9.5f, InUse ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, label, f, new Rectangle(4, r.Bottom + 4, Width - 8, 22), ForeColor, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    class MainForm : Form
+    {
+        Engine en;
+        Preview preview = new Preview();
+        TrackBar slider = new TrackBar();
+        Button now = new Button(), use = new Button(), settings = new Button();
+        Label sunLbl = new Label(), status = new Label(), title = new Label();
+        LinkLabel place = new LinkLabel();
+        FlowLayoutPanel cards = new FlowLayoutPanel();
+        ToolTip tip = new ToolTip { AutoPopDelay = 15000, InitialDelay = 400 };
+        Theme selected;
+        Plan selPlan;
+        bool following = true;
+        System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 30000 };
+        Dictionary<string, Image> smalls = new Dictionary<string, Image>();
+
+        Panel cardsBox = new Panel();
+        Label head = new Label();
+
+        public MainForm(Engine e)
+        {
+            en = e;
+            Text = "Dayscape";
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Font = new Font("Segoe UI", 9.75f);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            BackColor = Color.FromArgb(250, 250, 252);
+            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Size = new Size(Math.Min(980, area.Width - 40), Math.Min(780, area.Height - 30));
+            MinimumSize = new Size(640, 560);
+            StartPosition = FormStartPosition.CenterScreen;
+
+            title.Text = "Dayscape"; title.Font = new Font("Segoe UI Semibold", 15f); title.AutoSize = true;
+            place.AutoSize = true; place.LinkColor = Color.FromArgb(60, 60, 70); place.ActiveLinkColor = SystemColors.Highlight;
+            place.LinkBehavior = LinkBehavior.HoverUnderline;
+            place.Click += (s, a_) => OpenSettings();
+            tip.SetToolTip(place, T.R("Choose where you are – the sun is calculated for that place"));
+            settings.Text = "⚙"; settings.Font = new Font("Segoe UI Symbol", 13f); settings.FlatStyle = FlatStyle.Flat;
+            settings.FlatAppearance.BorderSize = 0; settings.Size = new Size(40, 36); settings.Cursor = Cursors.Hand;
+            settings.Click += (s, a_) => OpenSettings();
+            tip.SetToolTip(settings, T.R("Settings"));
+
+            preview.BackColor = BackColor;
+            tip.SetToolTip(preview, T.R("Your desktop at the time below"));
+
+            now.Text = T.R("Now"); now.Size = new Size(80, 32); now.FlatStyle = FlatStyle.System;
+            now.Click += (s, a_) => { following = true; UpdatePreview(); };
+            tip.SetToolTip(now, T.R("Back to now"));
+            slider.AutoSize = false; slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.TickStyle = TickStyle.None; slider.SmallChange = 15; slider.LargeChange = 60;
+            slider.Scroll += (s, a_) => { following = false; UpdatePreview(); };
+            tip.SetToolTip(slider, T.R("Drag to see the day – your wallpaper isn't changed"));
+            sunLbl.AutoSize = true; sunLbl.ForeColor = Color.DimGray;
+            tip.SetToolTip(sunLbl, T.R("Sunrise and sunset where you are"));
+
+            head.Text = T.R("Themes"); head.AutoSize = true; head.Font = new Font("Segoe UI Semibold", 11f);
+            cards.Dock = DockStyle.Fill; cards.AutoScroll = true; cards.BackColor = BackColor;
+            cardsBox.Controls.Add(cards);
+
+            status.AutoSize = true; status.ForeColor = Color.DimGray;
+            use.Text = T.R("Use as wallpaper"); use.AutoSize = true; use.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            use.Padding = new Padding(18, 6, 18, 6); use.MinimumSize = new Size(0, 40);
+            use.BackColor = SystemColors.Highlight; use.ForeColor = Color.White; use.FlatStyle = FlatStyle.Flat; use.FlatAppearance.BorderSize = 0;
+            use.Font = new Font("Segoe UI Semibold", 10f); use.Cursor = Cursors.Hand;
+            use.Click += (s, a_) => UseSelected();
+            tip.SetToolTip(use, T.R("Your wallpaper follows the sun with this theme – on every screen"));
+
+            Controls.AddRange(new Control[] { title, place, settings, preview, now, slider, sunLbl, head, cardsBox, status, use });
+            Resize += (s, a_) => Arrange();
+
+            clock.Tick += (s, a_) => { if (following) UpdatePreview(); };
+            clock.Start();
+            FillCards();
+            Sync();
+            Arrange();
+        }
+
+        /// <summary>Everything placed by hand from the window size – the same on any screen and any scaling.</summary>
+        void Arrange()
+        {
+            int W = ClientSize.Width, H = ClientSize.Height, m = 20;
+            title.Location = new Point(m, 12);
+            settings.Location = new Point(W - m - settings.Width + 6, 10);
+            place.Location = new Point(settings.Left - place.Width - 6, 20);
+            int bottomH = 64;
+            use.Location = new Point(W - m - use.Width, H - bottomH + (bottomH - use.Height) / 2);
+            status.Location = new Point(m, H - bottomH + (bottomH - status.Height) / 2);
+            status.MaximumSize = new Size(Math.Max(100, use.Left - 2 * m), 0);
+            int top = 56;
+            int cardsMin = 190;                                  // room for one row of themes
+            int pvH = Math.Max(160, Math.Min(480, H - top - 70 - 34 - cardsMin - bottomH));
+            preview.SetBounds(m, top, W - 2 * m, pvH);
+            int y = top + pvH + 10;
+            now.Location = new Point(m, y);
+            slider.SetBounds(m + now.Width + 10, y + 2, W - 2 * m - now.Width - 10, 30);
+            sunLbl.Location = new Point(slider.Left + 6, y + 36);
+            y += 64;
+            head.Location = new Point(m, y);
+            y += head.Height + 6;
+            cardsBox.SetBounds(m - 6, y, W - 2 * m + 12, Math.Max(60, H - bottomH - y));
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Arrange();
+            if (Store.Str(en.C, "city", "") == "" || Store.Str(en.C, "seen", "") == "")
+            {
+                en.Place();
+                en.C["seen"] = "True";
+                Store.Save(en.C);
+            }
+        }
+
+        public void Sync()
+        {
+            var p = en.Place();
+            place.Text = p.Name;
+            Arrange();
+            var t = en.CurrentTheme();
+            status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Name) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
+            foreach (Card c in cards.Controls) { c.InUse = en.On && t != null && c.Theme != null && c.Theme.Id == t.Id; c.Invalidate(); }
+            selPlan = null;
+            UpdatePreview();
+        }
+
+        void FillCards()
+        {
+            foreach (Control c in cards.Controls) { var cd = c as Card; if (cd != null && cd.Pic != null) cd.Pic.Dispose(); c.Dispose(); }
+            cards.Controls.Clear();
+            var cur = en.CurrentTheme();
+            foreach (var t in Store.AllThemes())
+            {
+                var card = new Card { Theme = t, ForeColor = Color.FromArgb(40, 40, 45) };
+                try { card.Pic = Pics.Open(Pics.Card(t)); } catch { }
+                var th = t;
+                card.Click += (s, a) => Select(th);
+                card.DoubleClick += (s, a) => { Select(th); UseSelected(); };
+                var cm = new ContextMenuStrip();
+                cm.Items.Add(T.R("Use as wallpaper"), null, (s, a) => { Select(th); UseSelected(); });
+                cm.Items.Add(T.R("Remove theme"), null, (s, a) => Remove(th));
+                card.ContextMenuStrip = cm;
+                tip.SetToolTip(card, T.R("Click to preview, double-click to use") + (t.Category != "" ? "\n" + t.Category : ""));
+                cards.Controls.Add(card);
+            }
+            var add = new Card { IsAdd = true, ForeColor = Color.DimGray };
+            add.Click += (s, a) => AddTheme();
+            tip.SetToolTip(add, T.R("Add a WinDynamicDesktop theme (.ddw) or a Dayscape theme (.zip)"));
+            cards.Controls.Add(add);
+            var first = cur ?? Store.AllThemes().FirstOrDefault();
+            if (first != null) Select(first);
+        }
+
+        void Select(Theme t)
+        {
+            selected = t; selPlan = null;
+            foreach (Card c in cards.Controls) { c.Selected = c.Theme != null && c.Theme.Id == t.Id; c.Invalidate(); }
+            UpdatePreview();
+        }
+
+        Image SmallPic(Theme t, int i)
+        {
+            string k = t.Id + "/" + i;
+            Image im;
+            if (!smalls.TryGetValue(k, out im)) { im = Pics.OpenSmall(t.Small(i), 960); smalls[k] = im; }
+            return im;
+        }
+
+        void UpdatePreview()
+        {
+            if (selected == null) { preview.Pic = null; preview.Invalidate(); return; }
+            var nowT = DateTime.Now;
+            if (following) slider.Value = (int)nowT.TimeOfDay.TotalMinutes;
+            var day0 = nowT.Date;
+            if (selPlan == null || selPlan.Day0 != day0) selPlan = en.PlanFor(selected, day0);
+            double sec = following ? nowT.TimeOfDay.TotalSeconds : slider.Value * 60;
+            int a, b; double f, fs, fl;
+            string mode = Store.Str(en.C, "mode", "dynamic");
+            var cur = en.CurrentTheme();
+            if (following && en.On && cur != null && cur.Id == selected.Id && mode != "dynamic")
+            {
+                int d, n; selected.DayNight(out d, out n);
+                a = mode == "day" ? d : n; b = -1; f = 0;
+            }
+            else selPlan.At(sec, en.Cap(), out a, out b, out f, out fs, out fl);
+            var old = preview.Pic;
+            preview.Pic = b >= 0 ? Pics.Mix(SmallPic(selected, a), SmallPic(selected, b), f, 960, 540) : new Bitmap(SmallPic(selected, a));
+            if (old != null) old.Dispose();
+            var ts = TimeSpan.FromSeconds(sec);
+            preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
+            preview.SmallText = following ? T.R("Now") : T.R("Preview");
+            preview.Invalidate();
+            sunLbl.Text = selPlan.Rise >= 0 && selPlan.Set >= 0
+                ? string.Format("☀ {0:hh\\:mm}    ☾ {1:hh\\:mm}", TimeSpan.FromSeconds(selPlan.Rise), TimeSpan.FromSeconds(selPlan.Set))
+                : T.R("The sun doesn't rise or set here today");
+        }
+
+        void UseSelected()
+        {
+            if (selected == null) return;
+            en.Use(selected);
+            following = true;
+            Sync();
+        }
+
+        void Remove(Theme t)
+        {
+            if (MessageBox.Show(this, string.Format(T.R("Remove the theme \"{0}\"?"), t.Name), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            var cur = en.CurrentTheme();
+            if (cur != null && cur.Id == t.Id && en.On) en.TurnOff();
+            ClearSmalls();
+            Import.TryDelete(t.Dir);
+            FillCards(); Sync();
+        }
+
+        void AddTheme()
+        {
+            using (var d = new OpenFileDialog { Filter = T.R("Dynamic themes") + " (*.ddw;*.zip)|*.ddw;*.zip", Title = T.R("Add theme") })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                Cursor = Cursors.WaitCursor;
+                try
+                {
+                    var t = Import.File_(d.FileName);
+                    FillCards(); Select(t);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, T.R("Couldn't add the theme") + "\n\n" + ex.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                finally { Cursor = Cursors.Default; }
+            }
+        }
+
+        void OpenSettings()
+        {
+            using (var s = new SettingsForm(en)) s.ShowDialog(this);
+            if (en.IsGone) { Close(); return; }
+            selPlan = null;
+            en.Refresh();
+            Sync();
+        }
+
+        void ClearSmalls()
+        {
+            foreach (var im in smalls.Values) im.Dispose();
+            smalls.Clear();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            clock.Stop(); clock.Dispose();
+            ClearSmalls();
+            if (preview.Pic != null) preview.Pic.Dispose();
+            foreach (Control c in cards.Controls) { var cd = c as Card; if (cd != null && cd.Pic != null) cd.Pic.Dispose(); }
+            if (en.On && Store.Str(en.C, "told", "") == "")
+            {
+                en.C["told"] = "True"; Store.Save(en.C);
+                en.Balloon(T.R("Dayscape keeps running here and changes your wallpaper with the sun."));
+            }
+            base.OnFormClosed(e);
+        }
+    }
+
+    class SettingsForm : Form
+    {
+        public SettingsForm(Engine en)
+        {
+            Text = T.R("Settings");
+            Font = new Font("Segoe UI", 9.75f);
+            AutoScaleMode = AutoScaleMode.Font;
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(460, 330);
+            BackColor = Color.FromArgb(250, 250, 252);
+            var tip = new ToolTip { AutoPopDelay = 15000 };
+
+            int y = 20;
+            Func<string, Label> L = text => { var l = new Label { Text = text, AutoSize = true, Location = new Point(22, y + 4) }; Controls.Add(l); return l; };
+
+            var l1 = L(T.R("Location"));
+            var city = new TextBox { Location = new Point(170, y), Width = 266 };
+            city.AutoCompleteMode = AutoCompleteMode.SuggestAppend; city.AutoCompleteSource = AutoCompleteSource.CustomSource;
+            var src = new AutoCompleteStringCollection(); src.AddRange(Cities.All.Select(c => c.ToString()).ToArray());
+            city.AutoCompleteCustomSource = src;
+            city.Text = Store.Str(en.C, "city", "");
+            tip.SetToolTip(city, T.R("Type your city – the sun is calculated for that place")); tip.SetToolTip(l1, tip.GetToolTip(city));
+            Controls.Add(city);
+            y += 44;
+
+            var l2 = L(T.R("Transitions"));
+            var fade = new ComboBox { Location = new Point(170, y), Width = 266, DropDownStyle = ComboBoxStyle.DropDownList };
+            fade.Items.AddRange(new object[] { T.R("Slow (1 hour)"), T.R("Medium (20 min)"), T.R("Quick") });
+            fade.SelectedIndex = Array.IndexOf(new[] { "slow", "medium", "quick" }, Store.Str(en.C, "fade", "slow"));
+            if (fade.SelectedIndex < 0) fade.SelectedIndex = 0;
+            tip.SetToolTip(fade, T.R("How long the pictures blend into each other")); tip.SetToolTip(l2, tip.GetToolTip(fade));
+            Controls.Add(fade);
+            y += 44;
+
+            var auto = new CheckBox { Text = T.R("Start with Windows"), AutoSize = true, Location = new Point(24, y), Checked = Store.Autostart };
+            tip.SetToolTip(auto, T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun"));
+            Controls.Add(auto);
+            y += 40;
+
+            var about = new Label { AutoSize = true, ForeColor = Color.DimGray, Location = new Point(22, y),
+                                    Text = "Dayscape " + Application.ProductVersion.Substring(0, 5) + " · " + T.R("Wallpaper that follows the sun") };
+            Controls.Add(about);
+            var gh = new LinkLabel { Text = "github.com/Dazfasta/dayscape", AutoSize = true, Location = new Point(22, y + 22) };
+            gh.Click += (s, a) => { try { Process.Start("https://github.com/Dazfasta/dayscape"); } catch { } };
+            Controls.Add(gh);
+            y += 62;
+
+            var un = new Button { Text = T.R("Uninstall Dayscape…"), AutoSize = true, Location = new Point(22, y), FlatStyle = FlatStyle.System };
+            tip.SetToolTip(un, T.R("Removes Dayscape, its themes and settings, and gives you your old wallpaper back"));
+            un.Click += (s, a) =>
+            {
+                if (MessageBox.Show(this, T.R("Remove Dayscape from this PC? Your old wallpaper comes back."), "Dayscape",
+                                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                en.IsGone = true;
+                Close();
+                en.Uninstall();
+            };
+            Controls.Add(un);
+
+            var ok = new Button { Text = "OK", Size = new Size(96, 32), Location = new Point(ClientSize.Width - 22 - 96, ClientSize.Height - 22 - 32), FlatStyle = FlatStyle.System };
+            ok.Click += (s, a) =>
+            {
+                var c = Cities.Find(city.Text);
+                if (city.Text.Trim() != "" && c == null)
+                {
+                    MessageBox.Show(this, T.R("Couldn't find that place – pick one from the list as you type."), "Dayscape");
+                    return;
+                }
+                if (c != null) { en.C["city"] = c.ToString(); en.C["lat"] = c.Lat; en.C["lon"] = c.Lon; }
+                en.C["fade"] = new[] { "slow", "medium", "quick" }[fade.SelectedIndex];
+                Store.Save(en.C);
+                if (en.On) Store.Autostart = auto.Checked;
+                else if (!auto.Checked) Store.Autostart = false;
+                DialogResult = DialogResult.OK;
+                Close();
+            };
+            Controls.Add(ok);
+            AcceptButton = ok;
+        }
+    }
+
+    // ---------------------------------------------------------------- start
+    static class Program
+    {
+        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            bool tray = args.Contains("--tray");
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (Install()) return;
+            bool created;
+            using (var one = new Mutex(true, "Dayscape-one-" + Environment.UserName, out created))
+            using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, "Dayscape-open-" + Environment.UserName))
+            {
+                if (!created) { if (!tray) wake.Set(); return; }       // already running: just open its window
+                try { SetProcessDPIAware(); } catch { }
+                var en = new Engine(!tray);
+                // a second start (from the Start menu) opens the window of the one already running
+                var ctx = SynchronizationContext.Current;
+                var waiter = new Thread(() => { while (true) { wake.WaitOne(); ctx.Post(_ => en.ShowWindow(), null); } }) { IsBackground = true };
+                waiter.Start();
+                Engine.Trim();
+                Application.Run(en);
+            }
+        }
+
+        /// <summary>First start from Downloads: put Dayscape in its own folder with a Start-menu entry, then run from there.</summary>
+        static bool Install()
+        {
+            string me = Application.ExecutablePath;
+            if (Path.GetDirectoryName(me).Equals(Store.Home, StringComparison.OrdinalIgnoreCase)) return false;
+            try
+            {
+                Directory.CreateDirectory(Store.Home);
+                File.Copy(me, Store.Exe, true);
+                var shell = Type.GetTypeFromProgID("WScript.Shell");
+                object sh = Activator.CreateInstance(shell);
+                object lnk = shell.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { Store.StartMenu });
+                var lt = lnk.GetType();
+                lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { Store.Exe });
+                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { T.R("Wallpaper that follows the sun") });
+                lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+                Marshal.ReleaseComObject(lnk); Marshal.ReleaseComObject(sh);
+                Process.Start(Store.Exe);
+                return true;
+            }
+            catch (Exception ex)               // couldn't copy (e.g. a locked-down PC): just run from here
+            {
+                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "dayscape-install.log"), ex.ToString()); } catch { }
+                return false;
+            }
+        }
+    }
+}

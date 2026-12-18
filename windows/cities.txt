@@ -1,0 +1,4168 @@
+'Adan|Yemen|12.779|45.037
+'Ar'ar|Saudi Arabia|30.985|41.021
+'Ataq|Yemen|14.55|46.8
+A Coruña|Spain|43.367|-8.383
+Aachen|Germany|50.776|6.084
+Abadan|Iran|30.339|48.304
+Abadeh|Iran|31.161|52.651
+Abakan|Russia|53.716|91.429
+Abbotsford|Canada|49.05|-122.3
+Aberdeen|United Kingdom|57.133|-2.1
+Aberdeen|United States|45.465|-98.486
+Abha|Saudi Arabia|18.216|42.505
+Abidjan|Côte d'Ivoire|5.341|-4.028
+Abilene|United States|32.449|-99.733
+Abingdon|United States|36.71|-81.977
+Abu Dhabi|United Arab Emirates|24.467|54.367
+Abuja|Nigeria|9.007|7.263
+Abū Mūsā|Iran|25.914|54.995
+Acapulco|Mexico|16.85|-99.917
+Acarigua|Venezuela|9.56|-69.202
+Accra|Ghana|5.55|-0.217
+Achum|Germany|52.283|9.083
+Ad Dalfa'ah|Saudi Arabia|26.327|43.676
+Ad Dammam|Saudi Arabia|26.426|50.114
+Ada|United States|34.775|-96.678
+Adak|United States|51.88|-176.658
+Adamsville|United States|35.371|-77.953
+Adana|Turkey|37.002|35.329
+Adelaide|Australia|-34.933|138.6
+Adler|Russia|43.431|39.924
+Adrar|Algeria|27.9|-0.283
+Adrian|United States|41.898|-84.037
+Agadez|Niger|16.973|7.991
+Agadir|Morocco|30.4|-9.6
+Agartala|India|23.5|91.2
+Agassiz|Canada|49.233|-121.767
+Agen|France|44.2|0.633
+Aghajari|Iran|30.701|49.831
+Agoncillo|Spain|42.45|-2.283
+Agra|India|27.18|78.02
+Agrigento|Italy|37.317|13.583
+Aguascalientes|Mexico|21.883|-102.3
+Ahmadabad|India|23.033|72.617
+Ahoskie|United States|36.287|-76.985
+Ahvaz|Iran|31.32|48.669
+Aigen im Ennstal|Austria|47.517|14.133
+Ainsworth|United States|42.55|-99.863
+Aitkin|United States|46.533|-93.71
+Ajaccio|France|41.917|8.733
+Akita|Japan|39.717|140.067
+Aklavik|Canada|68.217|-135.0
+Akron|United States|40.161|-103.214
+Akrotiri|Cyprus|34.604|32.958
+Akureyri|Iceland|65.667|-18.1
+Al 'Aqabah|Jordan|29.527|35.008
+Al 'Aqiq|Saudi Arabia|20.267|41.667
+Al 'Arish|Egypt|31.126|33.802
+Al 'Ayn|United Arab Emirates|24.217|55.767
+Al Fujayrah|United Arab Emirates|25.123|56.337
+Al Ghardaqah|Egypt|27.239|33.836
+Al Hadd|Bahrain|26.246|50.654
+Al Hoceima|Morocco|35.24|-3.93
+Al Hudaydah|Yemen|14.798|42.952
+Al Jizah|Jordan|31.7|35.95
+Al Qabuti|Egypt|31.238|32.281
+Al Qamishli|Syria|37.05|41.226
+Al Qaysumah|Saudi Arabia|28.31|46.127
+Al Qurayyat|Saudi Arabia|31.333|37.342
+Al Wajh|Saudi Arabia|26.233|36.467
+Al Wuday'ah|Saudi Arabia|17.033|47.117
+Al Yāmūn|Palestinian Territory|32.485|35.227
+Alabaster|United States|33.244|-86.816
+Alajuela|Costa Rica|10.017|-84.217
+Alamogordo|United States|32.9|-105.96
+Alamosa|United States|37.469|-105.87
+Alba Iulia|Romania|46.067|23.583
+Albacete|Spain|38.996|-1.856
+Albany|United States|31.579|-84.156
+Albemarle|United States|35.35|-80.2
+Albenga|Italy|44.05|8.217
+Albert Lea|United States|43.648|-93.368
+Albertville|United States|34.268|-86.209
+Albion|United States|41.691|-98.004
+Albuquerque|United States|35.084|-106.651
+Alcantarilla|Spain|37.967|-1.217
+Alcorcón|Spain|40.347|-3.828
+Alençon|France|48.433|0.083
+Aleppo|Syria|36.203|37.159
+Alessandria|Italy|44.917|8.617
+Alexander City|United States|32.944|-85.954
+Alexandria|Egypt|31.198|29.919
+Alexandria|Romania|43.983|25.333
+Alexandria|United States|31.311|-92.445
+Alexandroúpolis|Greece|40.847|25.874
+Alghero|Italy|40.559|8.318
+Algiers|Algeria|36.763|3.051
+Alicante|Spain|38.35|-0.483
+Alice|United States|27.752|-98.07
+Alice Springs|Australia|-23.7|133.883
+Alkmaar|Netherlands|52.63|4.75
+Allahabad|India|25.45|81.85
+Allentown|United States|40.608|-75.49
+Alliance|United States|42.102|-102.872
+Allison Harbour|Canada|51.033|-127.517
+Alma|United States|31.539|-82.462
+Almaty|Kazakhstan|43.25|76.95
+Almelo|Netherlands|52.36|6.66
+Almere|Netherlands|52.37|5.22
+Almería|Spain|36.833|-2.45
+Alofi|Niue|-19.017|-169.917
+Alpena|United States|45.062|-83.433
+Alphen aan den Rijn|Netherlands|52.13|4.66
+Alpine|United States|30.358|-103.661
+Alta|Norway|69.967|23.242
+Alta Floresta|Brazil|-9.9|-55.9
+Alta Lake|Canada|50.117|-122.983
+Altamira|Brazil|-3.2|-52.2
+Altenburg|Germany|50.983|12.45
+Alton|United States|38.891|-90.184
+Altoona|United States|40.519|-78.395
+Alturas|United States|41.487|-120.542
+Altus|United States|34.638|-99.334
+Alva|United States|36.805|-98.666
+Amapala|Honduras|13.292|-87.654
+Amarillo|United States|35.222|-101.831
+Ambler|United States|67.086|-157.851
+Ambon|Indonesia|-3.655|128.191
+Amelia|United States|29.666|-91.102
+Americana|Brazil|-22.739|-47.331
+Amersfoort|Netherlands|52.16|5.39
+Ames|United States|42.035|-93.62
+Ami|Japan|36.033|140.2
+Amiens|France|49.892|2.299
+Amman|Jordan|31.95|35.933
+Amqui|Canada|48.467|-67.433
+Amritsar|India|31.633|74.866
+Amsterdam|Netherlands|52.37|4.89
+Amundsen-Scott South Pole Station|Antarctica|-90.0|0.0
+Amuntai|Indonesia|-2.424|115.251
+Anadyr'|Russia|64.75|177.483
+Anaheim|United States|33.835|-117.915
+Anaktuvuk Pass|United States|68.143|-151.736
+Anapa|Russia|44.894|37.322
+Anchorage|United States|61.218|-149.9
+Ancona|Italy|43.617|13.519
+Andahuaylas|Peru|-13.656|-73.387
+Andalusia|United States|31.309|-86.483
+Anderson|United States|34.503|-82.65
+Andover|United States|40.986|-74.742
+Andravída|Greece|37.9|21.267
+Andrews|United States|35.202|-83.824
+Andria|Italy|41.217|16.3
+Angeles|Philippines|15.136|120.591
+Angle Inlet|United States|49.345|-95.063
+Angleton|United States|29.169|-95.432
+Angoon|United States|57.503|-134.584
+Aniak|United States|61.578|-159.522
+Ankara|Turkey|40.117|32.983
+Ankarena|Madagascar|-17.083|49.817
+Ankeny|United States|41.73|-93.606
+Ann Arbor|United States|42.271|-83.726
+Annaba|Algeria|36.9|7.767
+Annapolis|United States|38.978|-76.492
+Annette|United States|55.062|-131.542
+Anniston|United States|33.66|-85.832
+Antakya|Turkey|36.203|36.161
+Antalya|Turkey|36.913|30.69
+Antananarivo|Madagascar|-18.917|47.517
+Antigo|United States|45.14|-89.152
+Antofagasta|Chile|-23.65|-70.4
+Antsiranana|Madagascar|-12.267|49.283
+Antwerp|Belgium|51.217|4.417
+Anvik|United States|62.656|-160.207
+Anápolis|Brazil|-16.333|-48.967
+Aomori|Japan|40.821|140.751
+Aosta|Italy|45.733|7.317
+Apalachicola|United States|29.726|-84.983
+Apeldoorn|Netherlands|52.22|5.96
+Apia|Samoa|-13.833|-171.733
+Appleton|United States|44.262|-88.415
+Aqtau|Kazakhstan|43.65|51.2
+Aqtöbe|Kazakhstan|50.298|57.181
+Ar Ruqayyiqah|Saudi Arabia|25.35|49.567
+Aracaju|Brazil|-10.917|-37.067
+Arad|Romania|46.183|21.317
+Araraquara|Brazil|-21.794|-48.176
+Araçatuba|Brazil|-21.209|-50.433
+Arcata|United States|40.867|-124.083
+Arctic Village|United States|68.127|-145.538
+Ardabil|Iran|38.25|48.293
+Ardmore|United States|34.174|-97.144
+Arequipa|Peru|-16.399|-71.535
+Arezzo|Italy|43.473|11.87
+Argentia|Canada|47.3|-54.0
+Argostólion|Greece|38.173|20.482
+Arica|Chile|-18.483|-70.333
+Arkadelphia|United States|34.121|-93.054
+Arkhangel'sk|Russia|64.547|40.549
+Arlington|United States|32.736|-97.108
+Armenia|Colombia|4.529|-75.704
+Armilla|Spain|37.15|-3.617
+Arnhem|Netherlands|51.98|5.91
+Arnos Vale|Saint Vincent and the Grenadines|13.133|-61.2
+Artesia|United States|32.842|-104.403
+Arua|Uganda|3.019|30.931
+Arusha|Tanzania|-3.367|36.683
+Arvada|United States|39.803|-105.087
+Arviat|Canada|61.117|-94.05
+Asahikawa|Japan|43.768|142.37
+Asatdas|Guam|13.517|144.864
+Ascoli Piceno|Italy|42.85|13.583
+Asheboro|United States|35.708|-79.814
+Asheville|United States|35.601|-82.554
+Ashgabat|Turkmenistan|37.95|58.383
+Ashiya|Japan|33.883|130.667
+Ashland|United States|37.759|-77.48
+Ashtabula|United States|41.865|-80.79
+Aspen|United States|39.191|-106.818
+Assen|Netherlands|53.0|6.56
+Assiniboia|Canada|49.617|-105.983
+Astana|Kazakhstan|51.181|71.428
+Asti|Italy|44.9|8.207
+Astoria|United States|46.188|-123.831
+Astrakhan'|Russia|46.349|48.049
+Asunción|Paraguay|-25.267|-57.667
+Aswan|Egypt|24.087|32.899
+Asyut|Egypt|27.183|31.183
+At Ta'if|Saudi Arabia|21.27|40.416
+Athens|Greece|37.983|23.733
+Athens|United States|33.961|-83.378
+Athlone|Ireland|53.423|-7.937
+Atlanta|United States|33.749|-84.388
+Atlantic|United States|41.404|-95.014
+Atlantic City|United States|39.364|-74.423
+Atogo|Spain|28.05|-16.583
+Atoka|United States|34.386|-96.128
+Atyrau|Kazakhstan|47.105|51.92
+Auburn|United States|32.61|-85.481
+Auch|France|43.65|0.583
+Auckland|New Zealand|-36.867|174.767
+Audubon|United States|41.718|-94.932
+Augsburg|Germany|48.367|10.883
+Augusta|United States|33.471|-81.975
+Aurangabad|India|19.78|75.29
+Aurillac|France|44.917|2.45
+Aurora|United States|39.729|-104.832
+Austin|United States|30.267|-97.743
+Avalon|United States|33.343|-118.328
+Avarua|Cook Islands|-21.208|-159.775
+Avellino|Italy|40.917|14.789
+Aviano|Italy|46.071|12.595
+Avilés|Spain|43.557|-5.925
+Ayacucho|Peru|-13.158|-74.224
+Baal|Germany|51.617|6.133
+Bacău|Romania|46.567|26.9
+Bad Axe|United States|43.802|-83.001
+Bad Lauchstädt|Germany|51.367|11.833
+Badajoz|Spain|38.88|-6.975
+Bagdogra|India|26.68|88.33
+Bagotville|Canada|48.35|-70.883
+Bahía Blanca|Argentina|-38.718|-62.265
+Baia Mare|Romania|47.667|23.583
+Baie-Comeau|Canada|49.217|-68.15
+Baie-Sainte-Catherine|Canada|48.1|-69.733
+Baie-de-la-Trinité|Canada|49.417|-67.317
+Bainbridge|United States|30.904|-84.575
+Baker|United States|46.367|-104.285
+Baker City|United States|44.775|-117.834
+Baker Lake|Canada|64.317|-96.017
+Bakersfield|United States|35.373|-119.019
+Baku|Azerbaijan|40.395|49.882
+Balaraja|Indonesia|-6.199|106.469
+Baldonnel|Canada|56.217|-120.683
+Balikesir|Turkey|39.649|27.886
+Balikpapan|Indonesia|-1.269|116.825
+Balmaceda|Chile|-45.917|-71.683
+Balneário Camboriú|Brazil|-27.013|-48.619
+Baltimore|United States|39.29|-76.612
+Bamboo|Grenada|12.0|-61.783
+Bancroft|Canada|45.05|-77.85
+Banda Aceh|Indonesia|5.548|95.324
+Bandar 'Abbas|Iran|27.187|56.281
+Bandar Lampung|Indonesia|-5.45|105.267
+Bandar Seri Begawan|Brunei|4.883|114.933
+Bandar-e Bushehr|Iran|28.968|50.838
+Bandar-e Lengeh|Iran|26.556|54.881
+Bandar-e Mahshahr|Iran|30.559|49.198
+Bandirma|Turkey|40.352|27.977
+Bandung|Indonesia|-6.915|107.608
+Banff|Canada|51.167|-115.567
+Bangalore|India|12.967|77.567
+Bangassou|Central African Republic|4.733|22.817
+Bangkok|Thailand|13.75|100.517
+Bangor|United States|44.801|-68.778
+Bangui|Central African Republic|4.367|18.583
+Baninah|Libya|32.083|20.267
+Banja Luka|Bosnia and Herzegovina|44.776|17.186
+Banjar|Indonesia|-7.375|108.558
+Banjar Baru|Indonesia|-3.457|114.81
+Banjarmasin|Indonesia|-3.317|114.59
+Banjarsari|Indonesia|-7.551|110.828
+Banjul|Gambia|13.453|-16.578
+Bantam Village|Cocos (Keeling) Islands|-12.117|96.883
+Bar Harbor|United States|44.388|-68.204
+Baraboo|United States|43.471|-89.744
+Barahona|Dominican Republic|18.2|-71.1
+Barajas|Spain|40.483|-3.583
+Barbacena|Brazil|-21.233|-43.767
+Barcelona|Spain|41.383|2.183
+Barcelona|Venezuela|10.133|-64.7
+Bari|Italy|41.133|16.85
+Barinas|Venezuela|8.629|-70.207
+Barletta|Italy|41.317|16.283
+Barnaul|Russia|53.361|83.764
+Barquisimeto|Venezuela|10.074|-69.323
+Barra do Garças|Brazil|-15.883|-52.25
+Barranquilla|Colombia|10.964|-74.796
+Barre|United States|44.197|-72.502
+Barretos|Brazil|-20.557|-48.568
+Barretts|United States|31.002|-83.199
+Barrow|United States|71.291|-156.789
+Bartlesville|United States|36.747|-95.981
+Bartow|United States|27.896|-81.843
+Barueri|Brazil|-23.511|-46.909
+Basel|Switzerland|47.583|7.517
+Basse-Terre|Guadeloupe|16.0|-61.717
+Basseterre|Saint Kitts and Nevis|17.3|-62.717
+Bastia|France|42.703|9.45
+Batam|Indonesia|1.083|104.03
+Batesville|United States|35.77|-91.641
+Bathurst|Canada|47.6|-65.65
+Batna|Algeria|35.555|6.179
+Baton Rouge|United States|30.451|-91.155
+Battle Creek|United States|42.321|-85.18
+Batu|Indonesia|-7.867|112.524
+Baudette|United States|48.712|-94.6
+Bauru|Brazil|-22.317|-49.067
+Bay City|United States|28.983|-95.969
+Bay Saint Lawrence|Canada|47.0|-60.467
+Beardmore|Canada|49.6|-87.95
+Beatrice|United States|40.268|-96.747
+Beauceville|Canada|46.2|-70.767
+Beaufort|United States|32.432|-80.67
+Beaumont|United States|30.086|-94.102
+Beauport|Canada|46.85|-71.183
+Beauvais|France|49.433|2.083
+Beauvechain|Belgium|50.783|4.767
+Beaver Falls|United States|40.752|-80.319
+Beaver Harbour|Canada|44.9|-62.417
+Bechar|Algeria|31.617|-2.217
+Beckley|United States|37.778|-81.188
+Bedford|Canada|45.117|-72.983
+Bedford|United States|42.491|-71.276
+Beijing|China|39.929|116.388
+Beira|Mozambique|-19.844|34.839
+Beirut|Lebanon|33.872|35.51
+Beja|Portugal|38.017|-7.867
+Bejaia|Algeria|36.75|5.083
+Bekasi|Indonesia|-6.242|106.992
+Belfast|United Kingdom|54.583|-5.933
+Belgrade|Serbia|44.819|20.468
+Belize City|Belize|17.483|-88.183
+Bella Coola|Canada|52.367|-126.75
+Bellaire|United States|44.98|-85.211
+Belleville|United States|38.52|-89.984
+Bellevue|United States|47.61|-122.201
+Bellin|Canada|60.017|-70.033
+Bellingham|United States|48.76|-122.488
+Belluno|Italy|46.14|12.217
+Belmar|United States|40.178|-74.022
+Belo Horizonte|Brazil|-19.917|-43.933
+Belém|Brazil|-1.45|-48.483
+Bemidji|United States|47.474|-94.88
+Benares|India|25.333|83.0
+Benevento|Italy|41.133|14.783
+Benners|Netherlands Antilles|17.483|-62.983
+Bennington|United States|42.878|-73.197
+Benson|United Kingdom|51.633|-1.117
+Benson|United States|45.315|-95.6
+Benton Harbor|United States|42.117|-86.454
+Bentonville|United States|36.373|-94.209
+Berberati|Central African Republic|4.267|15.783
+Berdiansk|Ukraine|46.756|36.789
+Berdychiv|Ukraine|49.9|28.567
+Berens River|Canada|52.367|-97.033
+Bergamo|Italy|45.683|9.717
+Bergen|Canada|51.7|-114.633
+Bergen|Norway|60.294|5.218
+Bergerac|France|44.85|0.483
+Berkeley|United States|37.872|-122.273
+Berlevåg|Norway|70.85|29.1
+Berlin|Germany|52.517|13.4
+Berlin|United States|44.469|-71.185
+Bern|Switzerland|46.917|7.467
+Berriane|Algeria|32.833|3.767
+Bertioga|Brazil|-23.854|-46.139
+Bethel|United States|60.792|-161.756
+Bethlehem|Palestinian Territory|31.706|35.2
+Bettles|United States|66.919|-151.516
+Beverly|United States|42.558|-70.88
+Bhavnagar|India|21.76|72.15
+Bhopal|India|23.25|77.42
+Bhubaneshwar|India|20.27|85.84
+Bhuj|India|23.27|69.67
+Biarritz|France|43.483|-1.567
+Biella|Italy|45.567|8.067
+Bielsko-Biala|Poland|49.814|19.026
+Bierset|Belgium|50.65|5.433
+Big Piney|United States|42.538|-110.114
+Big Rapids|United States|43.698|-85.484
+Big Spring|United States|32.25|-101.479
+Bigfork|United States|47.744|-93.654
+Biggin Hill|United Kingdom|51.283|0.033
+Bilbao|Spain|43.25|-2.967
+Billings|United States|45.783|-108.501
+Billund|Denmark|55.733|9.117
+Biloxi|United States|30.396|-88.885
+Bindersleben|Germany|50.967|10.95
+Binghamton|United States|42.099|-75.918
+Binjai|Indonesia|3.598|98.489
+Bintulu|Malaysia|3.167|113.033
+Birchwood|United States|61.405|-149.469
+Birjand|Iran|32.874|59.214
+Birmingham|United Kingdom|52.467|-1.917
+Birmingham|United States|33.521|-86.802
+Bishkek|Kyrgyzstan|42.873|74.6
+Bishop|United States|37.364|-118.395
+Biskra|Algeria|34.85|5.733
+Bismarck|United States|46.808|-100.784
+Bistrița|Romania|47.133|24.5
+Bizerte|Tunisia|37.274|9.874
+Black Eagle|United States|47.525|-111.278
+Black River|United States|44.013|-75.794
+Blackpool|United Kingdom|53.817|-3.05
+Blacksburg|United States|37.23|-80.414
+Blagoveschensk|Russia|50.263|127.56
+Blanc-Sablon|Canada|51.433|-57.117
+Bloemfontein|South Africa|-29.133|26.2
+Bloomington|United States|39.165|-86.526
+Blue River|Canada|52.1|-119.3
+Bluefield|United States|37.27|-81.222
+Bluefields|Nicaragua|12.0|-83.75
+Blumenau|Brazil|-26.882|-49.093
+Blythe|United States|33.61|-114.596
+Blytheville|United States|35.927|-89.919
+Boa Vista|Brazil|2.817|-60.667
+Boat Basin|Canada|49.483|-126.4
+Boca Raton|United States|26.359|-80.083
+Bodrum|Turkey|37.038|27.429
+Bodø|Norway|67.283|14.383
+Bogor|Indonesia|-6.595|106.817
+Bogotá|Colombia|4.6|-74.083
+Bogue|United States|34.699|-77.037
+Boise|United States|43.613|-116.203
+Bol|Croatia|43.262|16.655
+Bolle|Norway|68.159|13.596
+Bologna|Italy|44.494|11.342
+Boltåsen|Norway|68.533|16.7
+Bolzano|Italy|46.517|11.367
+Bom Jesus da Lapa|Brazil|-13.25|-43.417
+Bon Accord|Trinidad and Tobago|11.15|-60.833
+Bonn|Germany|50.733|7.1
+Bontang|Indonesia|0.133|117.5
+Boone|United States|36.217|-81.675
+Boothville|United States|29.344|-89.42
+Bordeaux|France|44.833|-0.567
+Bordeaux|United States|41.936|-104.845
+Borden|Canada|44.283|-79.917
+Borger|United States|35.668|-101.397
+Borlänge|Sweden|60.483|15.417
+Boryspil'|Ukraine|50.35|30.95
+Boscobel|United States|43.134|-90.705
+Boscombe|United Kingdom|51.15|-1.717
+Boston|United States|42.358|-71.06
+Botoșani|Romania|47.749|26.669
+Bou Saada|Algeria|35.214|4.183
+Boukot Ouolof|Senegal|12.416|-16.751
+Boulder|United States|40.019|-105.293
+Bourg-en-Bresse|France|46.206|5.229
+Bourges|France|47.083|2.4
+Bournemouth|United Kingdom|50.717|-1.883
+Bow Island|Canada|49.867|-111.367
+Bowling Green|United States|36.99|-86.444
+Bowman|United States|46.183|-103.395
+Box Elder|United States|44.112|-103.068
+Bozeman|United States|45.68|-111.039
+Bracknell|United Kingdom|51.416|-0.754
+Bradford|United States|41.956|-78.644
+Brady|United States|31.135|-99.335
+Brainerd|United States|46.358|-94.201
+Brandon|Canada|49.833|-99.95
+Brasília|Brazil|-15.783|-47.917
+Bratislava|Slovakia|48.15|17.117
+Bratsk|Russia|56.35|101.917
+Braunsbedra|Germany|51.286|11.89
+Braunschweig|Germany|52.267|10.533
+Bray|Ireland|53.203|-6.098
+Brazzaville|Congo, Republic of the|-4.259|15.285
+Brașov|Romania|45.649|25.606
+Breda|Netherlands|51.59|4.78
+Bredeck|Germany|51.917|8.3
+Bremen|Germany|53.083|8.8
+Bremerton|United States|47.567|-122.633
+Brenham|United States|30.167|-96.398
+Brescia|Italy|45.55|10.25
+Brest|Belarus|52.1|23.7
+Brest|France|48.4|-4.483
+Breuil-Cervinia|Italy|45.933|7.633
+Bridgeport|United States|41.167|-73.205
+Bridgetown|Barbados|13.1|-59.617
+Brighton|United Kingdom|50.843|-0.131
+Brindisi|Italy|40.633|17.933
+Brisbane|Australia|-27.5|153.017
+Bristol|United Kingdom|51.45|-2.583
+Brive|France|45.15|1.533
+Brize Norton|United Kingdom|51.767|-1.567
+Brno|Czech Republic|49.2|16.633
+Broadview|Canada|50.383|-102.567
+Broken Bow|United States|41.402|-99.639
+Brookings|United States|42.053|-124.284
+Brooks|Canada|50.567|-111.9
+Brooksville|United States|28.555|-82.388
+Broome|Australia|-17.967|122.233
+Broomfield|United States|39.921|-105.087
+Browning|United States|48.557|-113.013
+Brownsville|United States|25.902|-97.497
+Brownwood|United States|31.709|-98.991
+Brunswick|United States|31.15|-81.491
+Brusque|Brazil|-27.1|-48.908
+Brussels|Belgium|50.833|4.333
+Bryansk|Russia|53.287|34.381
+Bryce Canyon|United States|37.628|-112.168
+Brønnøysund|Norway|65.467|12.217
+Brăila|Romania|45.272|27.974
+Bucaramanga|Colombia|7.13|-73.126
+Bucharest|Romania|44.433|26.1
+Buckhannon|United States|38.994|-80.232
+Buckland|United States|65.98|-161.123
+Budapest|Hungary|47.5|19.083
+Buenos Aires|Argentina|-34.587|-58.672
+Buffalo|United States|42.886|-78.878
+Buffalo Narrows|Canada|55.854|-108.484
+Bugarama|Rwanda|-2.7|28.995
+Bujumbura|Burundi|-3.376|29.36
+Bukoba|Tanzania|-1.332|31.812
+Bullhead City|United States|35.148|-114.568
+Bullsbrook|Australia|-31.667|116.0
+Burbank|United States|34.181|-118.309
+Burdur|Turkey|37.72|30.291
+Burgas|Bulgaria|42.506|27.468
+Burgos|Spain|42.35|-3.707
+Burley|United States|42.536|-113.793
+Burlington|Canada|43.317|-79.8
+Burlington|United States|36.096|-79.438
+Burnet|United States|30.758|-98.228
+Burns|United States|43.586|-119.054
+Burns Lake|Canada|54.217|-125.767
+Bursa|Turkey|40.192|29.061
+Burwash Landing|Canada|61.35|-139.0
+Busan|South Korea|35.103|129.04
+Busogo|Rwanda|-1.554|29.519
+Butare|Rwanda|-1.864|30.108
+Butes|United Kingdom|49.718|-2.203
+Butler|United States|40.861|-79.895
+Butte|United States|46.004|-112.535
+Buzău|Romania|45.15|26.833
+Bydgoszcz|Poland|53.123|18.008
+Bytom|Poland|50.347|18.923
+Byumba|Rwanda|-1.576|30.047
+Båtsfjord|Norway|70.632|29.7
+Béziers|France|43.35|3.25
+Büchel|Germany|50.167|7.083
+Cachimbo|Brazil|-8.95|-54.9
+Cadillac|United States|44.252|-85.401
+Caen|France|49.183|-0.35
+Cagliari|Italy|39.217|9.117
+Cahokia|United States|38.571|-90.19
+Cairns|Australia|-16.917|145.767
+Cairo|Egypt|30.05|31.25
+Cairo|United States|37.005|-89.176
+Calabozo|Venezuela|8.934|-67.427
+Caldwell|United States|30.531|-96.693
+Caledonia|Canada|44.367|-65.033
+Calgary|Canada|51.083|-114.083
+Cali|Colombia|3.437|-76.522
+Caltanissetta|Italy|37.49|14.062
+Calvi|France|42.567|8.75
+Camacuri|Aruba|12.5|-70.017
+Camagüey|Cuba|21.381|-77.917
+Camarillo|United States|34.216|-119.038
+Cambrai|France|50.167|3.233
+Cambridge|United Kingdom|52.2|0.117
+Cambridge|United States|42.375|-71.106
+Cambridge Bay|Canada|69.117|-105.033
+Camden|United States|33.585|-92.834
+Camiri|Bolivia|-20.05|-63.517
+Camp Douglas|United States|43.922|-90.272
+Camp Springs|United States|38.804|-76.907
+Campbell River|Canada|50.017|-125.25
+Campbeltown|United Kingdom|55.433|-5.633
+Campeche|Mexico|19.85|-90.533
+Campina Grande|Brazil|-7.217|-35.883
+Campinas|Brazil|-22.9|-47.083
+Campo|United States|32.606|-116.469
+Campo Grande|Brazil|-20.45|-54.617
+Campobasso|Italy|41.567|14.667
+Campos|Brazil|-21.75|-41.3
+Campos do Jordão|Brazil|-22.739|-45.591
+Canadian|United States|35.913|-100.382
+Canberra|Australia|-35.283|149.217
+Cancún|Mexico|21.167|-86.833
+Cannes|France|43.55|7.017
+Canoas|Brazil|-29.922|-51.18
+Canso|Canada|45.35|-61.0
+Canton|United States|34.237|-84.491
+Canton-Bégin|Canada|48.683|-71.367
+Cap-Chat|Canada|49.083|-66.683
+Cap-aux-Meules|Canada|47.383|-61.867
+Cape Canaveral|United States|28.406|-80.605
+Cape Coral|United States|26.563|-81.95
+Cape Cove|Canada|48.433|-64.333
+Cape Dorset|Canada|64.233|-76.55
+Cape Dyer|Canada|66.667|-61.367
+Cape Girardeau|United States|37.306|-89.518
+Cape Parry|Canada|70.167|-124.667
+Cape Race|Canada|46.667|-53.083
+Cape Town|South Africa|-33.917|18.417
+Capri|Italy|40.55|14.233
+Car Nicobar|India|9.167|92.75
+Caracas|Venezuela|10.5|-66.917
+Caravaca de la Cruz|Spain|38.108|-1.86
+Carbondale|United States|37.727|-89.217
+Carbonia|Italy|39.167|8.522
+Carcassonne|France|43.217|2.35
+Cardiff|United Kingdom|51.5|-3.2
+Cardiff|United States|39.506|-107.311
+Cardston|Canada|49.2|-113.317
+Caribou|United States|46.861|-68.012
+Caribou Island|Canada|45.75|-62.733
+Carlisle|United Kingdom|54.883|-2.933
+Carlow|Ireland|52.667|-6.833
+Carlsbad|United States|32.421|-104.229
+Carmacks|Canada|62.1|-136.317
+Carman|Canada|49.5|-98.0
+Carmen|Mexico|18.633|-91.833
+Carmi|United States|38.091|-88.159
+Caro|United States|43.491|-83.397
+Carolina|Puerto Rico|18.381|-65.957
+Carrasco|Uruguay|-34.885|-56.061
+Carrick on Shannon|Ireland|53.947|-8.09
+Carroll|United States|42.066|-94.867
+Carrollton|United States|32.954|-96.89
+Cartagena|Colombia|10.4|-75.514
+Cartersville|United States|34.165|-84.8
+Cartwright|Canada|53.7|-57.017
+Casa Grande|United States|32.88|-111.757
+Cascade|Seychelles|-4.667|55.5
+Cascavel|Brazil|-24.956|-53.455
+Case Arfel|Italy|44.25|7.783
+Caserta|Italy|41.067|14.333
+Casper|United States|42.867|-106.313
+Castellón de la Plana|Spain|39.983|-0.033
+Castelo Branco|Portugal|38.517|-28.733
+Castle Donington|United Kingdom|52.833|-1.333
+Castlebar|Ireland|53.85|-9.3
+Castlegar|Canada|49.317|-117.667
+Castries|Saint Lucia|14.0|-61.0
+Catacamas|Honduras|14.8|-85.9
+Catania|Italy|37.5|15.1
+Catanzaro|Italy|38.9|16.6
+Cavan|Ireland|53.917|-7.25
+Caxias do Sul|Brazil|-29.168|-51.179
+Cayenne|French Guiana|4.933|-52.333
+Cedar City|United States|37.677|-113.062
+Cedar Rapids|United States|42.008|-91.644
+Celle|Germany|52.617|10.083
+Central Patricia|Canada|51.483|-90.15
+Centralia|United States|38.525|-89.133
+Cervia|Italy|44.262|12.359
+Chadron|United States|42.829|-103.0
+Chah Bahar|Iran|25.292|60.643
+Chalan Kanoa|Northern Mariana Islands|15.146|145.699
+Challis|United States|44.505|-114.232
+Chama|United States|36.903|-106.579
+Chamberlain|United States|43.811|-99.331
+Chambéry|France|45.6|5.9
+Champaign|United States|40.116|-88.243
+Chandalar|United States|67.505|-148.494
+Chandigarh|India|30.75|76.78
+Chandler|United States|33.306|-111.841
+Changchun|China|43.88|125.323
+Changsha|China|28.2|112.967
+Chanute|United States|37.679|-95.457
+Chapecó|Brazil|-27.1|-52.624
+Chapel Hill|United States|35.913|-79.056
+Chapleau|Canada|47.833|-83.4
+Chariton|United States|41.014|-93.307
+Charles City|United States|43.066|-92.672
+Charleston|United States|32.777|-79.931
+Charlevoix|United States|45.318|-85.258
+Charlotte|United States|35.227|-80.843
+Charlotte Amalie|United States Virgin Islands|18.342|-64.931
+Charlottesville|United States|38.029|-78.477
+Charlottetown|Canada|46.233|-63.133
+Chartres|France|48.45|1.5
+Chatham|United States|41.682|-69.96
+Chattanooga|United States|35.046|-85.31
+Cheboksary|Russia|56.15|47.233
+Cheboygan|United States|45.647|-84.474
+Chelyabinsk|Russia|55.154|61.43
+Chengdu|China|30.667|104.067
+Chennai|India|13.083|80.283
+Cheongju|South Korea|36.637|127.49
+Cherbourg|France|49.65|-1.65
+Cherkasy|Ukraine|49.444|32.06
+Chernihiv|Ukraine|51.494|31.295
+Chernivtsi|Ukraine|48.3|25.933
+Cherokee|United States|42.749|-95.552
+Chesapeake|United States|36.819|-76.275
+Chesterfield|United States|38.663|-90.577
+Chesterfield Inlet|Canada|63.333|-90.7
+Chetumal|Mexico|18.5|-88.3
+Cheyenne|United States|41.14|-104.82
+Chiang Mai|Thailand|18.79|98.982
+Chiba|Japan|35.607|140.106
+Chibougamau|Canada|49.867|-74.35
+Chicago|United States|41.85|-87.65
+Chichén-Itzá|Mexico|20.667|-88.567
+Chickasha|United States|35.053|-97.936
+Chiclayo|Peru|-6.774|-79.842
+Chico|United States|39.728|-121.837
+Chicopee Falls|United States|42.152|-72.576
+Chieti|Italy|42.35|14.167
+Chignik|United States|56.295|-158.402
+Chihuahua|Mexico|28.633|-106.083
+Childress|United States|34.426|-100.204
+Childs|United States|32.453|-112.843
+Chillicothe|United States|39.795|-93.552
+Chimoio|Mozambique|-19.116|33.483
+China Lake|United States|35.651|-117.662
+Chinandega|Nicaragua|12.617|-87.15
+Chincoteague|United States|37.933|-75.379
+Chinganze|Zambia|-13.267|31.917
+Chino|United States|34.012|-117.689
+Chisana|United States|62.066|-142.041
+Chistochina|United States|62.565|-144.665
+Chita|Russia|52.032|113.501
+Chitose|Japan|42.819|141.652
+Chittagong|Bangladesh|22.333|91.836
+Chièvres|Belgium|50.583|3.8
+Chișinău|Moldova|47.006|28.857
+Chlef|Algeria|36.165|1.335
+Chofu|Japan|35.656|139.552
+Chon Buri|Thailand|13.367|100.983
+Chongqing|China|29.563|106.553
+Chornomorsk|Ukraine|46.302|30.657
+Chortkiv|Ukraine|49.007|25.791
+Chorzów|Poland|50.298|18.954
+Christchurch|New Zealand|-43.533|172.633
+Christiansted|United States Virgin Islands|17.747|-64.703
+Chrysoúpolis|Greece|40.986|24.694
+Chuhuiv|Ukraine|49.836|36.686
+Chul'man|Russia|56.847|124.906
+Chula Vista|United States|32.64|-117.084
+Chulitna|United States|62.887|-149.583
+Church Fenton|United Kingdom|53.817|-1.217
+Churchill|Canada|58.767|-94.167
+Châteauroux|France|46.817|1.7
+Chéticamp|Canada|46.617|-61.017
+Chíos|Greece|38.368|26.136
+Cianjur|Indonesia|-6.821|107.143
+Cibinong|Indonesia|-6.498|106.828
+Cibodas|Indonesia|-6.735|107.041
+Cibubur|Indonesia|-6.374|106.876
+Cienfuegos|Cuba|22.146|-80.436
+Cileunyi|Indonesia|-6.939|107.741
+Cincinnati|United States|39.162|-84.457
+Cirebon|Indonesia|-6.737|108.551
+Ciudad Bolívar|Venezuela|8.122|-63.55
+Ciudad Choluteca|Honduras|13.3|-87.191
+Ciudad Juárez|Mexico|31.733|-106.483
+Ciudad Obregón|Mexico|27.483|-109.933
+Ciudad Real|Spain|38.983|-3.917
+Ciudad Victoria|Mexico|23.733|-99.133
+Claremore|United States|36.313|-95.616
+Claresholm|Canada|50.033|-113.583
+Clarinda|United States|40.742|-95.038
+Clarion|United States|42.732|-93.733
+Clarksburg|United States|39.281|-80.345
+Clarksville|United States|33.611|-95.053
+Clayton|United States|36.452|-103.184
+Clearfield|United States|41.027|-78.439
+Clearwater|United States|27.966|-82.8
+Clemson|United States|34.683|-82.837
+Clermont-Ferrand|France|45.783|3.083
+Cleveland|United States|41.499|-81.695
+Clines Corners|United States|35.009|-105.669
+Clinton|Canada|51.1|-121.6
+Clinton|United States|34.998|-78.323
+Clintonville|United States|44.621|-88.762
+Clonmel|Ireland|52.355|-7.704
+Cloquet|United States|46.722|-92.459
+Clovis|United States|34.405|-103.205
+Cluj-Napoca|Romania|46.767|23.6
+Clyde River|Canada|70.45|-68.567
+Cobija|Bolivia|-11.033|-68.733
+Cobourg|Canada|43.967|-78.167
+Cochabamba|Bolivia|-17.383|-66.15
+Cocoa|United States|28.386|-80.742
+Cody|United States|44.526|-109.057
+Coeur d'Alene|United States|47.678|-116.78
+Coffeyville|United States|37.037|-95.616
+Cognac|France|45.7|-0.333
+Coimbatore|India|11.018|76.972
+Cold Bay|United States|55.186|-162.721
+Cold Lake|Canada|54.465|-110.183
+Coldwater|United States|41.94|-85.001
+Coleman|Canada|49.633|-114.5
+Colima|Mexico|19.233|-103.717
+College Station|United States|30.628|-96.334
+Collingwood|Canada|44.5|-80.217
+Colmar|France|48.083|7.367
+Colmenar Viejo|Spain|40.667|-3.767
+Colombo|Sri Lanka|6.932|79.848
+Colonia|Uruguay|-34.467|-57.85
+Colonia Félix de Azara|Paraguay|-25.483|-54.767
+Colorado Springs|United States|38.834|-104.821
+Columbia|United States|34.001|-81.035
+Columbus|United States|32.461|-84.988
+Comalapa|El Salvador|13.501|-89.076
+Comayagua|Honduras|14.45|-87.633
+Como|Italy|45.817|9.083
+Comodoro Rivadavia|Argentina|-45.867|-67.5
+Comox|Canada|49.683|-124.933
+Conakry|Guinea|9.509|-13.712
+Conceição do Araguaia|Brazil|-8.241|-49.296
+Concepción|Bolivia|-16.133|-62.033
+Concepción|Chile|-36.833|-73.05
+Concord|United States|35.409|-80.58
+Concordia|United States|39.571|-97.663
+Concón|Chile|-32.922|-71.516
+Coningsby|United Kingdom|53.117|-0.167
+Conroe|United States|30.312|-95.456
+Constantine|Algeria|36.365|6.615
+Constanța|Romania|44.173|28.638
+Cook|United States|47.852|-92.69
+Coolangatta|Australia|-28.167|153.533
+Copenhagen|Denmark|55.667|12.583
+Coppell|Canada|49.533|-83.833
+Copper Harbor|United States|47.469|-87.888
+Coral Harbour|Canada|64.133|-83.167
+Corcovados|Spain|28.617|-17.75
+Cordova|United States|60.543|-145.757
+Cork|Ireland|51.898|-8.471
+Corlu|Turkey|41.159|27.8
+Coro|Venezuela|11.409|-69.667
+Corona|United States|33.875|-117.566
+Coronation|Canada|52.083|-111.45
+Corpus Christi|United States|27.801|-97.396
+Corrientes|Argentina|-27.467|-58.833
+Corsicana|United States|32.095|-96.469
+Cortez|United States|37.349|-108.586
+Corumbá|Brazil|-19.017|-57.65
+Corvallis|United States|44.565|-123.262
+Cosenza|Italy|39.3|16.25
+Costa Mesa|United States|33.641|-117.919
+Cotonou|Benin|6.35|2.433
+Cottesmore|United Kingdom|52.7|-0.65
+Cotulla|United States|28.437|-99.235
+Council Bluffs|United States|41.262|-95.861
+Coventry|United Kingdom|52.417|-1.55
+Cozumel|Mexico|20.508|-86.946
+Craig|United States|40.515|-107.546
+Craiova|Romania|44.317|23.8
+Cranbrook|Canada|49.517|-115.767
+Crane Lake|United States|48.267|-92.488
+Cranfield|United Kingdom|52.067|-0.6
+Cranwell|United Kingdom|53.033|-0.467
+Crescent City|United States|41.756|-124.202
+Creston|Canada|49.1|-116.517
+Creston|United States|41.059|-94.361
+Crestview|United States|30.762|-86.571
+Criciúma|Brazil|-28.711|-49.384
+Crockett|United States|31.318|-95.457
+Crookston|United States|47.774|-96.608
+Cross City|United States|29.634|-83.125
+Crossville|United States|35.949|-85.027
+Crotone|Italy|39.083|17.133
+Cruzeiro do Sul|Brazil|-7.633|-72.6
+Cuatro Vientos|Spain|40.383|-3.783
+Cuenca|Spain|40.067|-2.15
+Cuernavaca|Mexico|18.917|-99.25
+Cuiabá|Brazil|-15.583|-56.083
+Culiacán|Mexico|24.799|-107.39
+Cullman|United States|34.175|-86.844
+Culpeper|United States|38.473|-77.997
+Cumberland|United States|39.653|-78.763
+Cuneo|Italy|44.383|7.533
+Cupe Coy|Netherlands Antilles|18.05|-63.133
+Curico|Chile|-34.584|-71.133
+Curitiba|Brazil|-25.417|-49.25
+Currituck|United States|36.45|-76.015
+Cusco|Peru|-13.518|-71.978
+Cushing|United States|35.985|-96.767
+Custer|United States|43.767|-103.599
+Cut Bank|United States|48.633|-112.326
+Cyangugu|Rwanda|-2.483|28.876
+Cáceres|Spain|39.483|-6.367
+Cádiz|Spain|36.535|-6.298
+Córdoba|Argentina|-31.4|-64.183
+Córdoba|Spain|37.883|-4.767
+Cúcuta|Colombia|7.883|-72.505
+Călărași|Romania|44.205|27.314
+Da Nang|Viet Nam|16.068|108.221
+Daegu|South Korea|35.87|128.591
+Daggett|United States|34.863|-116.888
+Dakar|Senegal|14.737|-17.634
+Dalaman|Turkey|36.765|28.804
+Dalem|Norway|69.067|18.517
+Daleville|United States|31.31|-85.713
+Dalhart|United States|36.059|-102.513
+Dalian|China|38.912|121.602
+Dallas|United States|32.783|-96.807
+Dalton|United States|34.77|-84.97
+Daly City|United States|37.706|-122.462
+Dalzell|United States|34.017|-80.43
+Damascus|Syria|33.5|36.3
+Danbury|United States|41.395|-73.454
+Dansville|United States|42.561|-77.696
+Danville|United States|36.586|-79.395
+Dar el Beida|Algeria|36.713|3.212
+Dar es Salaam|Tanzania|-6.8|39.283
+Darlington|United States|34.3|-79.876
+Darwin|Australia|-12.467|130.833
+Dauphin|Canada|51.15|-100.05
+Davao|Philippines|7.073|125.613
+Davenport|United States|41.524|-90.578
+David|Panama|8.433|-82.433
+Dawson|Canada|64.067|-139.417
+Dax|France|43.717|-1.05
+Dayr az Zawr|Syria|35.333|40.15
+Dayrestan|Iran|26.746|55.935
+Dayton|United States|39.759|-84.192
+Daytona Beach|United States|29.211|-81.023
+De Queen|United States|34.038|-94.341
+DeKalb|United States|41.929|-88.75
+DeRidder|United States|30.846|-93.289
+Deadhorse|United States|70.206|-148.512
+Dease Lake|Canada|58.45|-130.033
+Debrecen|Hungary|47.533|21.633
+Decatur|United States|33.234|-97.586
+Decimomannu|Italy|39.312|8.969
+Decorah|United States|43.303|-91.786
+Deer Lake|Canada|49.183|-57.433
+Deer Park|United States|47.954|-117.477
+Defiance|United States|41.284|-84.356
+Dehradun|India|30.33|78.06
+Del Rio|United States|29.363|-100.897
+Delft|Netherlands|52.01|4.36
+Delhi|Canada|42.85|-80.5
+Delta|United States|39.352|-112.577
+Delta Junction|United States|64.038|-145.732
+Deming|United States|32.269|-107.759
+Den Bosch|Netherlands|51.69|5.3
+Denison|United States|42.018|-95.355
+Denpasar|Indonesia|-8.65|115.217
+Denton|United States|33.215|-97.133
+Denver|United States|39.739|-104.985
+Depok|Indonesia|-6.386|106.831
+Des Moines|United States|41.601|-93.609
+Destin|United States|30.394|-86.496
+Detroit|United States|42.331|-83.046
+Detroit Lakes|United States|46.817|-95.845
+Deva|Romania|45.883|22.9
+Deventer|Netherlands|52.25|6.16
+Devils Lake|United States|48.113|-98.865
+Dhahran|Saudi Arabia|26.304|50.133
+Dhaka|Bangladesh|23.723|90.409
+Diadema|Brazil|-23.681|-46.621
+Dibrugarh|India|27.48|94.9
+Dickinson|United States|46.879|-102.79
+Dijon|France|47.317|5.017
+Dillingham|United States|59.04|-158.458
+Dillon|United States|45.216|-112.638
+Dimapur|India|25.92|93.73
+Dinard|France|48.633|-2.067
+Dingwall|Canada|46.9|-60.467
+Dipper Harbour|Canada|45.083|-66.417
+Dishforth|United Kingdom|54.15|-1.417
+Diyarbakir|Turkey|37.916|40.219
+Djanet|Algeria|24.552|9.482
+Djibouti|Djibouti|11.595|43.148
+Djupdalen|Norway|63.7|9.583
+Dnipro|Ukraine|48.468|35.04
+Do Gonbadan|Iran|30.359|50.798
+Dobbiaco|Italy|46.743|12.231
+Dodge Center|United States|44.028|-92.855
+Dodge City|United States|37.753|-100.017
+Dodoma|Tanzania|-6.183|35.75
+Doha|Qatar|25.287|51.533
+Dole|France|47.1|5.5
+Dollemard|France|49.517|0.067
+Dolný Hričov|Slovakia|49.233|18.633
+Donaueschingen|Germany|47.95|8.5
+Donets'k|Ukraine|48.0|37.8
+Dordrecht|Netherlands|51.8|4.68
+Dorfgmünd|Germany|49.7|11.95
+Dorp Nikiboko|Netherlands Antilles|12.15|-68.267
+Dortmund|Germany|51.517|7.45
+Dothan|United States|31.223|-85.39
+Douala|Cameroon|4.05|9.7
+Douglas|Isle of Man|54.15|-4.483
+Douglas|United States|31.345|-109.545
+Dourados|Brazil|-22.221|-54.806
+Dover|United States|39.158|-75.524
+Doylestown|United States|40.31|-75.13
+Dresden|Germany|51.05|13.75
+Drobeta-Turnu Severin|Romania|44.626|22.626
+Drogheda|Ireland|53.719|-6.348
+Drumheller|Canada|51.467|-112.7
+Drummond|United States|46.667|-113.147
+Drumsite|Christmas Island|-10.433|105.683
+Dryden|Canada|49.783|-92.833
+Dryden|United States|30.045|-102.115
+Du Bois|United States|41.119|-78.76
+Dubai|United Arab Emirates|25.252|55.28
+Dubbo|Australia|-32.25|148.617
+Dublin|Ireland|53.333|-6.249
+Dublin|United States|32.54|-82.904
+Dubno|Ukraine|50.393|25.735
+Dubrovnik|Croatia|42.651|18.091
+Dubuque|United States|42.501|-90.665
+Duluth|United States|46.783|-92.107
+Dumai|Indonesia|1.694|101.445
+Dumas|United States|35.866|-101.973
+Duncan|United States|34.502|-97.958
+Dundalk|Ireland|54.0|-6.417
+Dundas|Greenland|76.55|-68.8
+Dundee|United Kingdom|56.5|-2.967
+Dunedin|New Zealand|-45.928|170.198
+Dunkirk|United States|42.48|-79.334
+Durango|Mexico|24.033|-104.667
+Durango|United States|37.275|-107.88
+Durant|United States|33.994|-96.371
+Durazno|Uruguay|-33.413|-56.501
+Durban|South Africa|-29.85|31.017
+Durham|United States|35.994|-78.899
+Dushanbe|Tajikistan|38.56|68.774
+Dyersburg|United States|36.035|-89.386
+Dzaoudzi|Mayotte|-12.779|45.254
+Délįne|Canada|65.183|-123.417
+Eagle|United States|39.655|-106.829
+Eagle River|United States|45.917|-89.244
+Earlton|Canada|47.717|-79.817
+East Hampton|United States|40.963|-72.185
+East Milton|United States|42.258|-71.043
+East Poplar|Canada|49.067|-105.383
+Eastend|Canada|49.517|-108.817
+Easton|United States|38.774|-76.076
+Eastsound|United States|48.697|-122.905
+Eau Claire|United States|44.811|-91.498
+Ede|Netherlands|52.05|5.67
+Edenton|United States|36.058|-76.608
+Edinburg|United States|26.302|-98.163
+Edinburgh|United Kingdom|55.95|-3.2
+Edmonton|Canada|53.55|-113.5
+Edson|Canada|53.583|-116.417
+Edwards|United States|34.926|-117.935
+Effingham|United States|39.12|-88.543
+Egegik|United States|58.216|-157.376
+Eglinton|United Kingdom|55.017|-7.183
+Eilat|Israel|29.561|34.952
+Eindhoven|Netherlands|51.44|5.48
+Eiðar|Iceland|65.367|-14.35
+El Borma|Tunisia|31.667|9.133
+El Centro|United States|32.792|-115.563
+El Dorado|United States|33.208|-92.666
+El Golea|Algeria|30.567|2.883
+El Matorral|Spain|28.433|-13.867
+El Monte|United States|34.069|-118.028
+El Palomar|Argentina|-34.542|-58.615
+El Paso|United States|31.759|-106.487
+El Reno|United States|35.532|-97.955
+El Variante|Venezuela|7.579|-72.074
+El Vigía|Venezuela|8.622|-71.651
+El Zapote|Mexico|15.771|-96.263
+Elbert|United States|39.219|-104.537
+Eldoret|Kenya|0.517|35.283
+Eldskog|Norway|70.05|25.0
+Elefsís|Greece|38.033|23.533
+Elfin Cove|United States|58.194|-136.343
+Elizabeth|United States|40.664|-74.211
+Elizabeth City|United States|36.295|-76.251
+Elizabethtown|United States|34.629|-78.605
+Elkhart|United States|37.008|-101.89
+Elkins|United States|38.926|-79.847
+Elko|United States|40.832|-115.763
+Ellensburg|United States|46.997|-120.548
+Elliot Lake|Canada|46.383|-82.65
+Elmira|Canada|46.433|-62.067
+Elmira|United States|42.09|-76.808
+Elsenborn|Belgium|50.45|6.217
+Elwood|United States|39.756|-94.872
+Ely|United States|39.247|-114.889
+Elyria|United States|41.368|-82.108
+Embarras Portage|Canada|58.45|-111.5
+Emigrant Gap|United States|39.297|-120.673
+Emmen|Netherlands|52.79|6.89
+Emmonak|United States|62.778|-164.523
+Emporia|United States|36.686|-77.542
+Enerhodar|Ukraine|47.499|34.656
+Engel's|Russia|51.484|46.105
+Englee|Canada|50.733|-56.1
+Enid|United States|36.396|-97.878
+Enna|Italy|37.563|14.276
+Ennadai|Canada|61.133|-100.883
+Ennis|Ireland|52.844|-8.986
+Enontekiö|Finland|68.383|23.633
+Enschede|Netherlands|52.22|6.89
+Entebbe|Uganda|0.064|32.447
+Ephrata|United States|47.318|-119.554
+Erie|United States|42.129|-80.085
+Erieau|Canada|42.25|-81.917
+Erwin|United States|35.327|-78.676
+Erzurum|Turkey|39.909|41.277
+Esbjerg|Denmark|55.467|8.45
+Escanaba|United States|45.745|-87.065
+Escondido|United States|33.119|-117.086
+Esfahan|Iran|32.66|51.671
+Eskisehir|Turkey|39.777|30.521
+Esquimalt|Canada|48.433|-123.417
+Estevan|Canada|49.15|-103.0
+Esther|Canada|51.683|-110.25
+Estherville|United States|43.402|-94.833
+Eugene|United States|44.052|-123.087
+Eureka|Canada|80.217|-86.183
+Eureka|United States|39.513|-115.961
+Eureka Roadhouse|United States|61.939|-147.168
+Evanston|United States|41.268|-110.963
+Evansville|United States|37.975|-87.556
+Eveleth|United States|47.462|-92.54
+Everett|United States|47.979|-122.202
+Evergreen|United States|31.433|-86.957
+Exeter|United Kingdom|50.7|-3.533
+Ezeiza|Argentina|-34.838|-58.517
+Fagernes|Norway|60.983|9.25
+Fairbanks|United States|64.838|-147.716
+Fairchild|United States|47.634|-117.669
+Fairfield|United States|38.249|-122.04
+Fairford|United Kingdom|51.7|-1.783
+Fairmont|United States|43.652|-94.461
+Faith|United States|45.023|-102.036
+Falfurrias|United States|27.227|-98.144
+Fallon|United States|39.474|-118.777
+Falls City|United States|40.061|-95.602
+Fargo|United States|46.877|-96.79
+Faribault|United States|44.295|-93.269
+Farmingdale|United States|40.733|-73.445
+Farmington|United States|36.728|-108.219
+Farmville|United States|37.302|-78.392
+Farnborough|United Kingdom|51.267|-0.733
+Faro|Portugal|37.017|-7.933
+Fasa|Iran|28.938|53.648
+Fasenina-Ampasy|Madagascar|-13.3|48.317
+Fayetteville|United States|35.053|-78.878
+Faßberg|Germany|52.9|10.167
+Fergus Falls|United States|46.283|-96.078
+Fermo|Italy|43.161|13.716
+Ferolle Point|Canada|51.017|-57.1
+Ferrara|Italy|44.833|11.583
+Fes|Morocco|34.05|-4.98
+Filton|United Kingdom|51.509|-2.575
+Findlay|United States|41.044|-83.65
+Fiskenes|Norway|69.264|16.177
+Fitchburg|United States|42.583|-71.802
+Fitches Creek|Antigua and Barbuda|17.117|-61.783
+Flagstaff|United States|35.198|-111.651
+Flin Flon|Canada|54.767|-101.883
+Flint|United States|43.013|-83.687
+Flippin|United States|36.279|-92.597
+Flor da Rosa|Portugal|36.967|-25.15
+Flora|United States|38.669|-88.486
+Florence|Italy|43.767|11.25
+Florence|United States|34.195|-79.763
+Florennes|Belgium|50.25|4.617
+Florianópolis|Brazil|-27.583|-48.567
+Florø|Norway|61.6|5.0
+Flying Fish Cove|Christmas Island|-10.417|105.717
+Focșani|Romania|45.7|27.183
+Foggia|Italy|41.464|15.546
+Fond du Lac|United States|43.773|-88.447
+Fontana|United States|34.092|-117.435
+Forest Hill|Australia|-35.15|147.467
+Forlì|Italy|44.224|12.053
+Formosa|Argentina|-26.183|-58.183
+Fort Benning|United States|32.352|-84.969
+Fort Carson|United States|38.737|-104.789
+Fort Chipewyan|Canada|58.717|-111.15
+Fort Collins|United States|40.585|-105.084
+Fort Dodge|United States|42.497|-94.168
+Fort Good Hope|Canada|66.267|-128.633
+Fort Grahame|Canada|56.6|-124.633
+Fort Lauderdale|United States|26.122|-80.143
+Fort Madison|United States|40.63|-91.315
+Fort McMurray|Canada|56.733|-111.383
+Fort Myers|United States|26.641|-81.872
+Fort Nelson|Canada|58.817|-122.533
+Fort Payne|United States|34.444|-85.72
+Fort Pierce|United States|27.447|-80.326
+Fort Polk|United States|31.047|-93.205
+Fort Providence|Canada|61.367|-117.65
+Fort Simpson|Canada|61.85|-121.333
+Fort Smith|Canada|60.0|-111.883
+Fort Smith|United States|35.386|-94.399
+Fort Stockton|United States|30.894|-102.879
+Fort Walton Beach|United States|30.406|-86.619
+Fort Wayne|United States|41.131|-85.129
+Fort Worth|United States|32.725|-97.321
+Fort Yukon|United States|66.565|-145.274
+Fort-Rupert|Canada|51.483|-78.767
+Fort-de-France|Martinique|14.6|-61.083
+Fortaleza|Brazil|-3.717|-38.5
+Fosston|United States|47.576|-95.751
+Foz do Iguaçu|Brazil|-25.55|-54.583
+Franceville|Gabon|-1.633|13.583
+Francistown|Botswana|-21.167|27.517
+Frankfort|United States|38.201|-84.873
+Frankfurt|Germany|50.117|8.683
+Franklin|United States|35.182|-83.382
+Frederick|United States|34.392|-99.018
+Fredericksburg|United States|30.275|-98.872
+Fredericton|Canada|45.95|-66.633
+Freeport|Bahamas|26.533|-78.7
+Freeport|United States|42.297|-89.621
+Freetown|Sierra Leone|8.49|-13.234
+Freiburg im Breisgau|Germany|47.995|7.85
+Fremont|United States|37.548|-121.989
+Frenchville|United States|47.281|-68.38
+Fresno|United States|36.748|-119.772
+Friday Harbor|United States|48.534|-123.017
+Friedrichshafen|Germany|47.65|9.483
+Fritzlar|Germany|51.133|9.283
+Front of Escott|Canada|44.433|-75.95
+Frosinone|Italy|41.633|13.317
+Fryeburg|United States|44.016|-70.981
+Fua'amotu|Tonga|-21.25|-175.133
+Fuenlabrada|Spain|40.29|-3.803
+Fuenterrabía|Spain|43.367|-1.783
+Fuerte Kobbe|Panama|8.917|-79.583
+Fuji|Japan|35.167|138.683
+Fukue|Japan|32.688|128.842
+Fukui|Japan|36.064|136.22
+Fukuoka|Japan|33.583|130.4
+Fukushima|Japan|37.761|140.475
+Fullerton|United States|33.87|-117.925
+Fulton|United States|43.323|-76.417
+Funafuti|Tuvalu|-8.517|179.217
+Futemma|Japan|26.287|127.773
+Fuzhou|China|26.061|119.306
+Førde|Norway|61.45|5.867
+Gabes|Tunisia|33.883|10.117
+Gaborone|Botswana|-24.646|25.912
+Gabriola|Canada|49.183|-123.85
+Gadsden|United States|34.014|-86.007
+Gafsa|Tunisia|34.425|8.784
+Gage|United States|36.316|-99.758
+Gagetown|Canada|45.767|-66.15
+Gainesville|United States|29.652|-82.325
+Galați|Romania|45.437|28.05
+Galena|United States|64.733|-156.928
+Galesburg|United States|40.948|-90.371
+Galliano|United States|29.442|-90.299
+Gallup|United States|35.528|-108.743
+Galveston|United States|29.301|-94.798
+Galway|Ireland|53.272|-9.049
+Gambell|United States|63.78|-171.741
+Ganca|Azerbaijan|40.683|46.361
+Gander|Canada|48.95|-54.55
+Gando|Spain|27.95|-15.367
+Garden City|United States|29.765|-91.466
+Garden Grove|United States|33.774|-117.941
+Gardermoen|Norway|60.217|11.1
+Garland|United States|32.913|-96.639
+Garoua|Cameroon|9.3|13.4
+Garrison|United States|47.652|-101.416
+Garut|Indonesia|-7.228|107.909
+Gary|United States|41.593|-87.346
+Gaspé|Canada|48.833|-64.483
+Gastonia|United States|35.262|-81.187
+Gatesville|United States|31.435|-97.744
+Gatineau|Canada|45.483|-75.65
+Gato|Netherlands Antilles|12.167|-68.967
+Gaylord|United States|45.028|-84.675
+Gaza|Palestinian Territory|31.5|34.467
+Gaza Strip|Palestinian Territory|31.417|34.333
+Gaziantep|Turkey|37.059|37.383
+Gdańsk|Poland|54.35|18.667
+Geilenkirchen|Germany|50.967|6.117
+Geneva|Switzerland|46.2|6.167
+Genoa|Italy|44.417|8.95
+George Town|Cayman Islands|19.3|-81.383
+George Town|Malaysia|5.417|100.333
+Georgetown|Bahamas|23.5|-75.767
+Georgetown|Guyana|6.8|-58.167
+Georgetown|Saint Helena|-7.933|-14.417
+Georgetown|United States|30.633|-97.677
+Geraldton|Canada|49.717|-86.967
+Gerona|Spain|41.983|2.817
+Getafe|Spain|40.3|-3.717
+Ghanzi|Botswana|-21.567|21.783
+Ghardaia|Algeria|32.483|3.667
+Gibraltar|Gibraltar|36.133|-5.35
+Gicumbi|Rwanda|-1.622|30.059
+Giddings|United States|30.183|-96.936
+Gifu|Japan|35.417|136.75
+Gijón|Spain|43.533|-5.7
+Gikongoro|Rwanda|-2.501|29.561
+Gilbert|United States|33.353|-111.789
+Gillam|Canada|56.35|-94.7
+Gillette|United States|44.291|-105.502
+Gilmer|United States|32.729|-94.942
+Gimli|Canada|50.633|-97.0
+Ginosa Marina|Italy|40.433|16.883
+Gioia del Colle|Italy|40.8|16.917
+Gisenyi|Rwanda|-1.699|29.236
+Giurgiu|Romania|43.887|25.963
+Gjoa Haven|Canada|68.633|-95.917
+Glasgow|United Kingdom|55.833|-4.25
+Glasgow|United States|36.996|-85.912
+Glencoe|United States|44.769|-94.152
+Glendale|United States|33.539|-112.186
+Glendive|United States|47.105|-104.712
+Glens Falls|United States|43.31|-73.644
+Glenwood|United States|45.65|-95.39
+Gliwice|Poland|50.301|18.65
+Goderich|Canada|43.733|-81.7
+Godthåb|Greenland|64.183|-51.75
+Goiânia|Brazil|-16.667|-49.267
+Golden|Canada|51.3|-116.967
+Golden Rock|Saint Kitts and Nevis|17.317|-62.717
+Goldsboro|United States|35.385|-77.993
+Goodland|United States|39.351|-101.71
+Goodyear|United States|33.435|-112.358
+Goose Bay|Canada|53.333|-60.417
+Goosport|United States|30.257|-93.18
+Gore Bay|Canada|45.917|-82.467
+Gorgan|Iran|36.839|54.436
+Gorham|United States|44.388|-71.173
+Gorizia|Italy|45.933|13.617
+Gorna Oryakhovitsa|Bulgaria|43.128|25.702
+Gorontalo|Indonesia|0.556|123.059
+Goshen|United States|41.582|-85.834
+Gosselies|Belgium|50.467|4.417
+Gouda|Netherlands|52.01|4.71
+Grafton|United States|38.97|-90.432
+Graham|United States|33.107|-98.59
+Gramisdale|United Kingdom|57.483|-7.333
+Granada|Spain|37.183|-3.6
+Granbury|United States|32.442|-97.794
+Grand Canyon|United States|36.054|-112.139
+Grand Forks|United States|47.925|-97.033
+Grand Island|United States|40.925|-98.342
+Grand Isle|United States|29.237|-89.987
+Grand Junction|United States|39.064|-108.551
+Grand Marais|United States|47.75|-90.334
+Grand Prairie|United States|32.746|-96.998
+Grand Rapids|Canada|53.167|-99.283
+Grand Rapids|United States|42.963|-85.668
+Grand-Etang|Canada|46.55|-61.033
+Grande Prairie|Canada|55.167|-118.8
+Granite Falls|United States|44.81|-95.546
+Grants|United States|35.147|-107.851
+Grayling|United States|44.661|-84.715
+Graz|Austria|47.067|15.45
+Grazzanise|Italy|41.083|14.1
+Great Bend|United States|38.364|-98.765
+Great Falls|United States|47.5|-111.301
+Green Bay|United States|44.519|-88.02
+Greensboro|United States|33.576|-83.182
+Greenville|United States|33.138|-96.111
+Greenwood|Canada|44.983|-64.9
+Greenwood|United States|33.516|-90.18
+Greer|United States|34.939|-82.227
+Grenchen|Switzerland|47.183|7.383
+Grenoble|France|45.167|5.717
+Greybull|United States|44.489|-108.056
+Groningen|Netherlands|53.22|6.57
+Grosseto|Italy|42.767|11.133
+Groton|United States|41.35|-72.078
+Grottaglie|Italy|40.533|17.433
+Grove|United States|36.594|-94.769
+Guadalajara|Mexico|20.667|-103.333
+Guadalajara|Spain|40.634|-3.167
+Guanaja|Honduras|16.4|-85.9
+Guanare|Venezuela|9.05|-69.75
+Guangzhou|China|23.117|113.25
+Guantánamo|Cuba|20.144|-75.209
+Guaratinguetá|Brazil|-22.817|-45.217
+Guaricure|Venezuela|11.767|-70.131
+Guarujá|Brazil|-23.993|-46.256
+Guarulhos|Brazil|-23.467|-46.533
+Guasdalito|Venezuela|7.247|-70.729
+Guatemala|Guatemala|14.621|-90.527
+Guaxupé|Brazil|-21.305|-46.713
+Guayaquil|Ecuador|-2.167|-79.9
+Guaymas|Mexico|27.933|-110.9
+Guilin|China|25.282|110.286
+Gulfport|United States|30.367|-89.093
+Gulkana|United States|62.271|-145.382
+Gunnison|United States|38.546|-106.925
+Gunsan|South Korea|35.979|126.711
+Gusheh Shahzadeh Qasem|Iran|30.7|51.55
+Gustavus|United States|58.413|-135.737
+Guthrie|United States|35.879|-97.425
+Guymon|United States|36.683|-101.482
+Győr|Hungary|47.684|17.635
+Gällivare|Sweden|67.133|20.7
+Göteborg|Sweden|57.717|11.967
+Güime|Spain|28.967|-13.6
+Güiria|Venezuela|10.571|-62.294
+Ha'il|Saudi Arabia|27.516|41.697
+Haarlem|Netherlands|52.39|4.64
+Hagerstown|United States|39.642|-77.72
+Hagåtña|Guam|13.474|144.748
+Hahn|Germany|49.967|7.267
+Haifa|Israel|32.782|35.017
+Hailey|United States|43.52|-114.315
+Haines|United States|59.236|-135.445
+Haines Junction|Canada|60.75|-137.5
+Hakodate|Japan|41.776|140.737
+Haleyville|United States|34.226|-87.621
+Half Moon Bay|United States|37.464|-122.429
+Halifax|Canada|44.65|-63.6
+Hall Beach|Canada|68.767|-81.2
+Halle (Saale)|Germany|51.483|11.969
+Halli|Finland|61.867|24.833
+Hallock|United States|48.774|-96.946
+Hallowell|Canada|44.0|-77.233
+Halmstad|Sweden|56.671|12.856
+Hamadan|Iran|34.796|48.516
+Hamamatsu|Japan|34.7|137.733
+Hamanaka|Japan|38.817|139.783
+Hamburg|Germany|53.55|10.0
+Hamilton|Bermuda|32.294|-64.784
+Hamilton|Canada|43.25|-79.833
+Hamilton|United States|39.4|-84.561
+Hammerfest|Norway|70.662|23.688
+Hammond|United States|30.504|-90.461
+Hampton|United States|37.03|-76.345
+Hanamaki|Japan|39.383|141.117
+Hancock|United States|47.127|-88.581
+Hanford|United States|36.327|-119.646
+Hanga Roa|Chile|-27.15|-109.433
+Hangzhou|China|30.255|120.169
+Hanksville|United States|38.373|-110.714
+Hannover|Germany|52.367|9.717
+Hanoi|Viet Nam|21.033|105.85
+Harbin|China|45.75|126.65
+Harbor Springs|United States|45.432|-84.992
+Harbour Breton|Canada|47.483|-55.833
+Harlan|United States|41.653|-95.326
+Harlingen|United States|26.191|-97.696
+Harrington Harbour|Canada|50.517|-59.483
+Harrisburg|United States|37.738|-88.541
+Harrison|United States|36.23|-93.108
+Hartford|United States|41.764|-72.685
+Hassi Messaoud|Algeria|31.702|6.054
+Hastings|United States|40.586|-98.388
+Hasvik|Norway|70.483|22.15
+Hat Yai|Thailand|7.017|100.467
+Hatteras|United States|35.219|-75.69
+Hattiesburg|United States|31.327|-89.29
+Haugesund|Norway|59.412|5.277
+Hautnez|Guernsey|49.433|-2.6
+Havana|Cuba|23.132|-82.364
+Havelock|United States|34.879|-76.901
+Havre|United States|48.55|-109.684
+Havre-Saint-Pierre|Canada|50.25|-63.583
+Hawarden|United Kingdom|53.183|-3.033
+Hawthorne|United States|33.916|-118.353
+Hay River|Canada|60.85|-115.7
+Hayden|United States|40.492|-107.258
+Hays|United States|38.879|-99.327
+Hayward|United States|37.669|-122.081
+Healy|United States|63.857|-148.966
+Hearne|United States|30.879|-96.593
+Hebbronville|United States|27.307|-98.678
+Hebron|Canada|58.2|-62.633
+Hebron|Palestinian Territory|31.533|35.1
+Hebron|United States|40.166|-97.586
+Heerlen|Netherlands|50.89|5.98
+Hefei|China|31.864|117.281
+Heidelberg|Germany|49.411|8.693
+Helena|United States|46.593|-112.036
+Helmond|Netherlands|51.48|5.66
+Helsinki|Finland|60.176|24.934
+Helston|United Kingdom|50.1|-5.272
+Henderson|United States|36.04|-114.982
+Hengelo|Netherlands|52.27|6.79
+Herat|Afghanistan|34.347|62.198
+Hermiston|United States|45.84|-119.289
+Hermosillo|Mexico|29.067|-110.967
+Heron Bay|Canada|48.65|-86.283
+Hettinger|United States|46.001|-102.637
+Hialeah|United States|25.858|-80.278
+Hibbing|United States|47.427|-92.938
+Hickory|United States|35.733|-81.341
+Hicks|United States|31.185|-93.016
+High Level|Canada|58.517|-117.133
+Hill City|United States|39.365|-99.842
+Hillsboro|United States|32.011|-97.13
+Hillsdale|United States|41.92|-84.631
+Hillsville|United States|36.763|-80.735
+Hilo|United States|19.73|-155.09
+Hilton Head Island|United States|32.216|-80.753
+Hilversum|Netherlands|52.22|5.17
+Hinesville|United States|31.847|-81.596
+Hiroshima|Japan|34.4|132.45
+Ho Chi Minh City|Viet Nam|10.75|106.667
+Hobart|Australia|-42.917|147.333
+Hobart|United States|35.03|-99.093
+Hobbs|United States|32.703|-103.136
+Hof|Germany|50.317|11.917
+Hoffman|United States|35.032|-79.548
+Hofu|Japan|34.05|131.567
+Hohenems|Austria|47.367|9.683
+Hohhot|China|40.811|111.652
+Hohn|Germany|54.3|9.5
+Holdrege|United States|40.44|-99.37
+Holešov|Czech Republic|49.333|17.583
+Holguín|Cuba|20.887|-76.263
+Holland|United States|42.788|-86.109
+Hollyburn|Canada|49.333|-123.167
+Hollywood|United States|26.011|-80.149
+Holm|Norway|61.15|7.167
+Holman|Canada|70.733|-117.75
+Holzdorf|Germany|51.767|13.133
+Homer|United States|59.642|-151.548
+Homestead|United States|25.469|-80.478
+Homyel'|Belarus|52.442|30.983
+Hondo|United States|29.347|-99.141
+Hong Kong|Hong Kong|22.317|114.183
+Honiara|Solomon Islands|-9.433|159.95
+Honningsvåg|Norway|70.983|25.983
+Honolulu|United States|21.307|-157.858
+Hoofddorp|Netherlands|52.31|4.68
+Hoonah|United States|58.11|-135.444
+Hooper Bay|United States|61.531|-166.097
+Hoorn|Netherlands|52.65|5.07
+Hope|Canada|49.383|-121.433
+Hopedale|Canada|55.45|-60.217
+Hoquiam|United States|46.981|-123.889
+Hostomel'|Ukraine|50.583|30.267
+Hot Springs|United States|34.504|-93.055
+Houghton Lake|United States|44.315|-84.765
+Houlton|United States|46.126|-67.84
+Houma|United States|29.596|-90.72
+Houmt Souk|Tunisia|33.875|10.859
+Houston|United States|29.763|-95.363
+Howell|United States|42.607|-83.929
+Hoëricourt|France|48.633|4.9
+Hradec Králové|Czech Republic|50.209|15.832
+Hrodna|Belarus|53.681|23.815
+Hua Hin|Thailand|12.567|99.967
+Huehuetenango|Guatemala|15.32|-91.471
+Huelva|Spain|37.25|-6.95
+Huesca|Spain|42.133|-0.417
+Hugh Town|United Kingdom|49.917|-6.317
+Huntington|United States|38.419|-82.445
+Huntington Beach|United States|33.66|-117.999
+Huntsville|United States|30.724|-95.551
+Huron|United States|44.363|-98.214
+Huslia|United States|65.699|-156.4
+Hutchinson|United States|38.061|-97.93
+Hyannis|United States|41.653|-70.283
+Hydaburg|United States|55.208|-132.827
+Hyderabad|India|17.375|78.474
+Hyères|France|43.117|6.117
+I-n-Amenas|Algeria|28.05|9.55
+I-n-Salah|Algeria|27.217|2.467
+Iași|Romania|47.167|27.6
+Ibagué|Colombia|4.436|-75.192
+Ibiza|Spain|38.9|1.433
+Idabel|United States|33.896|-94.826
+Idaho Falls|United States|43.467|-112.034
+Igloolik|Canada|69.4|-81.8
+Ikeja|Nigeria|6.597|3.343
+Ilam|Iran|33.637|46.423
+Ilhéus|Brazil|-14.817|-39.033
+Illesheim|Germany|49.467|10.383
+Illizi|Algeria|26.483|8.467
+Ilopango|El Salvador|13.702|-89.109
+Ilorin|Nigeria|8.5|4.55
+Imperatriz|Brazil|-5.533|-47.483
+Imperial|United States|32.848|-115.569
+Imperial Beach|United States|32.584|-117.113
+Incheon|South Korea|37.454|126.732
+Independence|United States|39.091|-94.416
+Indiana|United States|40.621|-79.153
+Indianapolis|United States|39.768|-86.158
+Indiantown|United States|40.41|-76.58
+Indramayu|Indonesia|-6.328|108.325
+Inglewood|United States|33.962|-118.353
+Innsbruck|Austria|47.267|11.4
+Inoucdjouac|Canada|58.45|-78.15
+International Falls|United States|48.601|-93.411
+Inuvik|Canada|68.35|-133.7
+Inver Grove Heights|United States|44.848|-93.043
+Inverness|United Kingdom|57.467|-4.233
+Inyokern|United States|35.647|-117.813
+Iowa City|United States|41.661|-91.53
+Ipatinga|Brazil|-18.917|-42.527
+Ipiales|Colombia|0.83|-77.63
+Ipswich|United Kingdom|52.07|1.14
+Iqaluit|Canada|63.733|-68.5
+Iquique|Chile|-20.217|-70.167
+Iquitos|Peru|-3.748|-73.247
+Iranshahr|Iran|27.204|60.692
+Iringa|Tanzania|-7.767|35.7
+Irkutsk|Russia|52.298|104.296
+Iron Mountain|United States|45.82|-88.066
+Ironwood|United States|46.455|-90.171
+Irvine|United States|33.669|-117.823
+Irving|United States|32.814|-96.949
+Irákleion|Greece|35.325|25.131
+Isernia|Italy|41.603|14.24
+Ishigaki|Japan|24.333|124.15
+Islamabad|Pakistan|33.7|73.167
+Island Lake|Canada|53.967|-94.767
+Islip|United States|40.73|-73.21
+Isola del Cantone|Italy|44.65|8.95
+Istanbul|Turkey|41.019|28.965
+Istres|France|43.517|4.983
+Itabuna|Brazil|-14.788|-39.278
+Itaituba|Brazil|-4.217|-56.017
+Itajaí|Brazil|-26.912|-48.667
+Itanhaém|Brazil|-24.183|-46.789
+Ithaca|United States|42.441|-76.497
+Ittorisseq|Greenland|70.45|-22.45
+Ivalo|Finland|68.65|27.6
+Ivano-Frankivs'k|Ukraine|48.917|24.707
+Ivugivik|Canada|62.417|-77.9
+Iwakuni|Japan|34.15|132.183
+Ixtapa|Mexico|17.667|-101.65
+Ixtepec|Mexico|16.578|-95.101
+Izhevsk|Russia|56.833|53.183
+Izium|Ukraine|49.213|37.257
+Izmail|Ukraine|45.352|28.836
+Izmir|Turkey|38.41|27.142
+Izumo|Japan|35.367|132.767
+Jacareacanga|Brazil|-6.267|-57.65
+Jackson|United States|32.299|-90.185
+Jacksonville|United States|30.332|-81.656
+Jacques-Cartier|Canada|45.533|-73.483
+Jaffrey|United States|42.814|-72.023
+Jaipur|India|26.917|75.817
+Jakar|Bhutan|27.565|90.739
+Jakarta|Indonesia|-6.174|106.829
+Jakobshavn|Greenland|69.217|-51.1
+Jambi|Indonesia|-1.61|103.607
+Jamestown|United States|42.097|-79.235
+Jammu|India|32.73|74.87
+Janado|Japan|26.333|126.8
+Janesville|United States|42.683|-89.019
+Jaraguá do Sul|Brazil|-26.495|-49.104
+Jasper|Canada|52.883|-118.083
+Jasper|United States|30.92|-93.997
+Jaén|Spain|37.767|-3.771
+Jefferson|United States|36.42|-81.473
+Jefferson City|United States|38.577|-92.174
+Jeju|South Korea|33.51|126.522
+Jelovice|Croatia|45.498|14.014
+Jember|Indonesia|-8.184|113.668
+Jendouba|Tunisia|36.501|8.779
+Jepara|Indonesia|-6.575|110.671
+Jerez|Spain|36.683|-6.133
+Jerome|United States|42.724|-114.519
+Jersey City|United States|40.728|-74.078
+Jerusalem|Israel|31.769|35.216
+Jiddah|Saudi Arabia|21.517|39.219
+Jihlava|Czech Republic|49.4|15.591
+Jijel|Algeria|36.8|5.767
+Jinan|China|36.633|117.017
+Jinotega|Nicaragua|13.1|-86.0
+Jizan|Saudi Arabia|16.889|42.551
+Joensuu|Finland|62.6|29.767
+Johannesburg|South Africa|-26.2|28.083
+Johnstown|United States|40.327|-78.922
+Johor Bahru|Malaysia|1.467|103.75
+Joinville|Brazil|-26.304|-48.849
+Joliet|United States|41.525|-88.082
+Jombang|Indonesia|-7.547|112.226
+Jonesboro|United States|35.842|-90.704
+Jonquière|Canada|48.417|-71.25
+Joplin|United States|37.084|-94.513
+Jordan|United States|47.321|-106.91
+João Pessoa|Brazil|-7.117|-34.867
+Juigalpa|Nicaragua|12.083|-85.4
+Juiz de Fora|Brazil|-21.752|-43.353
+Juliaca|Peru|-15.5|-70.133
+Juliustown|United States|40.013|-74.669
+Junction|United States|30.489|-99.772
+Junction City|United States|39.029|-96.831
+Jundiaí|Brazil|-23.186|-46.884
+Juneau|United States|43.406|-88.705
+Jyväskylä|Finland|62.233|25.733
+Jönköping|Sweden|57.783|14.183
+Kabale|Uganda|-1.326|30.004
+Kabul|Afghanistan|34.517|69.183
+Kadena|Japan|26.367|127.75
+Kaduna|Nigeria|10.523|7.44
+Kagoshima|Japan|31.6|130.55
+Kahului|United States|20.895|-156.47
+Kailua|United States|19.641|-155.996
+Kairouan|Tunisia|35.674|10.102
+Kaiser|United States|38.134|-92.59
+Kajaani|Finland|64.233|27.683
+Kake|United States|56.976|-133.947
+Kaktovik|United States|70.132|-143.624
+Kalamazoo|United States|42.292|-85.587
+Kalamáta|Greece|37.039|22.114
+Kalgoorlie|Australia|-30.75|121.467
+Kaliningrad|Russia|54.71|20.5
+Kalispell|United States|48.196|-114.313
+Kalkar|Germany|51.733|6.3
+Kalkum|Germany|51.3|6.767
+Kalmar|Sweden|56.667|16.367
+Kaltag|United States|64.327|-158.722
+Kalush|Ukraine|49.044|24.36
+Kamenica nad Cirochou|Slovakia|48.933|22.0
+Kamianets-Podilskyi|Ukraine|48.683|26.583
+Kamloops|Canada|50.667|-120.333
+Kampala|Uganda|0.316|32.566
+Kanayama|Japan|33.683|135.35
+Kanazawa|Japan|36.561|136.656
+Kanigoro|Indonesia|-8.121|112.205
+Kankakee|United States|41.12|-87.861
+Kano|Nigeria|11.996|8.517
+Kanoya|Japan|31.383|130.85
+Kansas City|United States|39.1|-94.579
+Kaohsiung|Taiwan|22.616|120.313
+Kapuskasing|Canada|49.417|-82.433
+Karachi|Pakistan|24.867|67.05
+Karaj|Iran|35.836|51.01
+Karenga|New Caledonia|-22.017|166.233
+Karlovy Vary|Czech Republic|50.217|12.9
+Karlsruhe|Germany|49.005|8.386
+Karlstad|Sweden|59.367|13.5
+Karpásion|Greece|39.933|25.233
+Kars|Turkey|40.608|43.097
+Karup|Denmark|56.3|9.167
+Kasane|Botswana|-17.817|25.15
+Kashan|Iran|33.984|51.447
+Kashi|China|39.455|75.98
+Kashoji|Japan|34.4|135.283
+Kassel|Germany|51.317|9.5
+Kastrup|Denmark|55.633|12.65
+Katherine|Australia|-14.467|132.267
+Kathmandu|Nepal|27.717|85.317
+Katomérion|Greece|38.65|20.783
+Katowice|Poland|50.267|19.017
+Katterbach|Germany|49.317|10.633
+Katunayaka|Sri Lanka|7.165|79.873
+Kauhava|Finland|63.1|23.083
+Kaumalapau|United States|20.79|-156.99
+Kaunakakai|United States|21.093|-157.024
+Kaunas|Lithuania|54.9|23.9
+Kayonza|Rwanda|-1.946|30.497
+Kayseri|Turkey|38.732|35.485
+Kazan'|Russia|55.75|49.133
+Kearney|United States|40.699|-99.081
+Kecskemét|Hungary|46.9|19.783
+Kediri|Indonesia|-7.823|112.012
+Keene|United States|42.934|-72.278
+Kekaha|United States|21.971|-159.715
+Kelowna|Canada|49.9|-119.483
+Kelso|United States|46.147|-122.908
+Kemerovo|Russia|55.333|86.083
+Kemi|Finland|65.733|24.567
+Kempten im Allgäu|Germany|47.733|10.317
+Kenai|United States|60.554|-151.258
+Kenansville|United States|34.962|-77.962
+Kendari|Indonesia|-3.972|122.515
+Kenora|Canada|49.767|-94.467
+Kenosha|United States|42.585|-87.821
+Kentville|Canada|45.067|-64.5
+Keokuk|United States|40.397|-91.385
+Kerch|Ukraine|45.362|36.471
+Kerman|Iran|30.294|57.084
+Kermanshah|Iran|34.314|47.065
+Kerrville|United States|30.047|-99.14
+Ketchikan|United States|55.342|-131.646
+Key West|United States|24.556|-81.783
+Khabarovsk|Russia|48.481|135.093
+Khamis Mushayt|Saudi Arabia|18.306|42.729
+Khan Yunis|Palestinian Territory|31.34|34.306
+Khanty-Mansiysk|Russia|61.004|69.002
+Kharkiv|Ukraine|50.0|36.25
+Khartoum|Sudan|15.588|32.534
+Kherson|Ukraine|46.642|32.625
+Khmel'nitskiy|Ukraine|49.417|27.0
+Khon Kaen|Thailand|16.433|102.833
+Khorramabad|Iran|33.488|48.356
+Kibeho|Rwanda|-2.636|29.526
+Kibungo|Rwanda|-2.197|30.131
+Kibuye|Rwanda|-2.062|29.328
+Kiel|Germany|54.333|10.133
+Kigali|Rwanda|-1.95|30.059
+Kigoma|Tanzania|-4.877|29.627
+Kilkenny|Ireland|52.654|-7.252
+Kill Devil Hills|United States|36.031|-75.676
+Killeen|United States|31.117|-97.728
+Kilmoluag|United Kingdom|56.5|-6.917
+Kimball|United States|41.236|-103.663
+Kindersley|Canada|51.467|-109.133
+King Salmon|United States|58.688|-156.661
+Kingman|United States|35.189|-114.053
+Kingsport|United States|36.548|-82.562
+Kingston|Canada|44.233|-76.483
+Kingston|Jamaica|18.0|-76.8
+Kingston|Norfolk Island|-29.05|167.95
+Kingstown|Saint Vincent and the Grenadines|13.133|-61.217
+Kingsville|United States|27.516|-97.856
+Kinloss|United Kingdom|57.617|-3.567
+Kinross|United States|46.275|-84.515
+Kinshasa|Congo, Democratic Republic of the|-4.33|15.315
+Kinston|United States|35.263|-77.582
+Kintra|United Kingdom|55.65|-6.25
+Kipnuk|United States|59.939|-164.041
+Kirehe|Rwanda|-2.262|30.632
+Kirkenes|Norway|69.725|30.052
+Kirksville|United States|40.195|-92.583
+Kirkwall|United Kingdom|58.967|-2.95
+Kirmington|United Kingdom|53.583|-0.333
+Kiruna|Sweden|67.85|20.217
+Kish|Iran|26.558|54.019
+Kislakoy|Turkey|40.099|32.602
+Kisumu|Kenya|-0.1|34.75
+Kitakyushu|Japan|33.833|130.833
+Kittilä|Finland|67.667|24.9
+Kivalina|United States|67.727|-164.533
+Kjevik|Norway|58.2|8.1
+Klagenfurt|Austria|46.625|14.305
+Klamath Falls|United States|42.225|-121.782
+Klang|Malaysia|3.033|101.45
+Klawock|United States|55.552|-133.096
+Kleine-Brogel|Belgium|51.167|5.433
+Klemenshof|Germany|50.833|6.667
+Klerksdorp|South Africa|-26.867|26.667
+Knob Hill|Cayman Islands|19.683|-79.883
+Knob Noster|United States|38.767|-93.559
+Knoxville|United States|35.961|-83.921
+Koartac|Canada|61.033|-69.617
+Kobe|Japan|34.69|135.196
+Koblenz|Germany|50.36|7.598
+Kochi|India|9.977|76.27
+Kochi|Japan|33.55|133.55
+Kodiak|United States|57.79|-152.407
+Kofu|Japan|35.662|138.568
+Kokomo|United States|40.486|-86.134
+Koksijde|Belgium|51.1|2.65
+Kolkata|India|22.57|88.37
+Komatsu|Japan|36.4|136.45
+Komatsushima|Japan|34.0|134.583
+Konotop|Ukraine|51.217|33.2
+Konya|Turkey|37.866|32.483
+Koror|Palau|7.333|134.483
+Kos|Greece|36.893|27.289
+Kota Baharu|Malaysia|6.133|102.25
+Kota Kinabalu|Malaysia|5.983|116.067
+Kotzebue|United States|66.898|-162.597
+Kovel|Ukraine|51.217|24.717
+Koyuk|United States|64.932|-161.157
+Kozáni|Greece|40.301|21.786
+Košice|Slovakia|48.717|21.25
+Kraków|Poland|50.083|19.917
+Kramfors|Sweden|62.933|17.793
+Krasnodar|Russia|45.033|38.977
+Krasnoyarsk|Russia|56.017|93.067
+Kremenchuk|Ukraine|49.063|33.404
+Kristianstad|Sweden|56.033|14.133
+Kristiansund|Norway|63.117|7.75
+Kropyvnytskyi|Ukraine|48.5|32.267
+Kruunupyy|Finland|63.717|23.033
+Kryvyi Rih|Ukraine|47.917|33.35
+Kuah|Malaysia|6.317|99.85
+Kuala Lumpur|Malaysia|3.167|101.7
+Kuantan|Malaysia|3.8|103.333
+Kuching|Malaysia|1.55|110.333
+Kudat|Malaysia|6.88|116.849
+Kugaaruk|Canada|68.533|-89.817
+Kugluktuk|Canada|67.833|-115.083
+Kulusuk|Greenland|65.567|-37.183
+Kumamoto|Japan|32.8|130.717
+Kunming|China|25.039|102.718
+Kununurra|Australia|-15.767|128.733
+Kuopio|Finland|62.9|27.683
+Kupang|Indonesia|-10.179|123.598
+Kuressaare|Estonia|58.248|22.504
+Kushiro|Japan|42.975|144.375
+Kustatan|United States|60.716|-151.748
+Kuujjuaq|Canada|58.1|-68.4
+Kuusamo|Finland|65.967|29.183
+Kuwait|Kuwait|29.37|47.978
+Kyiv|Ukraine|50.433|30.517
+Kyoto|Japan|35.012|135.768
+Kyrylivka|Ukraine|46.37|35.367
+Kárpathos|Greece|35.5|27.233
+Kärdla|Estonia|58.998|22.749
+Kérkyra|Greece|39.62|19.92
+Kýthira|Greece|36.15|22.992
+L'Anse-Saint-Jean|Canada|48.233|-70.183
+L'Aquila|Italy|42.35|13.399
+L'Ascension|Canada|48.683|-71.667
+L'Assomption|Canada|45.817|-73.433
+L'viv|Ukraine|49.833|24.0
+La Baie|Canada|48.333|-70.867
+La Ceiba|Honduras|15.783|-86.8
+La Chica|Venezuela|10.933|-64.017
+La Crosse|United States|43.801|-91.24
+La Esperanza|Honduras|14.3|-88.183
+La Grande|United States|45.325|-118.088
+La Grange|United States|29.906|-96.877
+La Hougue|Jersey|49.217|-2.217
+La Junta|United States|37.985|-103.544
+La Mesa|Honduras|15.417|-87.883
+La Paz|Bolivia|-16.5|-68.15
+La Paz|Mexico|24.167|-110.3
+La Plata|Argentina|-34.92|-57.97
+La Roche-sur-Yon|France|46.667|-1.433
+La Rochelle|France|46.167|-1.15
+La Romana|Dominican Republic|18.417|-68.967
+La Ronge|Canada|55.1|-105.3
+La Serena|Chile|-29.908|-71.254
+La Spezia|Italy|44.1|9.817
+La Tuque|Canada|47.45|-72.783
+La Verne|United States|34.101|-117.768
+La Veta|United States|37.505|-105.008
+Laage|Germany|53.933|12.35
+Lac La Biche|Canada|54.772|-111.965
+Lacon|United States|41.025|-89.411
+Laconia|United States|43.528|-71.47
+Ladysmith|United States|45.463|-91.104
+Lafayette|United States|30.224|-92.02
+Lager Lechfeld|Germany|48.167|10.85
+Lages|Brazil|-27.822|-50.331
+Laghouat|Algeria|33.8|2.883
+Lagos|Nigeria|6.455|3.384
+Laguna Tepic|Mexico|21.517|-104.883
+Lahaina|United States|20.878|-156.683
+Lahore|Pakistan|31.55|74.344
+Lahr|Germany|48.35|7.867
+Laigueglia|Italy|43.967|8.15
+Lajes|Portugal|38.767|-27.1
+Lake Charles|United States|30.227|-93.217
+Lake Minchumina|United States|63.883|-152.312
+Lakeland|United States|28.039|-81.95
+Lakenheath|United Kingdom|52.433|0.567
+Lakeview|United States|42.189|-120.346
+Lakewood|United States|39.705|-105.081
+Lamar|United States|38.087|-102.621
+Lambertville|United States|41.766|-83.628
+Lamoni|United States|40.623|-93.934
+Lampang|Thailand|18.298|99.507
+Lampedusa|Italy|35.5|12.6
+Lancaster|United States|32.592|-96.756
+Land O' Lakes|United States|46.161|-89.219
+Lander|United States|42.833|-108.731
+Landsberg|Germany|48.05|10.867
+Lannion|France|48.733|-3.467
+Lansing|United States|42.733|-84.556
+Lanzhou|China|36.056|103.792
+Laoag|Philippines|18.199|120.594
+Lappeenranta|Finland|61.067|28.183
+Lar|Iran|27.684|54.344
+Lara|Australia|-38.017|144.4
+Laramie|United States|41.311|-105.591
+Laredo|United States|27.506|-99.508
+Larnaca|Cyprus|34.917|33.629
+Las Cruces|United States|32.312|-106.778
+Las Palmas|Spain|28.15|-15.417
+Las Vegas|United States|35.594|-105.224
+Lasqueti|Canada|49.483|-124.35
+Latacunga|Ecuador|-0.933|-78.617
+Latakia|Syria|35.517|35.783
+Latina|Italy|41.533|12.967
+Latrobe|United States|40.321|-79.379
+Launceston|Australia|-41.45|147.167
+Laupheim|Germany|48.233|9.883
+Lausanne|Switzerland|46.52|6.633
+Lawang|Indonesia|-7.831|112.697
+Lawrence|United States|38.972|-95.235
+Lawrenceville|United States|33.956|-83.988
+Lawton|United States|34.609|-98.39
+Le Lamentin|Martinique|14.6|-61.0
+Le Mans|France|48.0|0.2
+Le Mars|United States|42.794|-96.166
+Le Puy|France|45.033|3.883
+Leader|Canada|50.883|-109.55
+Leadville|United States|39.251|-106.293
+Leaf River|Canada|58.767|-69.117
+Learmonth|Australia|-22.25|114.083
+Lebanon|United States|43.642|-72.252
+Lecce|Italy|40.383|18.183
+Lecco|Italy|45.85|9.4
+Leeds|United Kingdom|53.8|-1.583
+Leeming Bar|United Kingdom|54.3|-1.55
+Leesburg|United States|28.811|-81.878
+Leeuwarden|Netherlands|53.2|5.79
+Leeville|United States|29.248|-90.208
+Leganés|Spain|40.332|-3.769
+Leghorn|Italy|43.552|10.308
+Leh|India|34.17|77.58
+Leiden|Netherlands|52.16|4.49
+Leipzig|Germany|51.3|12.333
+Lelystad|Netherlands|52.52|5.48
+Lemoore|United States|36.301|-119.783
+Lennoxville|Canada|45.367|-71.867
+Les Abymes|Guadeloupe|16.267|-61.5
+Lethbridge|Canada|49.7|-112.833
+Leticia|Colombia|-4.215|-69.941
+Letlhakane|Botswana|-21.417|25.583
+Leuchars|United Kingdom|56.383|-2.883
+Lewisburg|United States|37.802|-80.446
+Lewiston|United States|46.417|-117.018
+Lewistown|United States|47.062|-109.428
+Lexington|United States|35.824|-80.253
+León|Mexico|21.117|-101.667
+León|Spain|42.6|-5.567
+Liberal|United States|37.043|-100.921
+Liberec|Czech Republic|50.764|15.065
+Liberia|Costa Rica|10.633|-85.433
+Libreville|Gabon|0.383|9.45
+Lichinga|Mozambique|-13.313|35.241
+Liebenscheid|Germany|50.7|8.1
+Liepāja|Latvia|56.517|21.017
+Lifford|Ireland|54.832|-7.484
+Lihue|United States|21.981|-159.371
+Lille|France|50.633|3.067
+Lima|Peru|-12.05|-77.05
+Lima|United States|40.743|-84.105
+Lime Village|United States|61.356|-155.436
+Limeira|Brazil|-22.565|-47.402
+Limerick|Ireland|52.665|-8.623
+Limoges|France|45.85|1.25
+Limon|United States|39.264|-103.692
+Lincoln|United States|40.148|-89.365
+Linköping|Sweden|58.417|15.617
+Linton upon Ouse|United Kingdom|54.033|-1.25
+Linz|Austria|48.3|14.3
+Lisbon|Portugal|38.717|-9.133
+Litchfield|United States|39.175|-89.654
+Little Falls|United States|45.976|-94.363
+Little Prairie|Canada|55.7|-121.617
+Little Rock|United States|34.746|-92.29
+Livermore|United States|37.682|-121.768
+Liverpool|Canada|44.033|-64.717
+Liverpool|United Kingdom|53.417|-3.0
+Livingston|United States|45.662|-110.561
+Livingstone|Zambia|-17.85|25.867
+Livonia|United States|42.368|-83.353
+Liška|Croatia|44.577|14.376
+Ljubljana|Slovenia|46.055|14.514
+Ljungbyhed|Sweden|56.067|13.217
+Llano|United States|30.759|-98.675
+Lleida|Spain|41.617|0.633
+Lloydminster|Canada|53.283|-110.0
+Lobamba|Swaziland|-26.467|31.2
+Lod|Israel|31.943|34.885
+Logan|United States|41.735|-111.834
+Logroño|Spain|42.465|-2.446
+Lokerane|Botswana|-24.883|24.667
+Lome|Togo|6.132|1.223
+Lompoc|United States|34.639|-120.458
+London|Canada|42.983|-81.25
+London|Kiribati|1.983|-157.467
+London|United Kingdom|51.5|-0.117
+London|United States|37.129|-84.083
+Londrina|Brazil|-23.3|-51.15
+Lone Rock|United States|43.183|-90.198
+Long Beach|United States|33.767|-118.189
+Longford|Ireland|53.725|-7.798
+Longue-Pointe-de-Mingan|Canada|50.267|-64.15
+Longview|United States|32.501|-94.74
+Longville|United States|46.986|-94.211
+Longyearbyen|Svalbard and Jan Mayen|78.217|15.633
+Loreto|Mexico|26.017|-111.35
+Los Alamitos|United States|33.803|-118.073
+Los Alamos|United States|35.888|-106.307
+Los Angeles|United States|34.052|-118.244
+Los Baldíos|Spain|28.467|-16.317
+Los Llanos|Spain|38.917|-1.85
+Los Mochis|Mexico|25.767|-108.967
+Lossiemouth|United Kingdom|57.7|-3.283
+Louisa|United States|38.025|-78.004
+Louisburg|United States|36.099|-78.301
+Louisville|United States|38.254|-85.759
+Lovelock|United States|40.179|-118.473
+Lowell|United States|42.633|-71.316
+Lubbock|United States|33.578|-101.855
+Lublin|Poland|51.246|22.568
+Lucca|Italy|43.826|10.579
+Lucknow|India|26.85|80.917
+Lucky Lake|Canada|50.983|-107.133
+Ludington|United States|43.955|-86.453
+Lufkin|United States|31.338|-94.729
+Lugano|Switzerland|46.0|8.967
+Lugo|Spain|43.017|-7.55
+Luhans'k|Ukraine|48.567|39.333
+Luleå|Sweden|65.583|22.15
+Lumberton|United States|34.618|-79.009
+Lungi|Sierra Leone|8.641|-13.222
+Luqa|Malta|35.859|14.489
+Lusaka|Zambia|-15.417|28.283
+Luton|United Kingdom|51.883|-0.417
+Luts'k|Ukraine|50.75|25.336
+Luverne|United States|43.654|-96.213
+Luxembourg|Luxembourg|49.612|6.13
+Luxeuil-les-Bains|France|47.817|6.383
+Luxor|Egypt|25.683|32.65
+Lučenec|Slovakia|48.333|19.667
+Lycksele|Sweden|64.6|18.667
+Lydd|United Kingdom|50.95|0.917
+Lynchburg|United States|37.414|-79.142
+Lyneham|United Kingdom|51.517|-1.967
+Lynn Lake|Canada|56.85|-101.05
+Lyon|France|45.75|4.85
+Lysychansk|Ukraine|48.917|38.4
+Lytton|Canada|50.233|-121.567
+Lárisa|Greece|39.637|22.42
+Ma'rib|Yemen|15.417|45.35
+Maastricht|Netherlands|50.85|5.69
+Macau|Macau|22.201|113.546
+Maceió|Brazil|-9.667|-35.717
+Macerata|Italy|43.3|13.453
+Mackinac Island|United States|45.849|-84.619
+Macomb|United States|40.459|-90.672
+Macon|United States|32.841|-83.632
+Madera|United States|36.961|-120.061
+Madison|United States|43.073|-89.401
+Madrid|Spain|40.4|-3.683
+Mae Hong Son|Thailand|19.267|97.933
+Maebashi|Japan|36.389|139.063
+Magadan|Russia|59.567|150.8
+Magdalena|Bolivia|-13.233|-64.2
+Mahajanga|Madagascar|-15.717|46.317
+Mahilyow|Belarus|53.917|30.35
+Mahón|Spain|39.883|4.25
+Mainz|Germany|49.983|8.267
+Majuro|Marshall Islands|7.1|171.383
+Makassar|Indonesia|-5.14|119.422
+Makkovik|Canada|55.083|-59.183
+Malabo|Equatorial Guinea|3.75|8.783
+Malang|Indonesia|-7.984|112.621
+Malatya|Turkey|38.353|38.312
+Maldonado|Uruguay|-34.9|-54.95
+Male|Maldives|4.167|73.5
+Malmö|Sweden|55.6|13.0
+Malta|United States|42.306|-113.369
+Mamoudzou|Mayotte|-12.779|45.227
+Manado|Indonesia|1.475|124.842
+Managua|Nicaragua|12.151|-86.268
+Manama|Bahrain|26.236|50.583
+Manassas|United States|38.751|-77.475
+Manaus|Brazil|-3.113|-60.025
+Mancha Nueva|Dominican Republic|18.433|-69.683
+Manchester|United Kingdom|53.5|-2.217
+Manchester|United States|42.996|-71.455
+Manhattan|United States|39.184|-96.572
+Manicoré|Brazil|-5.812|-61.298
+Manila|Philippines|14.604|120.982
+Manistee|United States|44.244|-86.324
+Manistique|United States|45.958|-86.246
+Manitowoc|United States|44.089|-87.658
+Maniwaki|Canada|46.367|-75.967
+Mankato|United States|44.164|-93.999
+Manley Hot Springs|United States|65.001|-150.634
+Manokwari|Indonesia|-0.861|134.062
+Mansfield|United States|40.758|-82.515
+Manston|United Kingdom|51.35|1.367
+Manta|Ecuador|-0.95|-80.733
+Manteo|United States|35.908|-75.676
+Mantua|Italy|45.156|10.792
+Manzanillo|Cuba|20.343|-77.117
+Manzanillo|Mexico|19.05|-104.333
+Manzini|Swaziland|-26.483|31.367
+Maple Creek|Canada|49.917|-109.467
+Maple Lake|United States|45.229|-94.002
+Maputo|Mozambique|-25.965|32.589
+Mar del Plata|Argentina|-38.0|-57.55
+Marabá|Brazil|-5.35|-49.117
+Maracaibo|Venezuela|10.632|-71.641
+Maracay|Venezuela|10.247|-67.596
+Marathon|United States|24.714|-81.09
+Marburg|Germany|50.808|8.772
+Marfa|United States|30.308|-104.019
+Marham|United Kingdom|52.65|0.55
+Marianna|United States|30.774|-85.227
+Maribor|Slovenia|46.555|15.647
+Maricourt|Canada|61.6|-71.95
+Mariehamn|Åland Islands|60.1|19.95
+Marietta|United States|33.953|-84.55
+Marigot|Dominica|15.533|-61.3
+Maringá|Brazil|-23.417|-51.917
+Marion|United States|36.835|-81.515
+Mariupol|Ukraine|47.096|37.549
+Marquette|United States|46.544|-87.395
+Marrakech|Morocco|31.63|-8.0
+Marsa Matruh|Egypt|31.35|27.233
+Marseille|France|43.3|5.4
+Marshall|United States|42.272|-84.963
+Marshalltown|United States|42.049|-92.908
+Marshfield|United States|44.669|-90.172
+Martapura|Indonesia|-3.41|114.847
+Martinsburg|United States|39.456|-77.964
+Martinsville|United States|36.692|-79.873
+Mary's Harbour|Canada|52.3|-55.833
+Marysville|United States|39.146|-121.591
+Masbate|Philippines|12.367|123.617
+Mascara|Algeria|35.394|0.14
+Mashhad|Iran|36.297|59.606
+Masjed Soleyman|Iran|31.936|49.304
+Masjid Ibn Rashid|Saudi Arabia|27.917|45.4
+Mason|United States|42.579|-84.444
+Mason City|United States|43.154|-93.201
+Massa|Italy|44.033|10.133
+Massena|United States|44.928|-74.892
+Mata de Palo|Costa Rica|9.95|-84.15
+Mata'utu|Wallis and Futuna|-13.283|-176.133
+Matagami|Canada|49.75|-77.633
+Matamoros|Mexico|25.883|-97.5
+Matanzas|Cuba|23.041|-81.578
+Matera|Italy|40.667|16.6
+Matsubara|Japan|24.783|125.267
+Matsue|Japan|35.471|133.052
+Matsumoto|Japan|36.233|137.967
+Matsushima|Japan|38.367|141.072
+Matsuyama|Japan|33.836|132.753
+Mattoon|United States|39.483|-88.373
+Maturín|Venezuela|9.75|-63.177
+Maumere|Indonesia|-8.625|122.221
+Maun|Botswana|-19.983|23.417
+Mauá|Brazil|-23.668|-46.461
+Maxton|United States|34.735|-79.349
+Mayo|Canada|63.6|-135.917
+Mayport|United States|30.393|-81.431
+Mazatlán|Mexico|23.217|-106.417
+Mbabane|Swaziland|-26.317|31.133
+Mbaléni|Comoros|-11.55|43.274
+Mbeya|Tanzania|-8.9|33.45
+McAlester|United States|34.933|-95.77
+McAllen|United States|26.203|-98.23
+McCall|United States|44.911|-116.099
+McCarthy|United States|61.433|-142.922
+McComb|United States|31.244|-90.453
+McCook|United States|40.202|-100.626
+McGrath|United States|62.956|-155.596
+McGregor|United States|46.607|-93.314
+McKinley Park|United States|63.733|-148.914
+McKinney|United States|33.198|-96.615
+McLeod Lake|Canada|55.0|-123.033
+McMinnville|United States|45.21|-123.199
+Meacham|United States|45.507|-118.421
+Meadow Lake|Canada|54.13|-108.435
+Meadville|United States|41.641|-80.151
+Mecca|Saudi Arabia|21.427|39.826
+Medan|Indonesia|3.583|98.667
+Medellín|Colombia|6.251|-75.576
+Medford|United States|42.327|-122.876
+Medicine Hat|Canada|50.033|-110.683
+Medicine Lodge|United States|37.281|-98.58
+Medina|Saudi Arabia|24.469|39.614
+Meeker|United States|40.037|-107.913
+Mehamn|Norway|71.033|27.85
+Mejlby|Denmark|56.0|8.333
+Meknes|Morocco|33.9|-5.55
+Mekoryuk|United States|60.388|-166.185
+Melaka|Malaysia|2.197|102.248
+Melbourne|Australia|-37.817|144.967
+Melbourne|United States|28.084|-80.608
+Melekeok|Palau|7.493|134.634
+Melfa|United States|37.649|-75.741
+Melfort|Canada|52.867|-104.6
+Melilla|Spain|35.317|-2.95
+Melitopol|Ukraine|46.849|35.367
+Melun|France|48.533|2.667
+Memambetsu|Japan|43.907|144.174
+Memmingen|Germany|47.986|10.181
+Memphis|United States|35.15|-90.049
+Mena|United States|34.586|-94.24
+Mendoza|Argentina|-32.883|-68.817
+Mene Grande|Venezuela|9.85|-70.926
+Menominee|United States|45.108|-87.614
+Menomonie|United States|44.876|-91.919
+Merced|United States|37.302|-120.483
+Mercury|United States|36.661|-115.994
+Meriden|United States|41.538|-72.807
+Meridian|United States|32.364|-88.704
+Merrill|United States|45.181|-89.683
+Merseburg|Germany|51.356|11.992
+Merzifon|Turkey|40.873|35.463
+Mesa|United States|33.422|-111.823
+Mesquite|United States|32.767|-96.599
+Messina|Italy|38.183|15.567
+Metlakatla|United States|55.129|-131.572
+Metropolis|United States|37.151|-88.732
+Metz|France|49.133|6.167
+Mexicali|Mexico|32.652|-115.468
+Mexico City|Mexico|19.434|-99.139
+Meßstetten|Germany|48.183|8.967
+Miami|Canada|49.367|-98.25
+Miami|United States|25.774|-80.194
+Middle Wallop|United Kingdom|51.133|-1.583
+Middlesboro|United States|36.608|-83.717
+Midland|United States|31.997|-102.078
+Midlothian|United States|32.482|-96.994
+Miercurea Ciuc|Romania|46.35|25.8
+Mihonoseki|Japan|35.567|133.317
+Mikkeli|Finland|61.683|27.25
+Milan|Italy|45.467|9.2
+Mildenhall|United Kingdom|52.35|0.517
+Miles City|United States|46.408|-105.841
+Milford|United States|38.397|-113.011
+Milk River|Canada|49.133|-112.083
+Milledgeville|United States|33.08|-83.232
+Millington|United States|35.341|-89.897
+Millinocket|United States|45.657|-68.71
+Millville|United States|39.402|-75.039
+Milton|United States|30.632|-87.04
+Milwaukee|United States|43.039|-87.906
+Minami|Japan|24.783|141.317
+Minatitlán|Mexico|17.983|-94.517
+Mineral Wells|United States|32.808|-98.113
+Mineral'nyye Vody|Russia|44.21|43.135
+Minneapolis|United States|44.98|-93.264
+Minot|United States|48.233|-101.296
+Minsk|Belarus|53.9|27.567
+Miri|Malaysia|4.383|113.983
+Mirnyy|Russia|62.535|113.961
+Misawa|Japan|40.684|141.36
+Missoula|United States|46.872|-113.994
+Mitchell|United States|43.709|-98.03
+Mito|Japan|36.367|140.467
+Miyazaki|Japan|31.9|131.433
+Moab|United States|38.573|-109.55
+Mobile|United States|30.694|-88.043
+Mobridge|United States|45.537|-100.428
+Mochudi|Botswana|-24.417|26.15
+Mococa|Brazil|-21.468|-47.005
+Modena|Italy|44.647|10.926
+Modesto|United States|37.639|-120.997
+Mogi das Cruzes|Brazil|-23.523|-46.188
+Mohyliv-Podilskyi|Ukraine|48.45|27.783
+Molde|Norway|62.733|7.183
+Moline|United States|41.507|-90.515
+Mombasa|Kenya|-4.05|39.667
+Mombetsu|Japan|44.352|143.352
+Monaco|Monaco|43.733|7.417
+Monastir|Tunisia|35.783|10.833
+Monclova|Mexico|26.9|-101.417
+Moncton|Canada|46.083|-64.767
+Mongaguá|Brazil|-24.087|-46.629
+Mongar|Bhutan|27.275|91.24
+Monroe|United States|32.509|-92.119
+Mont-Apica|Canada|47.983|-71.433
+Mont-Joli|Canada|48.583|-68.183
+Mont-de-Marsan|France|43.883|-0.5
+Montague|United States|41.728|-122.528
+Montauk|United States|41.036|-71.955
+Monte Real|Portugal|39.85|-8.867
+Montego Bay|Jamaica|18.467|-77.917
+Monterey|United States|36.6|-121.895
+Monteria|Colombia|8.76|-75.887
+Monterrey|Mexico|25.667|-100.317
+Montes Claros|Brazil|-16.717|-43.867
+Montevideo|United States|44.942|-95.724
+Montevideo|Uruguay|-34.858|-56.171
+Montgauch|France|43.0|1.083
+Montgomery|United States|32.367|-86.3
+Monticello|United States|33.629|-91.791
+Montijo|Portugal|38.7|-8.967
+Montmagny|Canada|46.967|-70.55
+Montpellier|France|43.6|3.883
+Montreal|Canada|45.467|-73.75
+Montrose|United States|38.478|-107.876
+Montélimar|France|44.567|4.75
+Monza|Italy|45.584|9.274
+Monólithos|Greece|36.4|25.483
+Moorhead|United States|46.874|-96.768
+Moose Lake|United States|46.454|-92.762
+Moosonee|Canada|51.267|-80.65
+Mora|United States|45.877|-93.294
+Morden|Canada|49.183|-98.1
+Morelia|Mexico|19.7|-101.117
+Morgantown|United States|39.63|-79.956
+Mori|Yemen|12.633|53.9
+Moriarty|United States|34.99|-106.049
+Morioka|Japan|39.702|141.155
+Morocure|Venezuela|8.26|-62.707
+Morogoro|Tanzania|-6.817|37.667
+Moroni|Comoros|-11.704|43.24
+Morris|United States|41.357|-88.421
+Morristown|United States|40.797|-74.482
+Morrisville|United States|44.562|-72.598
+Morón|Spain|37.133|-5.45
+Moscow|Russia|55.752|37.616
+Moscow|United States|46.732|-117.0
+Moses Lake|United States|47.13|-119.278
+Moshi|Tanzania|-3.35|37.333
+Mosinee|United States|44.793|-89.703
+Mosjøen|Norway|65.833|13.2
+Mossbank|United Kingdom|60.45|-1.2
+Mossoró|Brazil|-5.191|-37.345
+Mostar|Bosnia and Herzegovina|43.343|17.808
+Moultrie|United States|31.18|-83.789
+Moundou|Chad|8.567|16.083
+Mount Airy|United States|36.499|-80.607
+Mount Carmel|United States|38.411|-87.761
+Mount Forest|Canada|43.967|-80.733
+Mount Holly|United States|39.993|-74.788
+Mount Ida|United States|34.557|-93.634
+Mount Isa|Australia|-20.733|139.5
+Mount Pearl Park|Canada|47.517|-52.783
+Mount Pleasant|United States|33.157|-94.968
+Mount Pocono|United States|41.122|-75.365
+Mount Shasta|United States|41.31|-122.311
+Mount Vernon|United States|38.317|-88.903
+Mount Wilson|United States|34.226|-118.066
+Mountain Home|United States|36.335|-92.385
+Mountain View|United States|37.386|-122.084
+Mtwara|Tanzania|-10.267|40.183
+Mu'askar al Murtafi'ah|Oman|23.564|58.25
+Muhanga|Rwanda|-2.084|29.731
+Mukachevo|Ukraine|48.45|22.75
+Muldraugh|United States|37.937|-85.992
+Mulhouse|France|47.583|7.517
+Mullan|United States|47.47|-115.802
+Mullingar|Ireland|53.533|-7.35
+Multan|Pakistan|30.158|71.525
+Mumbai|India|18.975|72.826
+Muncie|United States|40.193|-85.386
+Munich|Germany|48.15|11.583
+Munising|United States|46.411|-86.648
+Murcia|Spain|37.986|-1.13
+Murmansk|Russia|68.972|33.082
+Muscat|Oman|23.613|58.593
+Muscatine|United States|41.424|-91.043
+Muscle Shoals|United States|34.745|-87.668
+Muskegon|United States|43.234|-86.248
+Muskogee|United States|35.748|-95.37
+Muskoka Falls|Canada|45.0|-79.3
+Musoma|Tanzania|-1.5|33.8
+Mwanza|Tanzania|-2.517|32.9
+Mykolayiv|Ukraine|46.967|32.0
+Myrhorod|Ukraine|49.967|33.6
+Myrtle Beach|United States|33.689|-78.887
+Mytilíni|Greece|39.11|26.555
+Málaga|Spain|36.717|-4.417
+Mâcon|France|46.3|4.833
+Méné Guen|France|47.783|-3.433
+Mérida|Mexico|20.967|-89.617
+Mérida|Venezuela|8.598|-71.145
+Móstoles|Spain|40.323|-3.864
+Mönchengladbach|Germany|51.2|6.433
+Mücheln|Germany|51.3|11.8
+Münster|Germany|51.967|7.633
+Mýkonos|Greece|37.45|25.333
+N'Djamena|Chad|12.109|15.048
+Naas|Ireland|53.216|-6.667
+Nabesna|United States|62.372|-143.009
+Nablus|Palestinian Territory|32.221|35.254
+Nacogdoches|United States|31.604|-94.655
+Nador|Morocco|35.17|-2.93
+Nagano|Japan|36.649|138.195
+Nagasaki|Japan|32.755|129.868
+Nagoya|Japan|35.167|136.917
+Nagpur|India|21.15|79.1
+Naha|Japan|26.207|127.673
+Nahanni Butte|Canada|61.05|-123.367
+Nain|Canada|56.55|-61.683
+Nairobi|Kenya|-1.283|36.817
+Najran|Saudi Arabia|17.506|44.184
+Naka-shibetsu|Japan|43.55|144.983
+Nakusp|Canada|50.233|-117.8
+Nal'chik|Russia|43.498|43.619
+Nampula|Mozambique|-15.12|39.265
+Namsos|Norway|64.483|11.5
+Nan|Thailand|18.783|100.783
+Nanaimo|Canada|49.15|-123.917
+Nancy|France|48.683|6.2
+Nanjing|China|32.062|118.778
+Nanning|China|22.817|108.317
+Nanoose Bay|Canada|49.25|-124.183
+Nantes|France|47.217|-1.55
+Nanticoke|Canada|42.8|-80.067
+Nantucket|United States|41.283|-70.099
+Napa|United States|38.297|-122.286
+Naperville|United States|41.786|-88.147
+Naples|Italy|40.833|14.25
+Naples|United States|26.142|-81.795
+Nara|Japan|34.684|135.805
+Narsarsuaq|Greenland|61.167|-45.417
+Narvik|Norway|68.436|17.437
+Nashua|United States|42.765|-71.468
+Nashville|United States|36.166|-86.784
+Nassau|Bahamas|25.083|-77.35
+Natal|Brazil|-5.783|-35.217
+Natal|Canada|49.733|-114.85
+Natashquan|Canada|50.183|-61.817
+Natchez|United States|31.56|-91.403
+Natchitoches|United States|31.761|-93.086
+Naumburg (Saale)|Germany|51.152|11.814
+Navan|Ireland|53.653|-6.681
+Nawabshah|Pakistan|26.25|68.417
+Ndola|Zambia|-12.967|28.633
+Nebraska City|United States|40.677|-95.859
+Neddy Harbour|Canada|49.533|-57.867
+Needles|United States|34.848|-114.614
+Nelson|Canada|49.483|-117.283
+Nenagh|Ireland|52.862|-8.197
+Nenana|United States|64.564|-149.093
+Neuburg an der Donau|Germany|48.733|11.183
+Neuchâtel|Switzerland|47.0|6.967
+Neuostheim|Germany|49.477|8.514
+Neuquén|Argentina|-38.95|-68.067
+Nevers|France|46.983|3.167
+Nevsehir|Turkey|38.625|34.712
+New Bedford|United States|41.636|-70.934
+New Bern|United States|35.108|-77.044
+New Braunfels|United States|29.703|-98.124
+New Carlisle|Canada|48.0|-65.333
+New Castle|United States|41.004|-80.347
+New Delhi|India|28.6|77.2
+New Haven|United States|41.308|-72.928
+New Iberia|United States|30.004|-91.819
+New Orleans|United States|29.955|-90.075
+New Philadelphia|United States|40.49|-81.446
+New Plymouth|New Zealand|-39.058|174.074
+New Richmond|United States|45.123|-92.537
+New Smyrna Beach|United States|29.026|-80.927
+New Ulm|United States|44.312|-94.461
+New York|United States|40.714|-74.006
+Newark|United States|40.058|-82.401
+Newberry|United States|46.355|-85.51
+Newbridge|Ireland|53.182|-6.797
+Newburgh|United States|41.503|-74.01
+Newcastle|Saint Kitts and Nevis|17.2|-62.583
+Newcastle|United Kingdom|54.988|-1.619
+Newhalen|United States|59.72|-154.897
+Newhall|United States|34.385|-118.531
+Newnan|United States|33.381|-84.8
+Newport|United States|35.605|-91.282
+Newport News|United States|36.979|-76.428
+Newton|United States|38.047|-97.345
+Ngaoundere|Cameroon|7.317|13.583
+Niagara Falls|United States|43.094|-79.057
+Niamey|Niger|13.517|2.117
+Niamtougou|Togo|9.768|1.105
+Nice|France|43.7|7.25
+Nicolet|Canada|46.217|-72.6
+Nicosia|Cyprus|35.167|33.367
+Niederstetten|Germany|49.4|9.919
+Niigata|Japan|37.917|139.05
+Nijmegen|Netherlands|51.85|5.86
+Nipawin|Canada|53.367|-104.017
+Nizhnevartovsk|Russia|60.933|76.567
+Nizhny Novgorod|Russia|56.327|44.008
+Nizhyn|Ukraine|51.038|31.886
+Niš|Serbia|43.325|21.903
+Noatak|United States|67.571|-162.965
+Nogales|United States|31.34|-110.934
+Nome|United States|64.501|-165.406
+Nordholz|Germany|53.783|8.6
+Norfolk|United States|36.847|-76.285
+Norman|United States|35.223|-97.439
+Norman Wells|Canada|65.283|-126.85
+Normandin|Canada|48.833|-72.517
+Norrköping|Sweden|58.6|16.183
+North Adams|United States|42.701|-73.109
+North Battleford|Canada|52.767|-108.283
+North Bay|Canada|46.3|-79.45
+North Bend|United States|43.407|-124.224
+North Kamloops|Canada|50.683|-120.367
+North Las Vegas|United States|36.199|-115.118
+North Myrtle Beach|United States|33.816|-78.68
+North Platte|United States|41.124|-100.765
+North Wilkesboro|United States|36.158|-81.148
+Northolt|United Kingdom|51.533|-0.367
+Northway|United States|62.962|-141.937
+Norwalk|United States|33.902|-118.082
+Norway House|Canada|53.967|-97.833
+Norwich|United Kingdom|52.633|1.3
+Norwood|United States|42.195|-71.199
+Notodden|Norway|59.567|9.283
+Notre-Dame-de-la-Salette|Canada|45.767|-75.583
+Nottingham|United Kingdom|52.95|-1.15
+Nouadhibou|Mauritania|20.902|-17.042
+Nouakchott|Mauritania|18.119|-16.041
+Nouaseur|Morocco|33.38|-7.61
+Nouméa|New Caledonia|-22.267|166.45
+Nouveau-Comptoir|Canada|53.0|-78.817
+Nova Kakhovka|Ukraine|46.755|33.375
+Novara|Italy|45.45|8.617
+Novo Hamburgo|Brazil|-29.691|-51.143
+Novokuznetsk|Russia|53.75|87.1
+Novosibirsk|Russia|55.041|82.934
+Now Shahr|Iran|36.645|51.496
+Noáin|Spain|42.75|-1.633
+Nuevo Laredo|Mexico|27.5|-99.517
+Nuiqsut|United States|70.218|-150.976
+Nuku'alofa|Tonga|-21.133|-175.2
+Nukus|Uzbekistan|42.453|59.61
+Nuoro|Italy|40.317|9.333
+Nuremberg|Germany|49.448|11.068
+Nutak|Canada|57.467|-61.833
+Nyagatare|Rwanda|-1.286|30.31
+Nyamata|Rwanda|-2.205|30.125
+Nyanza|Rwanda|-2.352|29.74
+Nyköping|Sweden|58.75|17.0
+Náxos|Greece|37.106|25.376
+Nîmes|France|43.833|4.35
+O'Neill|United States|42.458|-98.648
+Oak Harbor|United States|48.293|-122.643
+Oak Island|United States|33.917|-78.161
+Oak Ridge|United States|36.01|-84.27
+Oakdale|United States|30.816|-92.66
+Oakland|United States|37.804|-122.271
+Oaxaca|Mexico|17.05|-96.717
+Oberpfaffenhofen|Germany|48.067|11.267
+Obihiro|Japan|42.917|143.204
+Ocala|United States|29.187|-82.14
+Ocean City|United States|38.337|-75.085
+Ocean Falls|Canada|52.35|-127.7
+Oceanside|United States|33.196|-117.379
+Odaira|Japan|30.55|130.967
+Odaka|Japan|37.2|140.417
+Odate|Japan|40.269|140.568
+Odense|Denmark|55.4|10.383
+Odesa|Ukraine|46.467|30.733
+Odessa|United States|31.846|-102.368
+Odiham|United Kingdom|51.25|-0.933
+Oelwein|United States|42.673|-91.914
+Ofunakoshi|Japan|34.273|129.355
+Ogallala|United States|41.128|-101.72
+Ogden|United States|41.223|-111.974
+Ogimachiya|Japan|35.833|139.4
+Ohrid|Macedonia|41.117|20.802
+Oiapoque|Brazil|3.833|-51.833
+Oita|Japan|33.237|131.604
+Okata|Japan|34.783|139.383
+Okayama|Japan|34.65|133.917
+Okazato|Japan|33.1|139.783
+Okeechobee|United States|27.244|-80.83
+Oklahoma City|United States|35.468|-97.516
+Okmulgee|United States|35.623|-95.961
+Olathe|United States|38.881|-94.819
+Olbia|Italy|40.917|9.517
+Old Crow|Canada|67.567|-139.8
+Oleksandriia|Ukraine|48.667|33.117
+Olive Branch|United States|34.962|-89.83
+Olivia|United States|44.776|-94.99
+Olney|United States|38.731|-88.085
+Olomouc|Czech Republic|49.594|17.251
+Olsztyn|Poland|53.778|20.48
+Olympia|United States|47.038|-122.901
+Omaha|United States|41.259|-95.938
+Omak|United States|48.411|-119.528
+Omsk|Russia|55.0|73.4
+Onefour|Canada|49.067|-110.45
+Ontario|United States|34.063|-117.651
+Oostende|Belgium|51.217|2.917
+Oradea|Romania|47.067|21.933
+Oral|Kazakhstan|51.233|51.367
+Oran|Algeria|35.691|-0.642
+Orange|France|44.133|4.8
+Orange|United States|30.093|-93.737
+Orange City|United States|43.007|-96.058
+Orangeburg|United States|33.492|-80.856
+Oranjestad|Aruba|12.517|-70.033
+Ord|United States|41.603|-98.926
+Orenburg|Russia|51.785|55.099
+Oristano|Italy|39.9|8.583
+Orlando|United States|28.538|-81.379
+Orléans|France|47.917|1.9
+Ormond Beach|United States|29.286|-81.056
+Oroville|United States|39.514|-121.556
+Orr|United States|48.054|-92.831
+Ortonville|United States|45.305|-96.445
+Orumiyeh|Iran|37.555|45.072
+Oruro|Bolivia|-17.983|-67.15
+Osaka|Japan|34.667|135.5
+Osan|South Korea|37.152|127.071
+Osasco|Brazil|-23.533|-46.792
+Osceola|United States|45.321|-92.705
+Oscoda|United States|44.42|-83.331
+Oseberg|Norway|59.317|10.45
+Osh|Kyrgyzstan|40.52|72.807
+Oshkosh|United States|44.025|-88.543
+Osijek|Croatia|45.551|18.694
+Oskaloosa|United States|41.296|-92.644
+Oslo|Norway|59.917|10.75
+Osoyoos|Canada|49.033|-119.467
+Oss|Netherlands|51.77|5.52
+Ostrava|Czech Republic|49.833|18.283
+Otsu|Japan|35.017|135.85
+Ottawa|Canada|45.417|-75.7
+Ottumwa|United States|41.02|-92.411
+Ouagadougou|Burkina Faso|12.37|-1.525
+Ouargla|Algeria|31.957|5.328
+Ouarzazat|Morocco|30.92|-6.91
+Oujda|Morocco|34.68|-1.91
+Oulu|Finland|65.017|25.467
+Ourense|Spain|42.336|-7.863
+Ovar|Portugal|40.867|-8.633
+Overland Park|United States|38.982|-94.671
+Oviedo|Spain|43.36|-5.845
+Owatonna|United States|44.084|-93.226
+Owensboro|United States|37.774|-87.113
+Owosso|United States|42.998|-84.177
+Oxford|United Kingdom|51.752|-1.258
+Oxford|United States|34.366|-89.519
+Oxnard|United States|34.198|-119.177
+Ozark|United States|31.459|-85.64
+Ozuki|Japan|34.067|131.033
+Padalarang|Indonesia|-6.843|107.477
+Paderborn|Germany|51.717|8.767
+Padua|Italy|45.417|11.867
+Paducah|United States|37.083|-88.6
+Page|United States|36.915|-111.456
+Pago Pago|American Samoa|-14.278|-170.702
+Pagosa Springs|United States|37.269|-107.01
+Palacios|United States|28.708|-96.217
+Palanga|Lithuania|55.917|21.069
+Palazzo|Italy|42.717|10.383
+Palembang|Indonesia|-2.917|104.75
+Palencia|Spain|42.017|-4.533
+Palermo|Italy|38.117|13.367
+Palestine|United States|31.762|-95.631
+Palhoça|Brazil|-27.654|-48.691
+Palikir|Micronesia, Federated States of|6.917|158.15
+Palm Springs|United States|33.83|-116.545
+Palma|Spain|39.567|2.65
+Palmdale|United States|34.579|-118.116
+Palmeiras|Brazil|-21.133|-47.75
+Palmer|United States|61.6|-149.113
+Palo Alto|United States|37.442|-122.143
+Palopo|Indonesia|-2.994|120.195
+Pamekasan|Indonesia|-7.161|113.482
+Pampa|United States|35.536|-100.96
+Pamplona|Spain|42.817|-1.65
+Pamulang|Indonesia|-6.348|106.741
+Panama City|United States|30.159|-85.66
+Panamá|Panama|8.967|-79.533
+Paneveggio|Italy|46.3|11.733
+Pangkal Pinang|Indonesia|-2.133|106.117
+Pangnirtung|Canada|66.133|-65.75
+Pantanal|Dominican Republic|18.533|-68.367
+Pantelleria|Italy|36.833|11.95
+Papeete|French Polynesia|-17.533|-149.567
+Paphos|Cyprus|34.767|32.417
+Paradeísion|Greece|36.4|28.083
+Paragon|Barbados|13.067|-59.483
+Paramaribo|Suriname|5.833|-55.167
+Paramillo|Venezuela|7.806|-72.217
+Paraná|Argentina|-31.733|-60.533
+Parchim|Germany|53.433|11.85
+Pardubice|Czech Republic|50.039|15.779
+Parent|Canada|47.917|-74.617
+Pariaman|Indonesia|-0.626|100.118
+Paris|France|48.867|2.333
+Paris|United States|33.661|-95.556
+Park Rapids|United States|46.922|-95.059
+Parkersburg|United States|39.267|-81.562
+Parma|Italy|44.8|10.333
+Parnaíba|Brazil|-2.909|-41.775
+Paro|Bhutan|27.429|89.416
+Parsons|United States|37.34|-95.261
+Pasadena|United States|29.691|-95.209
+Pascagoula|United States|30.366|-88.556
+Pasco|United States|46.24|-119.101
+Paso Robles|United States|35.627|-120.691
+Pasto|Colombia|1.212|-77.27
+Paterson|United States|40.917|-74.172
+Patna|India|25.6|85.117
+Patterson|United States|29.693|-91.302
+Patuxent|United States|38.539|-76.749
+Pau|France|43.3|-0.367
+Paulatuk|Canada|69.383|-123.983
+Paulo Afonso|Brazil|-9.35|-38.233
+Pauls Valley|United States|34.74|-97.222
+Pavia|Italy|45.185|9.154
+Pawtucket|United States|41.879|-71.383
+Paxson|United States|63.09|-145.613
+Paynesville|United States|45.381|-94.712
+Peace River|Canada|56.233|-117.283
+Peason|United States|31.414|-93.295
+Pecos|United States|31.423|-103.493
+Pekalongan|Indonesia|-6.889|109.668
+Pekanbaru|Indonesia|0.51|101.438
+Pella|United States|41.408|-92.916
+Pellston|United States|45.553|-84.784
+Pelotas|Brazil|-31.767|-52.333
+Pematang Siantar|Indonesia|2.97|99.068
+Pemba|Mozambique|-12.961|40.508
+Pembrey|United Kingdom|51.689|-4.277
+Pembroke Pines|United States|26.003|-80.224
+Pendleton|United States|45.672|-118.789
+Penn Yan|United States|42.661|-77.054
+Pensacola|United States|30.421|-87.217
+Penticton|Canada|49.5|-119.583
+Penza|Russia|53.196|45.0
+Peoria|United States|33.581|-112.237
+Pereira|Colombia|4.813|-75.696
+Perm|Russia|58.0|56.25
+Perpignan|France|42.683|2.883
+Perry|United States|30.117|-83.582
+Perryton|United States|36.4|-100.803
+Perth|Australia|-31.933|115.833
+Peru|United States|40.754|-86.069
+Perugia|Italy|43.133|12.367
+Peruíbe|Brazil|-24.32|-46.998
+Pervomaisk|Ukraine|48.044|30.85
+Pesaro|Italy|43.917|12.9
+Pescara|Italy|42.467|14.217
+Peshawar|Pakistan|33.977|71.425
+Petawawa|Canada|45.9|-77.283
+Peterborough|Canada|44.3|-78.333
+Petersburg|United States|37.228|-77.402
+Petite-Rivière|Canada|47.317|-70.567
+Petrolina|Brazil|-9.4|-40.5
+Petropavlovsk|Russia|53.017|158.65
+Philadelphia|United States|39.952|-75.164
+Philip|United States|44.039|-101.665
+Phillips|United States|45.697|-90.4
+Phnom Penh|Cambodia|11.55|104.917
+Phoenix|United States|33.448|-112.074
+Phrae|Thailand|18.15|100.133
+Phuket|Thailand|7.883|98.4
+Piacenza|Italy|45.017|9.667
+Piarco|Trinidad and Tobago|10.583|-61.333
+Piatra Neamț|Romania|46.917|26.333
+Piedras Negras|Mexico|28.7|-100.517
+Pierre|United States|44.368|-100.351
+Piešťany|Slovakia|48.6|17.833
+Pildira|Philippines|14.517|121.0
+Pilot Mound|Canada|49.2|-98.9
+Pincher Creek|Canada|49.483|-113.95
+Pindamonhangaba|Brazil|-22.924|-45.462
+Pine Bluff|United States|34.228|-92.003
+Pine Ridge|United States|43.026|-102.556
+Pine River|United States|46.718|-94.404
+Pine Springs|United States|31.893|-104.816
+Pinedale|United States|42.867|-109.861
+Pinehurst|United States|35.195|-79.469
+Pipestone|United States|44.001|-96.318
+Piracicaba|Brazil|-22.725|-47.649
+Piraçununga|Brazil|-21.983|-47.417
+Piri Grande|Brazil|0.067|-50.0
+Pisa|Italy|43.717|10.383
+Pisco|Peru|-13.7|-76.217
+Pistoia|Italy|43.933|10.917
+Pitești|Romania|44.85|24.86
+Pitt Meadows|Canada|49.233|-122.683
+Pittsburgh|United States|40.441|-79.996
+Pittsfield|United States|39.608|-90.805
+Placer|United States|42.632|-123.315
+Plainview|United States|34.185|-101.707
+Plaisance|Mauritius|-20.418|57.671
+Plano|United States|33.02|-96.699
+Platinum|United States|59.013|-161.816
+Plattsburgh|United States|44.699|-73.453
+Plattsmouth|United States|41.011|-95.882
+Ploiești|Romania|44.95|26.017
+Plovdiv|Bulgaria|42.15|24.75
+Plymouth|United Kingdom|50.396|-4.139
+Plymouth|United States|41.958|-70.667
+Plzeň|Czech Republic|49.747|13.377
+Pocatello|United States|42.871|-112.446
+Podgorica|Montenegro|42.441|19.264
+Poggiale|France|41.517|9.083
+Pohick|United States|38.71|-77.197
+Point Hope|United States|68.348|-166.808
+Point Lay|United States|69.757|-163.051
+Point Pleasant|United States|38.845|-82.137
+Pointe Sable|Saint Lucia|13.75|-60.95
+Pointe-Noire|Congo, Republic of the|-4.795|11.846
+Poitiers|France|46.583|0.333
+Poltava|Ukraine|49.589|34.551
+Pomona|United States|34.055|-117.752
+Pompano Beach|United States|26.238|-80.125
+Ponca City|United States|36.707|-97.086
+Ponce|Puerto Rico|18.011|-66.614
+Pond Inlet|Canada|72.7|-78.0
+Ponorogo|Indonesia|-7.867|111.467
+Ponta Delgada|Portugal|37.733|-25.667
+Ponta Porã|Brazil|-22.533|-55.717
+Pontecagnano|Italy|40.633|14.883
+Pontevedra|Spain|42.433|-8.633
+Pontiac|United States|40.881|-88.63
+Pontianak|Indonesia|0.0|109.333
+Popayán|Colombia|2.446|-76.603
+Poplar Bluff|United States|36.757|-90.393
+Poprad|Slovakia|49.05|20.3
+Pordenone|Italy|45.95|12.65
+Pori|Finland|61.483|21.783
+Port Alexander|United States|56.25|-134.644
+Port Alsworth|United States|60.202|-154.313
+Port Angeles|United States|48.118|-123.431
+Port Aransas|United States|27.834|-97.061
+Port Blair|India|11.67|92.76
+Port Elizabeth|South Africa|-33.967|25.583
+Port Harcourt|Nigeria|4.789|6.999
+Port Hardy|Canada|50.717|-127.5
+Port Heiden|United States|56.949|-158.627
+Port Hope|United States|43.941|-82.713
+Port Isabel|United States|26.073|-97.209
+Port Lavaca|United States|28.615|-96.626
+Port Louis|Mauritius|-20.162|57.499
+Port Mathurin|Mauritius|-19.683|63.417
+Port Moresby|Papua New Guinea|-9.465|147.192
+Port Simpson|Canada|54.55|-130.417
+Port Weller|Canada|43.217|-79.217
+Port-Gentil|Gabon|-0.717|8.783
+Port-Menier|Canada|49.817|-64.35
+Port-au-Prince|Haiti|18.58|-72.293
+Port-of-Spain|Trinidad and Tobago|10.65|-61.517
+Porterville|United States|36.065|-119.017
+Portland|United States|43.661|-70.255
+Portlaoise|Ireland|53.034|-7.3
+Portneuf|Canada|46.683|-71.883
+Porto|Portugal|41.15|-8.617
+Porto Alegre|Brazil|-30.033|-51.2
+Porto Santo|Portugal|33.05|-16.333
+Porto Seguro|Brazil|-16.433|-39.083
+Porto Velho|Brazil|-8.767|-63.9
+Porto-Novo|Benin|6.483|2.617
+Portorož|Slovenia|45.516|13.588
+Portsmouth|United States|36.835|-76.298
+Posadas|Argentina|-27.383|-55.883
+Poste-de-la-Baleine|Canada|55.267|-77.783
+Potchefstroom|South Africa|-26.717|27.1
+Poteau|United States|35.054|-94.624
+Potenza|Italy|40.633|15.8
+Potosí|Bolivia|-19.584|-65.753
+Pottstown|United States|40.245|-75.65
+Poughkeepsie|United States|41.7|-73.921
+Powell River|Canada|49.883|-124.55
+Poza Rica de Hidalgo|Mexico|20.55|-97.45
+Poznań|Poland|52.417|16.967
+Poços de Caldas|Brazil|-21.8|-46.567
+Prague|Czech Republic|50.083|14.467
+Praia Grande|Brazil|-24.006|-46.403
+Prairie du Chien|United States|43.052|-91.141
+Pratica di Mare|Italy|41.667|12.483
+Prato|Italy|43.88|11.098
+Pratt|United States|37.644|-98.738
+Praya|Indonesia|-8.722|116.289
+Preguiça|Cape Verde|16.75|-22.95
+Prescott|United States|34.54|-112.469
+Presidente Prudente|Brazil|-22.117|-51.367
+Presque Isle|United States|46.681|-68.016
+Preston|United States|43.67|-92.083
+Prestwick|United Kingdom|55.483|-4.617
+Pretoria|South Africa|-25.707|28.229
+Prešov|Slovakia|49.027|21.311
+Price|United States|39.599|-110.811
+Prievidza|Slovakia|48.767|18.633
+Prince Albert|Canada|53.2|-105.75
+Prince George|Canada|53.917|-122.767
+Prince Rupert|Canada|54.317|-130.333
+Princeton|Canada|49.45|-120.5
+Princeton|United States|45.57|-93.582
+Pristina|Kosovo|42.667|21.167
+Probolinggo|Indonesia|-7.757|113.212
+Providence|United States|41.824|-71.413
+Provincetown|United States|42.058|-70.179
+Provo|United States|40.234|-111.659
+Pryluky|Ukraine|50.589|32.386
+Pucallpa|Peru|-8.383|-74.538
+Puebla|Mexico|19.05|-98.2
+Pueblo|United States|38.254|-104.609
+Puerto Ayacucho|Venezuela|5.664|-67.624
+Puerto Barrios|Guatemala|15.717|-88.6
+Puerto Borburata|Venezuela|10.484|-67.984
+Puerto Cabezas|Nicaragua|14.033|-83.383
+Puerto Escondido|Mexico|15.85|-97.067
+Puerto Iguazú|Argentina|-25.567|-54.567
+Puerto Lempira|Honduras|15.267|-83.767
+Puerto Limón|Costa Rica|10.0|-83.033
+Puerto Maldonado|Peru|-12.6|-69.183
+Puerto Montt|Chile|-41.472|-72.937
+Puerto Plata|Dominican Republic|19.8|-70.683
+Puerto San José|Guatemala|13.926|-90.824
+Puerto Suárez|Bolivia|-18.95|-57.8
+Puerto Vallarta|Mexico|20.617|-105.25
+Pune|India|18.53|73.85
+Punta Arenas|Chile|-53.15|-70.917
+Punta Gorda|United States|26.93|-82.045
+Purwakarta|Indonesia|-6.539|107.45
+Purwokerto|Indonesia|-7.431|109.248
+Puvirnituq|Canada|60.033|-77.283
+Pyeongtaek|South Korea|36.995|127.089
+Pyongyang|North Korea|39.034|125.754
+Pápa|Hungary|47.333|17.467
+Páros|Greece|37.083|25.15
+Pärnu|Estonia|58.375|24.514
+Pécs|Hungary|46.083|18.233
+Qal'at Bishah|Saudi Arabia|20.0|42.6
+Qara|Saudi Arabia|29.877|40.227
+Qaraghandy|Kazakhstan|49.799|73.099
+Qazvin|Iran|36.268|50.0
+Qikiqtarjuaq|Canada|67.55|-64.033
+Qingdao|China|36.099|120.372
+Qostanay|Kazakhstan|53.167|63.583
+Quakertown|United States|40.442|-75.342
+Quantico|United States|38.522|-77.294
+Quebec|Canada|46.8|-71.25
+Queen Charlotte|Canada|53.25|-132.083
+Quelimane|Mozambique|-17.879|36.888
+Querfurt|Germany|51.381|11.604
+Querétaro|Mexico|20.6|-100.383
+Quesnel|Canada|52.983|-122.483
+Quetta|Pakistan|30.209|67.008
+Quibdó|Colombia|5.692|-76.656
+Quillayute|United States|47.943|-124.542
+Quilpué|Chile|-33.048|-71.442
+Quimper|France|48.0|-4.1
+Quincy|United States|39.936|-91.41
+Quito|Ecuador|-0.217|-78.5
+Qulaybiyah|Tunisia|36.85|11.1
+Qyzylorda|Kazakhstan|44.853|65.509
+Ra's al Khaymah|United Arab Emirates|25.791|55.943
+Rabat|Morocco|34.02|-6.83
+Racine|United States|42.726|-87.783
+Radisson|Canada|53.783|-77.617
+Radom|Poland|51.404|21.157
+Rafael Hernandez|Puerto Rico|18.471|-67.079
+Rafah|Palestinian Territory|31.287|34.26
+Rafha|Saudi Arabia|29.639|43.501
+Ragusa|Italy|36.933|14.75
+Raleigh|United States|35.772|-78.639
+Ramallah|Palestinian Territory|31.895|35.185
+Ramona|United States|33.042|-116.868
+Ramstein|Germany|49.45|7.533
+Rancasari|Indonesia|-6.954|107.678
+Rancho Cucamonga|United States|34.106|-117.593
+Rangoon|Myanmar|16.805|96.156
+Rankin Inlet|Canada|62.817|-92.083
+Ranong|Thailand|9.967|98.633
+Rantoul|United States|40.308|-88.156
+Rapid City|United States|44.081|-103.231
+Rasht|Iran|37.279|49.586
+Raton|United States|36.903|-104.439
+Ravenna|Italy|44.417|12.2
+Rawlins|United States|41.791|-107.239
+Rayong|Thailand|12.667|101.283
+Reading|United States|40.336|-75.927
+Recife|Brazil|-8.05|-34.9
+Reconquista|Argentina|-29.15|-59.65
+Red Bay Estate|Cayman Islands|19.283|-81.35
+Red Bluff|United States|40.178|-122.236
+Red Deer|Canada|52.267|-113.8
+Red Lake|Canada|51.033|-93.833
+Red Oak|United States|41.01|-95.226
+Red Wing|United States|44.562|-92.534
+Redding|United States|40.587|-122.392
+Redmond|United States|44.273|-121.174
+Redwood Falls|United States|44.539|-95.117
+Reggio Emilia|Italy|44.7|10.633
+Reggio di Calabria|Italy|38.1|15.65
+Regina|Canada|50.45|-104.617
+Reims|France|49.25|4.033
+Remada|Tunisia|32.317|10.4
+Rennes|France|48.083|-1.683
+Reno|United States|39.53|-119.814
+Renton|United States|47.483|-122.217
+Repulse Bay|Canada|66.517|-86.233
+Resia|Italy|46.833|10.517
+Resistencia|Argentina|-27.45|-58.983
+Resolute|Canada|74.683|-94.9
+Retalhuleu|Guatemala|14.533|-91.683
+Reus|Spain|41.15|1.117
+Revelstoke|Canada|51.0|-118.183
+Rexburg|United States|43.826|-111.79
+Reyes|Bolivia|-14.317|-67.383
+Reykjavík|Iceland|64.15|-21.95
+Reynosa|Mexico|26.083|-98.283
+Reșița|Romania|45.301|21.889
+Rheine|Germany|52.283|7.45
+Rhinelander|United States|45.637|-89.412
+Ribeirão Pires|Brazil|-23.711|-46.413
+Ribeirão Preto|Brazil|-21.178|-47.81
+Riberalta|Bolivia|-10.983|-66.1
+Rice Lake|United States|45.506|-91.738
+Richmond|Australia|-33.6|150.767
+Richmond|United States|37.554|-77.46
+Rieti|Italy|42.4|12.85
+Rifle|United States|39.535|-107.783
+Rijeka|Croatia|45.343|14.409
+Rimini|Italy|44.063|12.581
+Rio Branco|Brazil|-9.967|-67.8
+Rio Claro|Brazil|-22.411|-47.561
+Rio Grande|Brazil|-32.033|-52.099
+Rio Grande da Serra|Brazil|-23.744|-46.398
+Rio de Janeiro|Brazil|-22.9|-43.233
+Riohacha|Colombia|11.546|-72.913
+Rionegro|Colombia|6.155|-75.389
+Rivas|Nicaragua|11.433|-85.833
+Riverside|United States|33.953|-117.396
+Riverton|United States|43.025|-108.38
+Rivière-du-Loup|Canada|47.833|-69.533
+Rivière-la-Madeleine|Canada|49.233|-65.317
+Rivne|Ukraine|50.617|26.25
+Riyadh|Saudi Arabia|24.641|46.773
+Road Town|British Virgin Islands|18.417|-64.617
+Roanoke|United States|37.271|-79.941
+Roanoke Rapids|United States|36.462|-77.654
+Roatán|Honduras|16.3|-86.55
+Roberval|Canada|48.517|-72.217
+Robinson|United States|39.005|-87.739
+Roboré|Bolivia|-18.333|-59.75
+Rochelle|United States|41.924|-89.069
+Rochester|United States|43.155|-77.616
+Rock Hill|United States|34.925|-81.025
+Rock Springs|United States|41.587|-109.203
+Rockford|United States|42.271|-89.094
+Rockglen|Canada|49.183|-105.95
+Rockhampton|Australia|-23.383|150.5
+Rockland|United States|44.104|-69.109
+Rockport|United States|28.021|-97.054
+Rocksprings|United States|30.016|-100.205
+Rocky Mount|United States|35.938|-77.791
+Rocky Mountain House|Canada|52.367|-114.917
+Rocky Point|Canada|48.317|-123.55
+Rodez|France|44.333|2.567
+Roe|United States|34.992|-76.309
+Rogers|United States|36.332|-94.119
+Rogers City|United States|45.421|-83.818
+Rome|Italy|41.9|12.483
+Rome|United States|34.257|-85.165
+Romorantin|France|47.367|1.75
+Ronaldsway|Isle of Man|54.083|-4.617
+Ronchi dei Legionari|Italy|45.824|13.51
+Ronneby|Sweden|56.2|15.3
+Roosendaal|Netherlands|51.53|4.46
+Rosario|Argentina|-32.951|-60.666
+Roscommon|Ireland|53.75|-8.25
+Roseau|Dominica|15.3|-61.4
+Roseau|United States|48.846|-95.763
+Roseburg|United States|43.217|-123.342
+Rosetown|Canada|51.55|-107.983
+Rosh Pina|Israel|32.97|35.542
+Roskilde|Denmark|55.65|12.083
+Rostov|Russia|47.236|39.714
+Roswell|United States|33.394|-104.523
+Rota|Spain|36.617|-6.35
+Roth|Germany|49.245|11.091
+Rotterdam|Netherlands|51.92|4.48
+Rouen|France|49.433|1.083
+Rouyn|Canada|48.25|-79.033
+Rovaniemi|Finland|66.5|25.717
+Rovigo|Italy|45.07|11.791
+Roxboro|United States|36.394|-78.983
+Rubengera|Rwanda|-2.06|29.363
+Ruhango|Rwanda|-2.233|29.759
+Ruhengeri|Rwanda|-1.501|29.633
+Ruhondo|Rwanda|-1.518|29.701
+Ruidoso|United States|33.332|-105.673
+Rurrenabaque|Bolivia|-14.467|-67.567
+Rush City|United States|45.686|-92.965
+Russell|United States|38.895|-98.86
+Russellville|United States|35.278|-93.134
+Ruston|United States|32.523|-92.638
+Rutland|United States|43.611|-72.973
+Rwamagana|Rwanda|-1.953|30.413
+Ryazan'|Russia|54.6|39.7
+Rybinsk|Russia|58.05|38.833
+Rygge|Norway|59.383|10.717
+Rzeszów|Poland|50.05|22.0
+Râmnicu Vâlcea|Romania|45.089|24.363
+Río Gallegos|Argentina|-51.633|-69.217
+Río Grande|Argentina|-53.783|-67.7
+Rønne|Denmark|55.1|14.7
+Røros|Norway|62.583|11.4
+Rørvik|Norway|64.85|11.233
+Røssvoll|Norway|66.367|14.333
+Røst|Norway|67.517|12.117
+Rīga|Latvia|56.95|24.1
+Sa'dah|Yemen|16.936|43.764
+Saarbrücken|Germany|49.233|7.0
+Sabadell|Spain|41.55|2.1
+Sabha|Libya|27.033|14.433
+Sabzevar|Iran|36.214|57.68
+Sachs Harbour|Canada|71.983|-125.2
+Sacramento|United States|38.582|-121.494
+Safford|United States|32.834|-109.708
+Saga|Japan|33.25|130.3
+Saginaw|United States|43.419|-83.951
+Saguache|United States|38.087|-106.142
+Saint Anthony|Canada|51.383|-55.6
+Saint Athan|United Kingdom|51.403|-3.414
+Saint Catharines|Canada|43.167|-79.233
+Saint Cloud|United States|45.561|-94.162
+Saint George|Bermuda|32.382|-64.678
+Saint George|United States|56.6|-169.542
+Saint George's|Grenada|12.05|-61.75
+Saint Helier|Jersey|49.183|-2.1
+Saint James|United States|43.982|-94.627
+Saint John|Canada|45.267|-66.067
+Saint John's|Antigua and Barbuda|17.117|-61.85
+Saint John's|Canada|47.55|-52.667
+Saint Johns|United States|34.506|-109.361
+Saint Johnsbury|United States|44.419|-72.015
+Saint Joseph|Dominica|15.4|-61.433
+Saint Leonard|Canada|47.167|-67.917
+Saint Marys|United States|62.053|-163.166
+Saint Marys City|United States|38.187|-76.434
+Saint Paul|United States|57.122|-170.275
+Saint Peter Port|Guernsey|49.456|-2.541
+Saint Petersburg|Russia|59.894|30.264
+Saint Stephen|Canada|45.2|-67.267
+Saint-Anicet|Canada|45.133|-74.35
+Saint-Brieuc|France|48.517|-2.783
+Saint-Chrysostome|Canada|45.1|-73.75
+Saint-Denis|Réunion|-20.867|55.467
+Saint-Fabien|Canada|48.283|-68.867
+Saint-François|Canada|47.0|-70.817
+Saint-Henri-de-Taillon|Canada|48.667|-71.817
+Saint-Jean|Canada|45.3|-73.25
+Saint-Joachim|Canada|47.05|-70.85
+Saint-Jovite|Canada|46.117|-74.583
+Saint-Louis|Senegal|16.032|-16.617
+Saint-Pierre|Réunion|-21.317|55.483
+Saint-Pierre|Saint Pierre and Miquelon|46.767|-56.183
+Saint-Quentin|France|49.85|3.283
+Saint-Yan|France|46.417|4.033
+Sainte-Anne-de-la-Pocatière|Canada|47.367|-70.033
+Saitama|Japan|35.861|139.646
+Sakht Sar|Iran|36.9|50.682
+Salalah|Oman|17.017|54.083
+Salamanca|Spain|40.967|-5.65
+Salem|United States|38.627|-88.946
+Salerno|Italy|40.683|14.767
+Salida|United States|38.535|-105.999
+Salignano|Italy|39.833|18.35
+Salina|United States|38.84|-97.611
+Salinas|United States|36.678|-121.656
+Salisbury|United States|35.671|-80.474
+Sallisaw|United States|35.46|-94.787
+Salmon|United States|45.176|-113.896
+Salmon Arm|Canada|50.7|-119.283
+Salon|France|43.633|5.1
+Salt Lake City|United States|40.761|-111.891
+Salta|Argentina|-24.783|-65.417
+Saltillo|Mexico|25.417|-101.0
+Salvador|Brazil|-12.983|-38.517
+Salzburg|Austria|47.8|13.033
+Samara|Russia|53.2|50.15
+Samarinda|Indonesia|-0.502|117.154
+Samarqand|Uzbekistan|39.654|66.96
+Sampit|Indonesia|-2.539|112.959
+Samsun|Turkey|41.287|36.33
+San Andrés|Colombia|12.585|-81.701
+San Angelo|United States|31.464|-100.437
+San Antonio|United States|29.424|-98.494
+San Antonio del Táchira|Venezuela|7.818|-72.442
+San Bernardino|United States|34.108|-117.29
+San Borja|Bolivia|-14.817|-66.85
+San Carlos|United States|37.507|-122.261
+San Carlos de Bariloche|Argentina|-41.15|-71.3
+San Diego|United States|32.715|-117.157
+San Felipe|Venezuela|10.341|-68.737
+San Fernando|Argentina|-34.444|-58.578
+San Fernando|Venezuela|7.897|-67.467
+San Francisco|United States|37.775|-122.419
+San Ignacio de Velasco|Bolivia|-16.367|-60.95
+San Javier|Spain|37.8|-0.85
+San Joaquín|Bolivia|-13.067|-64.817
+San Jose|United States|37.339|-121.895
+San José|Costa Rica|9.933|-84.083
+San José de Chiquitos|Bolivia|-17.85|-60.75
+San José del Cabo|Mexico|23.05|-109.683
+San Juan|Puerto Rico|18.466|-66.106
+San Juan de los Morros|Venezuela|9.911|-67.358
+San Luis Obispo|United States|35.283|-120.66
+San Luis Potosí|Mexico|22.15|-100.983
+San Marcos|United States|29.883|-97.941
+San Marino|San Marino|43.933|12.45
+San Miguel de Tucumán|Argentina|-26.833|-65.217
+San Pablo|Spain|37.417|-5.883
+San Salvador|El Salvador|13.709|-89.203
+San Salvador de Jujuy|Argentina|-24.183|-65.3
+San Sebastián|Spain|43.321|-1.986
+San Stèfano|Italy|39.108|9.506
+San Tomé|Venezuela|8.941|-64.131
+Sanaa|Yemen|15.355|44.207
+Sanandaj|Iran|35.318|47.0
+Sand Point|United States|55.34|-160.497
+Sandakan|Malaysia|5.833|118.117
+Sandane|Norway|61.767|6.217
+Sandberg|United States|34.741|-118.71
+Sandpoint|United States|48.277|-116.553
+Sandspit|Canada|53.25|-131.833
+Sandwich|United States|41.759|-70.494
+Sanford|United States|35.48|-79.18
+Sankt Gallen|Switzerland|47.467|9.4
+Sanrizuka|Japan|35.75|140.383
+Sant'Eufemia Lamezia|Italy|38.917|16.25
+Santa Ana|United States|33.746|-117.868
+Santa Ana de Yacuma|Bolivia|-13.75|-65.433
+Santa Barbara|United States|34.421|-119.698
+Santa Bárbara|Venezuela|8.983|-71.9
+Santa Clara|United States|37.133|-113.654
+Santa Cruz|Bolivia|-17.8|-63.167
+Santa Cruz das Flores|Portugal|39.45|-31.117
+Santa Cruz de Tenerife|Spain|28.467|-16.25
+Santa Fe|Argentina|-31.633|-60.7
+Santa Fe|United States|35.687|-105.938
+Santa Maria|Brazil|-29.683|-53.8
+Santa Maria|United States|34.953|-120.436
+Santa Marta|Colombia|11.248|-74.205
+Santa Monica|United States|34.019|-118.491
+Santa Rosa|United States|38.44|-122.714
+Santa Rosa de Copán|Honduras|14.767|-88.783
+Santa Teresa de Lo Ovalle|Chile|-33.383|-70.783
+Santander|Spain|43.465|-3.804
+Santarém|Brazil|-2.433|-54.7
+Santiago|Chile|-33.45|-70.667
+Santiago|Dominican Republic|19.45|-70.7
+Santiago|Spain|42.883|-8.55
+Santiago de Cuba|Cuba|20.025|-75.822
+Santo André|Brazil|-23.664|-46.538
+Santo Domingo|Dominican Republic|18.467|-69.9
+Santos|Brazil|-23.95|-46.333
+Sanya|China|18.243|109.505
+Sapporo|Japan|43.067|141.35
+Sarajevo|Bosnia and Herzegovina|43.85|18.383
+Sarakhs|Iran|36.535|61.161
+Saranac Lake|United States|44.329|-74.131
+Sarasota|United States|27.336|-82.531
+Saratov|Russia|51.541|46.009
+Sarh|Chad|9.15|18.383
+Sarnia|Canada|42.967|-82.4
+Saskatoon|Canada|52.133|-106.667
+Sassari|Italy|40.733|8.567
+Satu Mare|Romania|47.8|22.883
+Sault Sainte Marie|Canada|46.5|-84.333
+Sault Ste. Marie|United States|46.495|-84.345
+Savanna|United States|42.094|-90.157
+Savannah|United States|32.084|-81.1
+Savona|Italy|44.3|8.483
+Savonlinna|Finland|61.867|28.883
+Savoonga|United States|63.694|-170.479
+Sawada|Japan|24.833|125.167
+Say'un|Yemen|15.943|48.793
+Scammon Bay|United States|61.843|-165.582
+Scappoose|United States|45.754|-122.878
+Schaffen|Belgium|51.0|5.083
+Schefferville|Canada|54.8|-66.817
+Schiedam|Netherlands|51.92|4.4
+Schleswig|Germany|54.517|9.55
+Scottsbluff|United States|41.867|-103.667
+Scottsdale|United States|33.509|-111.899
+Searcy|United States|35.251|-91.736
+Seattle|United States|47.606|-122.332
+Sedalia|United States|38.704|-93.228
+Seebad Heringsdorf|Germany|53.967|14.167
+Seebe|Canada|51.1|-115.067
+Segovia|Spain|40.95|-4.117
+Seinäjoki|Finland|62.8|22.833
+Selawik|United States|66.604|-160.007
+Seldovia|United States|59.438|-151.711
+Selebi-Phikwe|Botswana|-21.966|27.917
+Selinsgrove|United States|40.799|-76.862
+Selong|Indonesia|-8.647|116.53
+Semarang|Indonesia|-6.967|110.417
+Seminole|United States|32.719|-102.645
+Semnan|Iran|35.575|53.394
+Sendai|Japan|38.255|140.885
+Senneville|Canada|45.433|-73.967
+Seoul|South Korea|37.566|127.0
+Sepang|Malaysia|2.7|101.75
+Sept-Îles|Canada|50.2|-66.383
+Serang|Indonesia|-6.12|106.15
+Serra|Brazil|-20.125|-40.306
+Setif|Algeria|36.191|5.409
+Sevastopol|Ukraine|44.605|33.523
+Seville|Spain|37.39|-5.99
+Seward|United States|60.104|-149.442
+Sfax|Tunisia|34.741|10.76
+Sfântu Gheorghe|Romania|45.867|25.783
+Shahr-e Bala|Iran|26.674|57.781
+Shahr-e Kord|Iran|32.326|50.864
+Shanghai|China|31.222|121.458
+Shantou|China|23.368|116.715
+Sharjah|United Arab Emirates|25.362|55.391
+Sharm ash Shaykh|Egypt|27.864|34.288
+Shawbury|United Kingdom|52.783|-2.65
+Shawinigan|Canada|46.55|-72.733
+Shawnee|United States|35.327|-96.925
+Sheboygan|United States|43.751|-87.715
+Sheet Harbour|Canada|44.933|-62.533
+Shelby|United States|35.292|-81.536
+Shelbyville|United States|39.521|-85.777
+Sheldon|United States|43.181|-95.856
+Shellborough|Australia|-20.017|119.367
+Shelton|United States|47.215|-123.101
+Shenandoah|United States|40.766|-95.372
+Shenyang|China|41.792|123.433
+Shenzhen|China|22.533|114.133
+Sherbrooke|Canada|45.4|-71.9
+Sheridan|United States|44.797|-106.956
+Sherman|United States|33.636|-96.609
+Shimla|India|31.111|77.154
+Shingle Point|Canada|69.0|-137.367
+Shiraz|Iran|29.604|52.539
+Shirley|United States|40.801|-72.868
+Shiroi|Japan|35.8|140.067
+Shishmaref|United States|66.257|-166.072
+Shizuoka|Japan|34.976|138.383
+Shizzafon|Israel|30.042|35.028
+Shoreham-by-Sea|United Kingdom|50.833|-0.233
+Shostka|Ukraine|51.867|33.483
+Show Low|United States|34.254|-110.03
+Shreveport|United States|32.525|-93.75
+Shymkent|Kazakhstan|42.3|69.6
+Sibiu|Romania|45.8|24.15
+Sibolga|Indonesia|1.75|98.777
+Sibu|Malaysia|2.3|111.817
+Sidi Amrane|Algeria|33.5|6.017
+Sidi Bel Abbes|Algeria|35.194|-0.641
+Sidney|United States|41.143|-102.978
+Siem Reap|Cambodia|13.367|103.85
+Sierra Vista|United States|31.555|-110.304
+Sievierodonetsk|Ukraine|48.948|38.493
+Siloam Springs|United States|36.188|-94.54
+Silver Bay|United States|47.294|-91.257
+Silver City|United States|32.77|-108.28
+Simferopol'|Ukraine|44.95|34.1
+Simi Valley|United States|34.269|-118.781
+Singapore|Singapore|1.293|103.856
+Sintra|Portugal|38.8|-9.383
+Sion|Switzerland|46.233|7.35
+Sioux City|United States|42.5|-96.4
+Sioux Falls|United States|43.55|-96.7
+Sioux Lookout|Canada|50.1|-91.917
+Siren|United States|45.786|-92.381
+Sisseton|United States|45.665|-97.05
+Sitiawan|Malaysia|4.217|100.7
+Sitka|United States|57.053|-135.33
+Sittard|Netherlands|51.0|5.87
+Skagen|Norway|68.583|15.05
+Skagway|United States|59.458|-135.314
+Skellefteå|Sweden|64.767|20.95
+Skien|Norway|59.2|9.6
+Skopje|Macedonia|42.0|21.433
+Skrydstrup|Denmark|55.233|9.25
+Skíathos|Greece|39.167|23.483
+Skövde|Sweden|58.4|13.85
+Slatina|Romania|44.433|24.367
+Slave Lake|Canada|55.283|-114.783
+Slayton|United States|43.988|-95.756
+Sleetmute|United States|61.703|-157.17
+Sliač|Slovakia|48.617|19.183
+Slidell|United States|30.275|-89.781
+Sligo|Ireland|54.27|-8.469
+Slobozia|Romania|44.565|27.363
+Smithers|Canada|54.767|-127.167
+Smithfield|United States|35.508|-78.339
+Smyrna|United States|35.983|-86.519
+Snag|Canada|62.383|-140.367
+Snyder|United States|32.718|-100.918
+Soda Springs|United States|42.654|-111.605
+Sofia|Bulgaria|42.683|23.317
+Sola|Norway|58.883|5.6
+Soldotna|United States|60.488|-151.058
+Solpur|Bangladesh|23.85|90.4
+Somerset|United States|37.092|-84.604
+Somerville|United States|40.574|-74.61
+Sondrio|Italy|46.167|9.867
+Songea|Tanzania|-10.683|35.65
+Sonora|United States|30.567|-100.643
+Soreang|Indonesia|-7.025|107.52
+Soria|Spain|41.767|-2.467
+Sottrupskov|Denmark|54.967|9.75
+South Bend|United States|41.683|-86.25
+South Haven|United States|42.403|-86.274
+South Hill|United States|36.727|-78.129
+South Lake Tahoe|United States|38.933|-119.984
+Southampton|United Kingdom|50.9|-1.4
+Southend|Canada|56.333|-103.233
+Southend|United Kingdom|51.533|0.7
+Soúda|Greece|35.484|24.074
+Spangdahlem|Germany|49.983|6.683
+Sparta|United States|38.123|-89.702
+Spencer|United States|43.141|-95.144
+Spirit River|Canada|55.783|-118.833
+Spiritwood|Canada|53.367|-107.517
+Split|Croatia|43.514|16.456
+Spofford|United States|29.175|-100.414
+Spokane|United States|47.659|-117.426
+Sporminore|Italy|46.167|11.033
+Springdale|United States|36.187|-94.129
+Springfield|United States|30.153|-85.611
+Springs|South Africa|-26.25|28.4
+Squamish|Canada|49.7|-123.15
+Sri Jayewardenepura Kotte|Sri Lanka|6.903|79.908
+Srinagar|India|34.09|74.79
+St. Louis|United States|38.627|-90.198
+St. Moritz|Switzerland|46.5|9.833
+Stabat|Indonesia|3.751|98.471
+Stafford|United States|38.422|-77.408
+Stamford|United States|41.053|-73.539
+Stampede|United States|47.263|-121.366
+Stanley|Falkland Islands (Malvinas)|-51.7|-57.85
+Stanley|United States|44.211|-114.946
+Stansted Mountfitchet|United Kingdom|51.9|0.2
+Stanton|United States|44.472|-93.023
+Staples|United States|46.356|-94.792
+State College|United States|40.793|-77.86
+Statesboro|United States|32.449|-81.783
+Statesville|United States|35.783|-80.887
+Staunton|United States|38.15|-79.072
+Staverton|United Kingdom|51.917|-2.167
+Stavropol'|Russia|45.043|41.973
+Steamboat Springs|United States|40.485|-106.832
+Stephen|Canada|51.45|-116.3
+Stephenville|Canada|48.55|-58.567
+Stephenville|United States|32.221|-98.202
+Sterling|United States|41.789|-89.696
+Sterling Heights|United States|42.58|-83.03
+Stevens Point|United States|44.524|-89.575
+Steveston|Canada|49.133|-123.183
+Stewart|Canada|55.933|-130.0
+Stillwater|United States|36.116|-97.058
+Stockholm|Sweden|59.333|18.05
+Stockton|United Kingdom|54.583|-1.417
+Stockton|United States|37.958|-121.291
+Stokka|Norway|65.767|12.567
+Stoneham|Canada|46.983|-71.367
+Stony Rapids|Canada|59.267|-105.833
+Storm Lake|United States|42.641|-95.21
+Stornoway|United Kingdom|58.217|-6.367
+Storozhynets|Ukraine|48.167|25.717
+Strasbourg|France|48.583|7.75
+Stryi|Ukraine|49.25|23.85
+Stuart|United States|27.198|-80.253
+Sturgeon Bay|United States|44.834|-87.377
+Sturgis|United States|41.799|-85.419
+Stuttgart|Germany|48.767|9.183
+Stuttgart|United States|34.5|-91.553
+Subang|Indonesia|-6.572|107.759
+Subic|Philippines|14.88|120.233
+Suceava|Romania|47.633|26.25
+Sucre|Bolivia|-19.043|-65.259
+Sudbury|Canada|46.5|-80.967
+Suffolk|United States|36.728|-76.584
+Sukabumi|Indonesia|-6.924|106.929
+Sulphur Springs|United States|33.138|-95.601
+Sumburgh|United Kingdom|59.867|-1.283
+Summerland|Canada|49.6|-119.667
+Summerside|Canada|46.4|-63.783
+Sumy|Ukraine|50.917|34.75
+Sundsvall|Sweden|62.383|17.3
+Sunnyvale|United States|37.369|-122.036
+Superior|United States|46.721|-92.104
+Surabaya|Indonesia|-7.25|112.769
+Surat|India|21.17|72.831
+Surat Thani|Thailand|9.133|99.317
+Surgut|Russia|61.25|73.417
+Sussex|United States|41.21|-74.608
+Sutton|United States|38.665|-80.71
+Suva|Fiji|-18.142|178.442
+Suzano|Brazil|-23.543|-46.311
+Svartnes|Norway|70.35|31.033
+Svolvær|Norway|68.233|14.567
+Swan River|Canada|52.1|-101.267
+Sweetwater|United States|32.471|-100.406
+Swift Current|Canada|50.283|-107.767
+Swords|Ireland|53.46|-6.218
+Sydney|Australia|-33.883|151.217
+Sydney|Canada|46.15|-60.167
+Syktyvkar|Russia|61.667|50.812
+Sylvania|United States|32.75|-81.637
+Syracuse|Italy|37.069|15.287
+Syracuse|United States|43.048|-76.147
+Szczecin|Poland|53.417|14.583
+Szeged|Hungary|46.25|20.167
+Szolnok|Hungary|47.183|20.2
+Sámos|Greece|37.757|26.977
+São Bento do Sul|Brazil|-26.25|-49.384
+São Bernardo do Campo|Brazil|-23.694|-565.46
+São Caetano do Sul|Brazil|-23.623|-46.551
+São Carlos|Brazil|-22.0|-47.891
+São Félix|Brazil|-3.75|-69.483
+São Gabriel|Brazil|-0.133|-67.083
+São José|Brazil|-27.598|-48.617
+São José do Rio Preto|Brazil|-20.82|-49.379
+São José dos Campos|Brazil|-23.179|-45.887
+São Leopoldo|Brazil|-29.754|-51.152
+São Luís|Brazil|-2.517|-44.267
+São Paulo|Brazil|-23.533|-46.617
+São Pedro da Aldeia|Brazil|-22.85|-42.1
+São Sebastião|Brazil|-23.76|-45.41
+São Vicente|Brazil|-23.963|-46.392
+Söderhamn|Sweden|61.3|17.05
+Søndre Strømfjord|Greenland|67.0|-50.7
+Sørkjosen|Norway|69.8|20.933
+Sørvágur|Faroe Islands|62.067|-7.3
+Ta'izz|Yemen|13.567|44.033
+Taba|Egypt|29.492|34.891
+Tabarka|Tunisia|36.954|8.758
+Tabas|Iran|33.588|56.922
+Tabora|Tanzania|-5.017|32.8
+Tabriz|Iran|38.08|46.292
+Tabuk|Saudi Arabia|28.383|36.583
+Tacna|Peru|-17.995|-70.241
+Tacoma|United States|47.253|-122.444
+Tahlequah|United States|35.915|-94.97
+Taipa|Macau|22.156|113.557
+Taipei|Taiwan|25.048|121.532
+Taiyuan|China|37.869|112.56
+Takamatsu|Japan|34.333|134.05
+Takatsu|Japan|34.683|131.783
+Takotna|United States|62.989|-156.064
+Talara|Peru|-4.577|-81.272
+Talavera la Real|Spain|38.883|-6.767
+Talkeetna|United States|62.324|-150.109
+Tallaght|Ireland|53.286|-6.373
+Tallahassee|United States|30.438|-84.281
+Tallinn|Estonia|59.434|24.728
+Taloyoak|Canada|69.533|-93.533
+Tamaduste|Spain|27.817|-17.883
+Tamanrasset|Algeria|22.785|5.523
+Tamaricciola|Italy|41.417|15.733
+Tambacounda|Senegal|13.754|-13.759
+Tampa|United States|27.948|-82.458
+Tampere|Finland|61.5|23.75
+Tampico|Mexico|22.3|-97.85
+Tamrah|Saudi Arabia|20.398|45.415
+Tamworth|Australia|-31.1|150.933
+Tanana|United States|65.172|-152.079
+Tangerang|Indonesia|-6.178|106.632
+Tangier|Morocco|35.78|-5.81
+Tanágra|Greece|38.317|23.533
+Taos|United States|36.407|-105.573
+Taoyuan|Taiwan|25.083|121.215
+Tapachula|Mexico|14.9|-92.283
+Taranto|Italy|40.467|17.233
+Tarapoto|Peru|-6.501|-76.366
+Tarauacá|Brazil|-8.167|-70.767
+Tarbes|France|43.233|0.083
+Tarija|Bolivia|-21.517|-64.75
+Tarnowskie Góry|Poland|50.445|18.855
+Tarragona|Spain|41.116|1.25
+Tarryall|United States|39.122|-105.476
+Tartu|Estonia|58.366|26.736
+Tarvisio|Italy|46.511|13.594
+Tashkent|Uzbekistan|41.317|69.25
+Tasikmalaya|Indonesia|-7.32|108.203
+Tateyama|Japan|34.983|139.867
+Taubaté|Brazil|-23.026|-45.559
+Tawau|Malaysia|4.25|117.9
+Taylorville|United States|39.549|-89.295
+Tbilisi|Georgia|41.717|44.783
+Tebessa|Algeria|35.404|8.124
+Teesdorf|Austria|47.95|16.283
+Tefé|Brazil|-3.367|-64.7
+Tegal|Indonesia|-6.88|109.126
+Tegucigalpa|Honduras|14.1|-87.217
+Tehran|Iran|35.705|51.422
+Tekamah|United States|41.778|-96.221
+Tel Aviv|Israel|32.067|34.767
+Tela|Honduras|15.783|-87.45
+Telluride|United States|37.937|-107.812
+Tempe|United States|33.415|-111.909
+Temple|United States|31.098|-97.343
+Temuco|Chile|-38.733|-72.6
+Tepetarla|Turkey|40.75|30.067
+Teramo|Italy|42.659|13.702
+Teresina|Brazil|-5.083|-42.817
+Termiz|Uzbekistan|37.224|67.278
+Terni|Italy|42.562|12.641
+Ternopil|Ukraine|49.567|25.6
+Terra Nova|Canada|48.5|-54.217
+Terrace|Canada|54.5|-128.583
+Terre Haute|United States|39.467|-87.414
+Terrell|United States|32.736|-96.275
+Teruel|Spain|40.344|-1.107
+Teslin|Canada|60.167|-132.7
+Teterboro|United States|40.86|-74.059
+Tetouan|Morocco|35.57|-5.37
+Texarkana|United States|33.442|-94.038
+The Dalles|United States|45.595|-121.179
+The Hague|Netherlands|52.08|4.31
+The Mill|British Virgin Islands|18.45|-64.533
+The Pas|Canada|53.817|-101.233
+The Valley|Anguilla|18.217|-63.05
+The Villages|United States|28.934|-81.948
+Thedford|United States|41.978|-100.576
+Thessaloníki|Greece|40.64|22.944
+Thief River Falls|United States|48.119|-96.181
+Thimphu|Bhutan|27.471|89.634
+Thiruvananthapuram|India|8.507|76.957
+Thomaston|United States|32.888|-84.327
+Thompson|Canada|55.75|-97.867
+Thomson|United States|33.471|-82.505
+Thousand Oaks|United States|34.171|-118.838
+Three Hills|Canada|51.7|-113.267
+Thunder Bay|Canada|48.4|-89.233
+Tianjin|China|39.142|117.177
+Tiaret|Algeria|35.376|1.313
+Tignish|Canada|46.95|-64.033
+Tijuana|Mexico|32.533|-117.017
+Tikal|Guatemala|17.225|-89.613
+Tiksi|Russia|71.687|128.869
+Tilburg|Netherlands|51.56|5.09
+Tillicum|United States|47.123|-122.557
+Timimoun|Algeria|29.25|0.25
+Timișoara|Romania|45.749|21.227
+Timmins|Canada|48.467|-81.333
+Tin City|United States|65.559|-167.948
+Tindouf|Algeria|27.652|-8.214
+Tirana|Albania|41.328|19.819
+Tirstrup|Denmark|56.3|10.7
+Tiruchchirappalli|India|10.805|78.686
+Tirupati|India|13.65|79.42
+Titusville|United States|28.612|-80.808
+Tivat|Montenegro|42.436|18.696
+Tlemcen|Algeria|34.878|-1.315
+Toamasina|Madagascar|-18.167|49.383
+Tobermory|Canada|45.25|-81.667
+Tocumen|Panama|9.083|-79.383
+Tofino|Canada|49.133|-125.9
+Togiak|United States|59.062|-160.376
+Tokmak|Ukraine|47.25|35.7
+Tokushima|Japan|34.07|134.555
+Tokyo|Japan|35.685|139.751
+Tolanaro|Madagascar|-25.033|47.0
+Toledo|Spain|39.857|-4.024
+Toledo|United States|41.664|-83.555
+Toluca|Mexico|19.288|-99.667
+Tomahawk|United States|45.471|-89.73
+Tomsk|Russia|56.5|84.967
+Tonopah|United States|38.067|-117.23
+Topcliffe|United Kingdom|54.183|-1.383
+Topeka|United States|39.048|-95.678
+Toronto|Canada|43.667|-79.417
+Torp|Norway|59.18|10.243
+Torrance|United States|33.836|-118.341
+Torrejón del Rey|Spain|40.65|-3.333
+Torreon|United States|35.797|-107.214
+Torreón|Mexico|25.55|-103.433
+Torrington|United States|42.062|-104.184
+Tottori|Japan|35.5|134.233
+Touggourt|Algeria|33.1|6.067
+Toulouse|France|43.6|1.433
+Tours|France|47.383|0.683
+Tow Hill|Canada|54.067|-131.783
+Townsville|Australia|-19.25|146.8
+Toyama|Japan|36.683|137.217
+Toyooka|Japan|35.533|134.833
+Tozeur|Tunisia|33.921|8.133
+Trabzon|Turkey|41.005|39.727
+Tracy|United States|44.233|-95.619
+Tralee|Ireland|52.27|-9.703
+Trang|Thailand|7.55|99.6
+Trani|Italy|41.267|16.417
+Trapani|Italy|38.017|12.483
+Traverse City|United States|44.763|-85.621
+Trenggalek|Indonesia|-8.086|111.713
+Trento|Italy|46.067|11.117
+Trenton|Canada|44.1|-77.583
+Trenton|United States|40.217|-74.743
+Trevico|Italy|41.05|15.217
+Treviso|Italy|45.667|12.245
+Trieste|Italy|45.649|13.78
+Trignac|France|47.317|-2.183
+Trikala|Greece|39.55|21.767
+Trim|Ireland|53.555|-6.792
+Trinidad|Bolivia|-14.833|-64.9
+Trinidad|United States|37.169|-104.501
+Tripoli|Libya|32.892|13.18
+Trois-Rivières|Canada|46.35|-72.55
+Trollenhagen|Germany|53.6|13.3
+Tromsø|Norway|69.667|18.917
+Trondheim|Norway|63.417|10.417
+Trout Lake|Canada|53.817|-89.883
+Troy|United States|31.809|-85.97
+Troyes|France|48.3|4.083
+Truckee|United States|39.328|-120.183
+Trujillo|Peru|-8.112|-79.026
+Truth or Consequences|United States|33.128|-107.253
+Tshabong|Botswana|-26.05|22.45
+Tsu|Japan|34.718|136.506
+Tsuiki|Japan|33.667|131.05
+Tubarão|Brazil|-28.475|-49.011
+Tucson|United States|32.222|-110.926
+Tucumcari|United States|35.172|-103.725
+Tucuruí|Brazil|-3.7|-49.7
+Tuktoyaktuk|Canada|69.45|-133.067
+Tulcea|Romania|45.167|28.8
+Tullamore|Ireland|53.274|-7.489
+Tulln|Austria|48.333|16.05
+Tulsa|United States|36.154|-95.993
+Tumbes|Peru|-3.567|-80.441
+Tunica|United States|34.685|-90.383
+Tunis|Tunisia|36.803|10.18
+Tununuk|Canada|69.0|-134.667
+Tupelo|United States|34.258|-88.703
+Turayf|Saudi Arabia|31.677|38.653
+Turin|Italy|45.05|7.667
+Turku|Finland|60.45|22.283
+Tuscaloosa|United States|33.21|-87.569
+Tuxtla|Mexico|16.75|-93.117
+Twentynine Palms|United States|34.136|-116.054
+Twillingate|Canada|49.65|-54.75
+Twin Falls|United States|42.563|-114.461
+Two Harbors|United States|47.023|-91.671
+Tyler|United States|32.351|-95.301
+Tymbou|Cyprus|35.133|33.513
+Tyumen|Russia|57.15|65.533
+Târgoviște|Romania|44.925|25.457
+Târgu Jiu|Romania|45.05|23.283
+Târgu Mureș|Romania|46.55|24.567
+Tórshavn|Faroe Islands|62.017|-6.767
+Uberaba|Brazil|-19.75|-47.917
+Uberlândia|Brazil|-18.917|-48.3
+Ubon Ratchathani|Thailand|15.233|104.863
+Udachnyy|Russia|66.417|112.4
+Udine|Italy|46.067|13.233
+Udon Thani|Thailand|17.407|102.793
+Ufa|Russia|54.775|56.037
+Ukiah|United States|39.15|-123.208
+Ul'yanovsk|Russia|54.317|48.366
+Ulaanbaatar|Mongolia|47.917|106.917
+Ulan-Ude|Russia|51.826|107.61
+Ulsan|South Korea|35.539|129.312
+Ulstrupfeld|Germany|54.833|9.533
+Uman'|Ukraine|48.75|30.217
+Umeå|Sweden|63.833|20.25
+Unalakleet|United States|63.873|-160.788
+Unalaska|United States|53.874|-166.537
+Unity Village|United States|38.951|-94.402
+Universal City|United States|29.548|-98.291
+Upington|South Africa|-28.45|21.25
+Uppsala|Sweden|59.85|17.639
+Upsala|Canada|49.05|-90.467
+Uranium City|Canada|59.567|-108.617
+Urganch|Uzbekistan|41.55|60.633
+Uruapan|Mexico|19.417|-102.067
+Uruguaiana|Brazil|-29.75|-57.083
+Urumqi|China|43.8|87.583
+Ushuaia|Argentina|-54.8|-68.3
+Ushuku|Japan|28.45|129.717
+Utrecht|Netherlands|52.09|5.12
+Utsunomiya|Japan|36.555|139.883
+Utti|Finland|60.883|26.933
+Uvalde|United States|29.21|-99.786
+Uzhhorod|Ukraine|48.617|22.3
+Vaasa|Finland|63.1|21.6
+Vacaville|United States|38.357|-121.988
+Vadsø|Norway|70.073|29.77
+Vaduz|Liechtenstein|47.133|9.517
+Val Marie|Canada|49.233|-107.733
+Val-d'Or|Canada|48.117|-77.767
+Valcartier Station|Canada|46.883|-71.517
+Valdez|United States|61.131|-146.348
+Valdosta|United States|30.833|-83.278
+Valencia|Spain|39.467|-0.367
+Valencia|Venezuela|10.181|-68.004
+Valentine|United States|42.873|-100.551
+Valera|Venezuela|9.318|-70.604
+Valladolid|Spain|41.653|-4.724
+Vallejo|United States|38.104|-122.257
+Valletta|Malta|35.9|14.515
+Valley|United Kingdom|53.283|-4.567
+Valparaiso|United States|30.509|-86.503
+Valparaíso|Chile|-33.046|-71.619
+Vamdrup|Denmark|55.417|9.283
+Van|Turkey|38.494|43.38
+Van Nuys|United States|34.187|-118.449
+Vancouver|Canada|49.25|-123.133
+Vancouver|United States|45.639|-122.661
+Vantaa|Finland|60.176|24.51
+Varennes|Canada|45.683|-73.433
+Varese|Italy|45.817|8.833
+Varkaus|Finland|62.317|27.917
+Varna|Bulgaria|43.217|27.917
+Vaslui|Romania|46.633|27.733
+Veauche|France|45.55|4.283
+Vegreville|Canada|53.5|-112.05
+Velikiye Luki|Russia|56.34|30.535
+Venice|Italy|45.439|12.327
+Venlo|Netherlands|51.37|6.17
+Ventura|United States|34.278|-119.293
+Veracruz|Mexico|19.2|-96.133
+Verbania|Italy|45.933|8.533
+Vercelli|Italy|45.317|8.417
+Vereeniging|South Africa|-26.667|27.933
+Vernal|United States|40.456|-109.529
+Vernon|Canada|50.267|-119.267
+Vernon|United States|34.155|-99.265
+Vero Beach|United States|27.639|-80.397
+Verona|Italy|45.439|10.993
+Vibo Valentia|Italy|38.675|16.097
+Vicenza|Italy|45.548|11.545
+Vichy|France|46.117|3.417
+Vichy|United States|38.111|-91.76
+Vicksburg|United States|32.353|-90.878
+Victoria|Canada|48.433|-123.35
+Victoria|Malaysia|5.277|115.242
+Victoria|Seychelles|-4.617|55.45
+Victoria|United States|28.805|-97.004
+Victoria Beach|Canada|50.7|-96.55
+Victorville|United States|34.536|-117.291
+Vidalia|United States|32.218|-82.413
+Viedma|Argentina|-40.812|-62.996
+Vienna|Austria|48.2|16.367
+Vientiane|Laos|17.967|102.6
+Vigie|Saint Lucia|14.033|-61.017
+Vigo|Spain|42.233|-8.717
+Vijayawada|India|16.516|80.616
+Vila Velha|Brazil|-20.33|-40.292
+Vila dos Remédios|Brazil|-3.85|-32.4
+Vilano Beach|United States|29.919|-81.293
+Vilhena|Brazil|-12.717|-60.117
+Villahermosa|Mexico|17.983|-92.917
+Villamontes|Bolivia|-21.25|-63.5
+Villanubla|Spain|41.7|-4.833
+Villavicencio|Colombia|4.157|-73.637
+Vilnius|Lithuania|54.683|25.317
+Vineyard Haven|United States|41.454|-70.604
+Vinnytsya|Ukraine|49.233|28.483
+Vinton|United States|42.169|-92.024
+Virginia Beach|United States|36.853|-75.978
+Viro Viro|Bolivia|-17.65|-63.133
+Visakhapatnam|India|17.7|83.25
+Visalia|United States|36.33|-119.292
+Visby|Sweden|57.633|18.3
+Viterbo|Italy|42.417|12.1
+Vitoria-Gasteiz|Spain|42.85|-2.667
+Vitsyebsk|Belarus|55.193|30.194
+Vitória|Brazil|-20.317|-40.35
+Vitória da Conquista|Brazil|-14.85|-40.85
+Viña del Mar|Chile|-33.025|-71.552
+Vladivostok|Russia|43.128|131.901
+Volgograd|Russia|48.805|44.586
+Volodymyr|Ukraine|50.848|24.322
+Voronezh|Russia|51.67|39.192
+Vorrade|Germany|53.817|10.683
+Vršac|Serbia|45.117|21.304
+Västerås|Sweden|59.617|16.55
+Växjö|Sweden|56.883|14.817
+Vélizy|France|48.8|2.183
+Wabush|Canada|52.917|-66.867
+Waco|United States|31.549|-97.147
+Waddington|United Kingdom|53.167|-0.533
+Wadena|United States|46.442|-95.136
+Wadesboro|United States|34.968|-80.077
+Wahiawā|United States|21.503|-158.024
+Wahpeton|United States|46.265|-96.606
+Waiki‘i|United States|19.861|-155.652
+Wainfleet|United Kingdom|53.1|0.25
+Wainwright|United States|70.637|-160.038
+Wakayama|Japan|34.233|135.167
+Wake Island, Wake Island Army Airfield Airport|United States Minor Outlying Islands|19.283|166.65
+Wakefield|United States|36.968|-76.99
+Wakkanai|Japan|45.409|141.674
+Walla Walla|United States|46.065|-118.343
+Walnut Ridge|United States|36.068|-90.956
+Wangaratta|Australia|-36.347|146.325
+Warner Robins|United States|32.621|-83.6
+Warren|United States|42.478|-83.028
+Warroad|United States|48.905|-95.314
+Warsaw|Poland|52.25|21.0
+Warsaw|United States|41.238|-85.853
+Waseca|United States|44.078|-93.507
+Washington|United States|35.547|-77.052
+Wasilla|United States|61.581|-149.439
+Waskish|United States|48.161|-94.512
+Waterbury|United States|41.558|-73.051
+Waterford|Ireland|52.258|-7.112
+Waterloo|Canada|43.467|-80.533
+Waterloo|United States|42.493|-92.343
+Watertown|United States|43.195|-88.729
+Waterville|United States|44.552|-69.632
+Watrous|Canada|51.667|-105.467
+Watson Lake|Canada|60.117|-128.8
+Watsonville|United States|36.91|-121.757
+Waukegan|United States|42.364|-87.845
+Waukesha|United States|43.012|-88.231
+Waupaca|United States|44.358|-89.086
+Wausau|United States|44.959|-89.63
+Wautoma|United States|44.075|-89.288
+Wawa|Canada|48.0|-84.783
+Waycross|United States|31.214|-82.354
+Wayne|United States|42.231|-97.018
+Waynesville|United States|37.829|-92.201
+Weatherford|United States|35.526|-98.708
+Webershausen|Germany|53.55|7.667
+Webster City|United States|42.469|-93.816
+Weißenfels|Germany|51.197|11.969
+Wellington|New Zealand|-41.3|174.783
+Wellsville|United States|42.122|-77.948
+Wenatchee|United States|47.423|-120.31
+Wendover|United States|40.737|-114.038
+Weslaco|United States|26.16|-97.991
+West Bank|Palestinian Territory|31.667|35.25
+West Bend|United States|43.425|-88.183
+West Chicago|United States|41.885|-88.204
+West Covina|United States|34.069|-117.939
+West Memphis|United States|35.146|-90.185
+West Palm Beach|United States|26.715|-80.053
+West Plains|United States|36.728|-91.852
+West Point|United States|37.532|-76.796
+West Thumb|United States|44.415|-110.575
+West Valley City|United States|40.692|-112.001
+Westerland|Germany|54.9|8.3
+Westerly|United States|41.378|-71.827
+Westfield|United States|42.125|-72.75
+Westhampton Beach|United States|40.803|-72.615
+Westminster|United States|39.837|-105.037
+Westport|Canada|44.267|-66.35
+Wexford|Ireland|52.334|-6.457
+Weyburn|Canada|49.667|-103.85
+Wha Ti|Canada|63.133|-117.267
+Wharton|United States|29.312|-96.103
+Wheaton|United States|45.804|-96.499
+Wheeling|United States|40.064|-80.721
+White Plains|United States|41.034|-73.763
+White Rock|Canada|49.033|-122.817
+Whitecourt|Canada|54.133|-115.683
+Whitefield|United States|44.373|-71.61
+Whitefish Falls|Canada|46.1|-81.717
+Whitehorse|Canada|60.717|-135.05
+Whittier|United States|60.773|-148.684
+Wiarton|Canada|44.733|-81.133
+Wichita|United States|37.692|-97.338
+Wichita Falls|United States|33.914|-98.493
+Wick|United Kingdom|58.433|-3.083
+Wicklow|Ireland|53.203|-6.098
+Wiener Neustadt|Austria|47.8|16.25
+Wiesbaden|Germany|50.083|8.25
+Wilkes-Barre|United States|41.246|-75.881
+Williams Lake|Canada|52.117|-122.15
+Williamsburg|United States|37.271|-76.707
+Williamsport|United States|41.241|-77.001
+Williston|United States|48.147|-103.618
+Willow|United States|61.747|-150.037
+Wilmington|United States|34.226|-77.945
+Winchester|United States|39.186|-78.163
+Winder|United States|33.993|-83.72
+Windhoek|Namibia|-22.57|17.084
+Windom|United States|43.866|-95.117
+Window Rock|United States|35.681|-109.053
+Windsor|Canada|42.333|-83.033
+Windsor Locks|United States|41.929|-72.627
+Winfield|United States|37.24|-96.996
+Wink|United States|31.751|-103.16
+Winnemucca|United States|40.973|-117.736
+Winnipeg|Canada|49.883|-97.167
+Winona|United States|44.05|-91.639
+Winslow|United States|35.024|-110.697
+Winston-Salem|United States|36.1|-80.244
+Winter Harbour|Canada|50.517|-128.033
+Winter Haven|United States|28.022|-81.733
+Winterville|United States|35.529|-77.401
+Wiscasset|United States|44.003|-69.666
+Wisconsin Rapids|United States|44.384|-89.817
+Wise|United States|36.976|-82.576
+Wittering|United Kingdom|52.6|-0.45
+Wolf Point|United States|48.091|-105.641
+Woodruff|United States|45.896|-89.699
+Woomera|Australia|-31.15|136.8
+Wooster|United States|40.805|-81.935
+Worcester|United States|42.263|-71.802
+Worland|United States|44.017|-107.955
+Worthington|United States|43.62|-95.596
+Wrangell|United States|56.471|-132.377
+Wrocław|Poland|51.1|17.033
+Wuhan|China|30.583|114.267
+Wunstorf|Germany|52.433|9.417
+Wynyard|Canada|51.767|-104.183
+Wyoming|United States|41.477|-105.637
+Würzburg|Germany|49.788|9.936
+Xi'an|China|34.258|108.929
+Xiamen|China|24.48|118.082
+Yacuiba|Bolivia|-22.033|-63.683
+Yakima|United States|46.602|-120.506
+Yakutat|United States|59.547|-139.727
+Yakutsk|Russia|62.034|129.733
+Yamagata|Japan|38.253|140.338
+Yamaguchi|Japan|34.167|131.483
+Yanbu' al Bahr|Saudi Arabia|24.085|38.049
+Yankton|United States|42.871|-97.397
+Yao|Japan|34.617|135.6
+Yaounde|Cameroon|3.867|11.517
+Yarmouth|Canada|43.833|-66.117
+Yaroslavl|Russia|57.617|39.85
+Yazd|Iran|31.897|54.368
+Yekaterinburg|Russia|56.858|60.612
+Yellowknife|Canada|62.45|-114.35
+Yeovilton|United Kingdom|51.004|-2.65
+Yerevan|Armenia|40.181|44.514
+Yogyakarta|Indonesia|-7.797|110.371
+Yokohama|Japan|35.444|139.638
+Yokota|Japan|35.75|139.383
+Yonkers|United States|40.931|-73.899
+York|United States|39.963|-76.728
+Yorkton|Canada|51.217|-102.467
+Yoro|Honduras|15.133|-87.133
+Yoshinaga|Japan|34.8|138.3
+Yoshkar-Ola|Russia|56.639|47.884
+Youngstown|United States|41.1|-80.65
+Ytri-Njarðvík|Iceland|63.983|-22.55
+Yuma|United States|32.725|-114.624
+Yuzhno-Sakhalinsk|Russia|46.958|142.734
+Zaandam|Netherlands|52.44|4.83
+Zabol|Iran|31.029|61.501
+Zabrze|Poland|50.3|18.783
+Zacatecas|Mexico|22.783|-102.583
+Zadar|Croatia|44.12|15.242
+Zagreb|Croatia|45.8|16.0
+Zahedan-e (Yek)|Iran|29.496|60.863
+Zalău|Romania|47.2|23.05
+Zamboanga City|Philippines|6.91|122.072
+Zamora|Spain|41.499|-5.756
+Zanderij|Suriname|5.45|-55.2
+Zanesville|United States|39.94|-82.013
+Zanzibar|Tanzania|-6.167|39.183
+Zaporizhzhia|Ukraine|47.85|35.118
+Zaragoza|Spain|41.633|-0.883
+Zeitz|Germany|51.048|12.135
+Zell am See|Austria|47.317|12.783
+Zeltweg|Austria|47.183|14.75
+Zemun|Serbia|44.843|20.401
+Zhengzhou|China|34.758|113.649
+Zhmerynka|Ukraine|49.05|28.1
+Zhytomyr|Ukraine|50.267|28.667
+Zielona Góra|Poland|51.936|15.506
+Ziguinchor|Senegal|12.583|-16.272
+Zinder|Niger|13.805|8.988
+Zlín|Czech Republic|49.233|17.667
+Zoetermeer|Netherlands|52.06|4.49
+Zweibrücken|Germany|49.25|7.367
+Zwolle|Netherlands|52.51|6.09
+Zákynthos|Greece|37.791|20.895
+Zürich|Switzerland|47.367|8.55
+Àrbatax|Italy|39.934|9.706
+Água de Pena|Portugal|32.7|-16.767
+Áno Síros|Greece|37.45|24.933
+Áraxos|Greece|38.167|21.417
+Ávila|Spain|40.65|-4.683
+Áyios Athanásios|Greece|39.233|22.767
+Ängelholm|Sweden|56.25|12.867
+Ålborg|Denmark|57.05|9.933
+Ålesund|Norway|62.467|6.15
+Évreux|France|49.017|1.15
+Örebro|Sweden|59.283|15.217
+Örnsköldsvik|Sweden|63.3|18.717
+Östersund|Sweden|63.179|14.636
+Ørsta|Norway|62.2|6.15
+Ústí nad Labem|Czech Republic|50.658|14.042
+České Budějovice|Czech Republic|48.975|14.475
+Łódź|Poland|51.75|19.467
+Šiauliai|Lithuania|55.933|23.317
+Žilina|Slovakia|49.233|18.614

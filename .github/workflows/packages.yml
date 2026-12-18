@@ -1,5 +1,5 @@
 name: Packages
-# Builds the .deb and .rpm and attaches them to the release.
+# Builds the .deb, .rpm and the Windows exe and attaches them to the release.
 on:
   release:
     types: [published]
@@ -25,3 +25,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" dist/*.deb dist/*.rpm --clobber
+  windows:
+    # Dayscape.exe – built with the C# compiler that ships with Windows, nothing to install
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - name: Build
+        shell: cmd
+        run: windows\bygg.cmd
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" windows/Dayscape.exe --clobber

@@ -2,6 +2,12 @@
 
 ## 0.1.0 – first release
 
+### Windows (new)
+- One small `Dayscape.exe` – no installer, no admin rights. Puts itself in your Start menu the first time.
+- Sleeps in the taskbar corner (about 8 MB, no CPU) and changes the wallpaper with the sun, with smooth fades.
+- Dunes included, WinDynamicDesktop themes (.ddw) can be added, 8 languages, Dynamic / Day / Night from the tray.
+- Quit gives your old wallpaper back; Uninstall removes everything.
+
 - Wallpapers that follow the sun for your location, with fades of up to an hour.
 - GNOME (native time-based wallpaper) and KDE Plasma (helper with stepped fades), lock screen included.
 - One theme per screen, pictures made for each screen's exact size; follows newly plugged-in screens.
