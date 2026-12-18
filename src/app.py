@@ -1,0 +1,675 @@
+#!/usr/bin/env python3
+"""Dayscape – wallpapers that follow the sun. One window: a big preview you can scrub through the day,
+your themes underneath, and a few switches. Everything else happens by itself."""
+import os, sys, threading
+from datetime import timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core
+import sun
+from i18n import _
+
+# Draw with the CPU (cairo): just as smooth for a small, mostly still window, and ~250 MB less memory.
+os.environ.setdefault("GSK_RENDERER", "cairo")
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+CSS = b"""
+.ds-preview { border-radius: 18px; box-shadow: 0 6px 24px alpha(black, 0.25); }
+.ds-clock { font-size: 30px; font-weight: 800; font-feature-settings: "tnum"; }
+.ds-pill { padding: 10px 16px; border-radius: 14px; }
+.ds-thumb { border-radius: 12px; }
+flowboxchild.ds-card { padding: 6px; border-radius: 16px; background: none; }
+flowboxchild.ds-card:hover .ds-thumb { box-shadow: 0 0 0 2px alpha(@accent_color, 0.4); }
+flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
+.ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
+.ds-scale trough { min-height: 8px; border-radius: 4px;
+  background-image: linear-gradient(to right, #0d1b3d, #23305e 22%, #e98a5a 34%, #8cc4f0 45%, #8cc4f0 55%,
+                    #ef8a4c 66%, #2b2d63 78%, #0d1b3d); }
+.ds-scale highlight { background: none; }
+"""
+PREVIEW_W = 1400
+CARD_W, CARD_H = 216, 122
+
+
+class Preview(Gtk.Picture):
+    """A picture that is always exactly as tall as the desktop's shape needs for its width."""
+    def __init__(self, ratio, **kw):
+        super().__init__(**kw)
+        self.ratio = ratio
+
+    def do_get_request_mode(self):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return 240, 1100, -1, -1
+        h = round((for_size if for_size > 0 else 1000) / self.ratio)
+        return h, h, -1, -1
+
+
+def hm(sec):
+    sec = int(sec) % 86400
+    return f"{sec // 3600:02d}:{sec % 3600 // 60:02d}"
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Dayscape", default_width=1000, default_height=780)
+        self.c = core.load()
+        self.scr = core.screens()
+        self.frames = {}                 # preview pictures by key
+        self.segs = []
+        self.follow = True               # the slider follows the clock until you drag it
+        self.target = 0                  # which screen the theme cards choose for (when screens differ)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.toast = Adw.ToastOverlay()
+        tv = Adw.ToolbarView()
+        self.toast.set_child(tv)
+        self.set_content(self.toast)
+
+        hb = Adw.HeaderBar()
+        self.wtitle = Adw.WindowTitle(title="Dayscape")
+        hb.set_title_widget(self.wtitle)
+        add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a dynamic wallpaper"))
+        m = Gio.Menu()
+        m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
+        m.append(_("Your own photos…"), "win.add-photos")
+        m.append(_("One photo, made dynamic…"), "win.add-one")
+        m.append(_("Find more online"), "win.more")
+        add.set_menu_model(m)
+        hb.pack_start(add)
+        menu = Gio.Menu()
+        menu.append(_("Find more online"), "win.more")
+        menu.append(_("Turn off Dayscape"), "win.off")
+        menu.append(_("About Dayscape"), "win.about")
+        hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
+        self.use = Gtk.Button(label=_("Use as wallpaper"), css_classes=["suggested-action"],
+                              tooltip_text=_("Make this your wallpaper. It keeps following the sun, even after a restart."))
+        self.use.connect("clicked", lambda *_a: self.activate_dayscape())
+        hb.pack_end(self.use)
+        tv.add_top_bar(hb)
+
+        for name, fn in (("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one), ("more", self.on_more),
+                         ("off", self.on_off), ("about", self.on_about)):
+            a = Gio.SimpleAction.new(name, None)
+            a.connect("activate", lambda *_a, f=fn: f())
+            self.add_action(a)
+
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        tv.set_content(self.stack)
+        self.stack.add_named(self.build_main(), "main")
+        self.stack.add_named(self.build_empty(), "empty")
+
+        self.refresh_all()
+        GLib.timeout_add_seconds(30, self.tick)
+
+    # ---------- layout ----------
+    def build_main(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=12, margin_bottom=28,
+                      margin_start=24, margin_end=24)
+        W = max(s["x"] + s["w"] for s in self.scr) - min(s["x"] for s in self.scr)
+        H = max(s["y"] + s["h"] for s in self.scr) - min(s["y"] for s in self.scr)
+        self.picture = Preview(W / H, content_fit=Gtk.ContentFit.COVER, css_classes=["ds-preview"], overflow=Gtk.Overflow.HIDDEN,
+                                   tooltip_text=_("Your desktop at the time below – every screen, as it will look"))
+        ov = Gtk.Overlay(child=self.picture)
+        pill = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["osd", "ds-pill"],
+                       halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=16, margin_bottom=16)
+        self.clock = Gtk.Label(css_classes=["ds-clock"], xalign=0)
+        self.when = Gtk.Label(xalign=0, css_classes=["caption"])
+        pill.append(self.clock)
+        pill.append(self.when)
+        ov.add_overlay(pill)
+        box.append(ov)
+
+        row = Gtk.Box(spacing=12)
+        self.now_btn = Gtk.Button(label=_("Now"), css_classes=["pill"], valign=Gtk.Align.CENTER,
+                                  tooltip_text=_("Back to the time right now"))
+        self.now_btn.connect("clicked", lambda *_a: self.go_now())
+        row.append(self.now_btn)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 86399, 60)
+        self.scale.set_hexpand(True)
+        self.scale.set_draw_value(False)
+        self.scale.add_css_class("ds-scale")
+        self.scale.set_tooltip_text(_("Drag to watch your day go by"))
+        self.scale.connect("value-changed", self.on_scrub)
+        row.append(self.scale)
+        box.append(row)
+
+        # which screen the cards choose for – only when screens show different themes
+        self.target_box = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        self.target_box.append(Gtk.Label(label=_("Choose a theme for:"), css_classes=["dim-label"]))
+        tb = Gtk.Box(css_classes=["linked"])
+        first = None
+        names = [_("Left screen"), _("Right screen")] if len(self.scr) == 2 else [_("Screen {}").format(i + 1) for i in range(len(self.scr))]
+        for i, n in enumerate(names):
+            b = Gtk.ToggleButton(label=n, active=i == 0, group=first, tooltip_text=self.scr[i]["name"])
+            first = first or b
+            b.connect("toggled", lambda bt, i=i: bt.get_active() and self.set_target(i))
+            tb.append(b)
+        self.target_box.append(tb)
+        box.append(self.target_box)
+
+        box.append(Gtk.Label(label=_("Themes"), xalign=0, css_classes=["title-4"]))
+        self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
+                                max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
+        self.flow.connect("child-activated", self.on_card)
+        box.append(self.flow)
+
+        g = Adw.PreferencesGroup(title=_("Settings"))
+        self.loc_row = Adw.ActionRow(title="", subtitle="")
+        self.loc_row.set_tooltip_text(_("Sunrise and sunset are worked out for this place"))
+        find = Gtk.Button(icon_name="find-location-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
+                          tooltip_text=_("Find my location"))
+        find.connect("clicked", lambda *_a: self.find_me())
+        change = Gtk.Button(label=_("Change"), valign=Gtk.Align.CENTER, tooltip_text=_("Search for your city"))
+        change.connect("clicked", lambda *_a: self.pick_city())
+        self.loc_row.add_suffix(find)
+        self.loc_row.add_suffix(change)
+        self.loc_row.add_prefix(Gtk.Image(icon_name="mark-location-symbolic"))
+        g.add(self.loc_row)
+
+        def switch(key, title, sub, tip):
+            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth"))))
+            r.set_tooltip_text(tip)
+            r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
+            g.add(r)
+            return r
+        self.same_row = switch("same", _("Same theme on every screen"), "",
+                               _("Turn off to give each screen its own theme"))
+        self.same_row.set_visible(len(self.scr) > 1)
+        switch("smooth", _("Smooth transitions"), _("The light changes slowly, like a real day"),
+               _("Off: pictures switch in a moment instead of fading over up to an hour"))
+        switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
+               _("Each day another of your themes – the same one all day"))
+        switch("dark_night", _("Dark style at night"), _("Apps turn dark at sunset and light at sunrise"),
+               _("Switches GNOME's light and dark style with the sun"))
+        if "accent-color" in core._gs("list-keys", core.IFACE).split():
+            switch("accent", _("Accent colour from the picture"), _("Buttons and highlights match your wallpaper"),
+                   _("Picks the GNOME accent colour closest to the picture shown"))
+        box.append(g)
+
+        clamp = Adw.Clamp(maximum_size=1100, child=box)
+        return Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
+
+    def build_empty(self):
+        self.empty = Adw.StatusPage(icon_name="weather-few-clouds-symbolic", title=_("Add your first dynamic wallpaper"))
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
+        self.found_btn = Gtk.Button(css_classes=["pill", "suggested-action"])
+        self.found_btn.connect("clicked", lambda *_a: self.import_paths(self._found))
+        b.append(self.found_btn)
+        for label, fn, tip in ((_("Choose a file…"), self.on_add_file, _("A .heic from a Mac or a .ddw theme")),
+                               (_("Use your own photos…"), self.on_add_photos, _("Photos of one place at different times of day")),
+                               (_("Make one photo dynamic…"), self.on_add_one, _("Dayscape paints dawn, sunset and night onto it")),
+                               (_("Find more online"), self.on_more, _("Free dynamic wallpapers made by others"))):
+            x = Gtk.Button(label=label, css_classes=["pill"], tooltip_text=tip)
+            x.connect("clicked", lambda *_a, f=fn: f())
+            b.append(x)
+        self.empty.set_child(b)
+        return self.empty
+
+    # ---------- state ----------
+    def refresh_all(self):
+        ts = core.themes()
+        if not ts:
+            self._found = core.find_dynamic()
+            self.found_btn.set_visible(bool(self._found))
+            self.found_btn.set_label(_("Add {} found on this computer").format(len(self._found)))
+            self.empty.set_description(_("Dynamic wallpapers change with the sun – bright at noon, warm at sunset, "
+                                         "dark at night. Bring one from a Mac, a theme file, or your own photos."))
+            self.stack.set_visible_child_name("empty")
+            self.use.set_visible(False)
+            return
+        if not core.theme(self.c.get("theme") or ""):
+            self.c["theme"] = ts[0]["id"]
+            core.save(self.c)
+        self.stack.set_visible_child_name("main")
+        self.fill_cards(ts)
+        self.refresh_state()
+
+    def refresh_state(self):
+        loc = self.c["location"]
+        day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        rise, sett = core._sun_times(day0, loc)
+        self.loc_row.set_title(loc["name"])
+        if rise is None or sett is None:
+            alt = sun.position(sun.now(), loc["lat"], loc["lon"])[0]
+            self.loc_row.set_subtitle(_("The sun stays up all day") if alt > 0 else _("The sun stays down all day"))
+        else:
+            self.loc_row.set_subtitle(_("Sunrise {} · Sunset {}").format(hm(rise), hm(sett)))
+        self.scale.clear_marks()
+        for s, label in ((rise, "☀"), (sett, "☾")):
+            if s is not None:
+                self.scale.add_mark(s, Gtk.PositionType.BOTTOM, f"{label} {hm(s)}")
+        multi = len(self.scr) > 1 and not self.c.get("same", True)
+        self.target_box.set_visible(multi)
+        self.use.set_visible(not self.c.get("active"))
+        self.wtitle.set_subtitle(_("On · follows the sun in {}").format(loc["name"]) if self.c.get("active") else "")
+        self.select_card()
+        self.segs = core.timeline(self.c, self.scr, day0)
+        self.frames.clear()
+        threading.Thread(target=self.warm, args=(list(self.segs),), daemon=True).start()
+        if self.follow:
+            self.go_now()
+        else:
+            self.show_at(self.scale.get_value())
+
+    def fill_cards(self, ts):
+        while (ch := self.flow.get_first_child()) is not None:
+            self.flow.remove(ch)
+        now = sun.now()
+        kinds = {"solar": _("follows the sun"), "time": _("follows the clock"), "phases": _("sunrise, day, sunset, night")}
+        for t in ts:
+            i = core.pick(t, now, self.c["location"])
+            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
+                              width_request=CARD_W, height_request=CARD_H)
+            pic.set_filename(core.image(t, i, True))
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            v.append(pic)
+            v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
+            child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
+            child.tid = t["id"]
+            child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n" + _("Right-click to remove"))
+            click = Gtk.GestureClick(button=3)
+            click.connect("pressed", lambda g, _n, x, y, t=t, ch=child: self.card_menu(ch, t, x, y))
+            child.add_controller(click)
+            self.flow.append(child)
+
+    def current_for_target(self):
+        if self.c.get("same", True) or len(self.scr) < 2:
+            return core.daily_theme(self.c)
+        return self.c["screens"].get(self.scr[self.target]["name"]) or self.c.get("theme")
+
+    def select_card(self):
+        want = self.current_for_target()
+        ch = self.flow.get_first_child()
+        while ch:
+            if getattr(ch, "tid", None) == want:
+                self.flow.select_child(ch)
+            ch = ch.get_next_sibling()
+
+    # ---------- preview ----------
+    def frame(self, key):
+        if key not in self.frames:
+            im = core.render(key, self.scr, small=True, size=(PREVIEW_W, PREVIEW_W))
+            self.frames[key] = im
+        return self.frames[key]
+
+    def warm(self, segs):
+        for _s, key in segs:
+            try:
+                self.frame(key)
+            except Exception:
+                pass
+
+    def blend_at(self, sec):
+        """Same crossfades GNOME will do: centred on each switch, up to an hour long."""
+        segs = self.segs
+        if not segs:
+            return None, None, 0
+        n = len(segs)
+        starts = [s for s, _k in segs]
+        cur = max(i for i in range(n) if starts[i] <= sec)
+        cap = core.SMOOTH if self.c.get("smooth", True) else core.QUICK
+        def length(i):
+            return (starts[i + 1] if i + 1 < n else 86400 + starts[0]) - starts[i]
+        for i in range(n):
+            if n < 2:
+                break
+            b = starts[i]
+            prev = (i - 1) % n
+            if segs[prev][1] == segs[i][1]:
+                continue
+            T = min(cap, length(prev) / 2, length(i) / 2) if i else min(cap, length(n - 1) / 2, length(0) / 2)
+            for bb in (b, b + 86400, b - 86400):
+                if bb - T / 2 <= sec < bb + T / 2:
+                    return segs[prev][1], segs[i][1], (sec - (bb - T / 2)) / T
+        return segs[cur][1], None, 0
+
+    def show_at(self, sec):
+        from PIL import Image
+        a, b, f = self.blend_at(sec)
+        self.clock.set_label(hm(sec))
+        loc = self.c["location"]
+        t = sun.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(seconds=sec)
+        alt = sun.position(t, loc["lat"], loc["lon"])[0]
+        if alt > 6:
+            mood = _("Daylight")
+        elif alt > -1:
+            mood = _("Golden hour")
+        elif alt > -12:
+            mood = _("Twilight")
+        else:
+            mood = _("Night")
+        self.when.set_label(mood + (" · " + _("now") if self.follow else ""))
+        if a is None:
+            return
+        try:
+            im = self.frame(a)
+            if b is not None and f > 0.01:
+                im = Image.blend(im, self.frame(b), f)
+        except Exception:
+            return
+        w, h = im.size
+        tex = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(im.tobytes()), w * 3)
+        self.picture.set_paintable(tex)
+
+    def on_scrub(self, sc):
+        if not getattr(self, "_setting", False):
+            self.follow = False
+        self.show_at(sc.get_value())
+
+    def go_now(self):
+        self.follow = True
+        n = sun.now()
+        self._setting = True
+        self.scale.set_value(n.hour * 3600 + n.minute * 60 + n.second)
+        self._setting = False
+        self.show_at(self.scale.get_value())
+
+    def tick(self):
+        if self.follow and self.get_mapped():
+            self.go_now()
+        return True
+
+    # ---------- actions ----------
+    def set_target(self, i):
+        self.target = i
+        self.select_card()
+
+    def on_card(self, _fb, child):
+        if child.tid is None:
+            self.on_add_file()
+            return
+        if self.c.get("same", True) or len(self.scr) < 2:
+            self.c["theme"] = child.tid
+            if self.c.get("shuffle"):
+                self.c["shuffle"] = False                 # choosing one yourself beats the daily pick
+                self.toast.add_toast(Adw.Toast(title=_("“New theme every day” is off – you picked one"), timeout=3))
+        else:
+            self.c["screens"][self.scr[self.target]["name"]] = child.tid
+        self.changed()
+
+    def set_opt(self, key, val):
+        self.c[key] = val
+        if key == "same" and not val:
+            for s in self.scr:                            # start every screen from the current theme
+                self.c["screens"].setdefault(s["name"], self.c.get("theme"))
+        self.changed()
+
+    def changed(self):
+        core.save(self.c)
+        self.refresh_state()
+        if self.c.get("active"):
+            if getattr(self, "_pending", None):
+                GLib.source_remove(self._pending)
+            self._pending = GLib.timeout_add(500, self._apply_later)
+
+    def _apply_later(self):
+        self._pending = None
+        self.run_apply(quiet=True)
+        return False
+
+    def run_apply(self, quiet=False):
+        c = dict(self.c)
+        busy = None if quiet else Adw.Toast(title=_("Preparing your pictures…"), timeout=0)
+        if busy:
+            self.toast.add_toast(busy)
+
+        def work():
+            try:
+                n = core.apply(c)
+                msg = None if quiet else _("Dayscape is on – {} pictures today").format(n)
+            except Exception as e:
+                msg = _("Could not set the wallpaper: {}").format(e)
+            GLib.idle_add(done, msg)
+
+        def done(msg):
+            if busy:
+                busy.dismiss()
+            self.c = core.load()
+            self.refresh_state()
+            if msg:
+                self.toast.add_toast(Adw.Toast(title=msg, timeout=4))
+        threading.Thread(target=work, daemon=True).start()
+
+    def activate_dayscape(self):
+        ext = core.other_changer()
+        if not ext:
+            self.run_apply()
+            return
+        d = Adw.AlertDialog(heading=_("Another app changes your wallpaper too"),
+                            body=_("The extension “{}” would keep replacing Dayscape's wallpaper. Turn it off?").format(ext.split("@")[0]))
+        d.add_response("cancel", _("Cancel"))
+        d.add_response("off", _("Turn it off"))
+        d.set_response_appearance("off", Adw.ResponseAppearance.SUGGESTED)
+
+        def resp(_d, r):
+            if r == "off":
+                import subprocess
+                subprocess.run(["gnome-extensions", "disable", ext])
+                self.run_apply()
+        d.connect("response", resp)
+        d.present(self)
+
+    def on_off(self):
+        if not self.c.get("active"):
+            self.toast.add_toast(Adw.Toast(title=_("Dayscape isn't on"), timeout=2))
+            return
+        core.turn_off(self.c)
+        self.c = core.load()
+        self.refresh_state()
+        self.toast.add_toast(Adw.Toast(title=_("Your old wallpaper is back"), timeout=3))
+
+    def on_more(self):
+        Gtk.UriLauncher.new("https://dynamicwallpaper.club/gallery").launch(self, None, None, None)
+
+    def on_about(self):
+        Adw.AboutDialog(application_name="Dayscape", application_icon=core.APP_ID, version=core.VERSION,
+                        developer_name="Dazfasta", license_type=Gtk.License.GPL_3_0,
+                        website="https://github.com/Dazfasta/dayscape",
+                        comments=_("Wallpapers that follow the sun")).present(self)
+
+    # ---------- importing ----------
+    def on_add_file(self):
+        f = Gtk.FileFilter(name=_("Dynamic wallpapers"))
+        for p in ("*.heic", "*.HEIC", "*.ddw"):
+            f.add_pattern(p)
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(f)
+        dlg = Gtk.FileDialog(title=_("Add a dynamic wallpaper"), filters=store)
+        dlg.open_multiple(self, None, lambda d, r: self._picked(lambda: d.open_multiple_finish(r)))
+
+    def on_add_photos(self):
+        f = Gtk.FileFilter(name=_("Photos"))
+        f.add_mime_type("image/*")
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(f)
+        dlg = Gtk.FileDialog(title=_("Pick photos of one place at different times"), filters=store)
+        dlg.open_multiple(self, None, lambda d, r: self._picked(lambda: d.open_multiple_finish(r), photos=True))
+
+    def on_add_one(self):
+        f = Gtk.FileFilter(name=_("Photos"))
+        f.add_mime_type("image/*")
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(f)
+        dlg = Gtk.FileDialog(title=_("Pick one photo – Dayscape paints the rest of the day"), filters=store)
+
+        def done(d, r):
+            try:
+                path = d.open_finish(r).get_path()
+            except GLib.Error:
+                return
+            self.import_paths([path], one=True)
+        dlg.open(self, None, done)
+
+    def _picked(self, finish, photos=False):
+        try:
+            files = finish()
+        except GLib.Error:
+            return
+        paths = [files.get_item(i).get_path() for i in range(files.get_n_items())]
+        if photos:
+            self.import_paths([paths], photos=True)
+        else:
+            self.import_paths(paths)
+
+    def import_paths(self, paths, photos=False, one=False):
+        busy = Adw.Toast(title=_("Adding…"), timeout=0)
+        self.toast.add_toast(busy)
+
+        def work():
+            added, errors = [], []
+            for p in paths:
+                try:
+                    added.append(core.import_photos(p) if photos else core.import_single(p) if one else core.import_any(p))
+                except Exception as e:
+                    errors.append(f"{os.path.basename(p if isinstance(p, str) else p[0])}: {e}")
+            GLib.idle_add(done, added, errors)
+
+        def done(added, errors):
+            busy.dismiss()
+            if added:
+                self.c["theme"] = added[-1]
+                core.save(self.c)
+            self.refresh_all()
+            if added and self.c.get("active"):
+                self.changed()
+            msg = _("Added {}").format(len(added)) if added else ""
+            if errors:
+                msg = (msg + " · " if msg else "") + _("Couldn't add: {}").format("; ".join(errors))
+            self.toast.add_toast(Adw.Toast(title=msg, timeout=5))
+        threading.Thread(target=work, daemon=True).start()
+
+    def card_menu(self, child, t, x, y):
+        pop = Gtk.Popover(has_arrow=True)
+        b = Gtk.Button(label=_("Remove “{}”").format(t["name"]), css_classes=["flat", "destructive-action"])
+        pop.set_child(b)
+        pop.set_parent(child)
+        r = Gdk.Rectangle()
+        r.x, r.y, r.width, r.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(r)
+
+        def remove(*_a):
+            pop.popdown()
+            core.remove_theme(t["id"])
+            if self.c.get("theme") == t["id"]:
+                self.c["theme"] = None
+            for k, v in list(self.c["screens"].items()):
+                if v == t["id"]:
+                    del self.c["screens"][k]
+            core.save(self.c)
+            self.refresh_all()
+            if self.c.get("active"):
+                if core.themes():
+                    self.changed()
+                else:
+                    self.on_off()
+        b.connect("clicked", remove)
+        pop.popup()
+
+    # ---------- location ----------
+    def set_location(self, name, lat, lon):
+        self.c["location"] = {"name": name, "lat": round(lat, 4), "lon": round(lon, 4)}
+        self.changed()
+        self.toast.add_toast(Adw.Toast(title=_("Location: {}").format(name), timeout=2))
+
+    def find_me(self):
+        def work():
+            try:
+                gi.require_version("Geoclue", "2.0")
+                from gi.repository import Geoclue
+                s = Geoclue.Simple.new_sync(core.APP_ID, Geoclue.AccuracyLevel.CITY, None)
+                loc = s.get_location()
+                lat, lon = loc.props.latitude, loc.props.longitude
+                name = _nearest_city(lat, lon) or f"{lat:.2f}, {lon:.2f}"
+                GLib.idle_add(self.set_location, name, lat, lon)
+            except Exception:
+                GLib.idle_add(lambda: self.toast.add_toast(Adw.Toast(
+                    title=_("Couldn't find you – turn on Location Services in Settings → Privacy, or search for your city"),
+                    timeout=6)) and False)
+        threading.Thread(target=work, daemon=True).start()
+
+    def pick_city(self):
+        d = Adw.Dialog(title=_("Where are you?"), content_width=420, content_height=520)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=12, margin_end=12, margin_bottom=12)
+        entry = Gtk.SearchEntry(placeholder_text=_("Search for a city"))
+        box.append(entry)
+        lb = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        box.append(Gtk.ScrolledWindow(child=lb, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        tv.set_content(box)
+        d.set_child(tv)
+        cities = _cities()
+
+        def search(*_a):
+            while (r := lb.get_first_child()) is not None:
+                lb.remove(r)
+            q = entry.get_text().strip().lower()
+            if len(q) < 2:
+                return
+            hits = sorted((c for c in cities if c[0].lower().startswith(q)), key=lambda c: c[0])[:40]
+            hits += [c for c in cities if q in c[0].lower() and not c[0].lower().startswith(q)][:40 - len(hits)]
+            for name, country, lat, lon in hits:
+                row = Adw.ActionRow(title=name, subtitle=country, activatable=True)
+                row.connect("activated", lambda _r, n=name, la=lat, lo=lon: (self.set_location(n, la, lo), d.close()))
+                lb.append(row)
+        entry.connect("search-changed", search)
+        d.present(self)
+        entry.grab_focus()
+
+
+_city_cache = []
+
+
+def _cities():
+    """Every city GNOME knows (≈ 4 300, all over the world): (name, country, lat, lon)."""
+    if _city_cache:
+        return _city_cache
+    try:
+        gi.require_version("GWeather", "4.0")
+        from gi.repository import GWeather
+
+        def walk(loc):
+            c = loc.next_child(None)
+            while c:
+                if c.get_level() == GWeather.LocationLevel.CITY:
+                    la, lo = c.get_coords()
+                    _city_cache.append((c.get_name(), c.get_country_name() or "", la, lo))
+                walk(c)
+                c = loc.next_child(c)
+        walk(GWeather.Location.get_world())
+    except Exception:
+        pass
+    return _city_cache
+
+
+def _nearest_city(lat, lon):
+    import math
+    best = min(_cities(), key=lambda c: (c[2] - lat) ** 2 + ((c[3] - lon) * math.cos(math.radians(lat))) ** 2, default=None)
+    return best[0] if best else None
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=core.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_activate(self):
+        w = self.props.active_window or Window(self)
+        w.present()
+
+
+if __name__ == "__main__":
+    if "--update" in sys.argv:
+        c = core.load()
+        if c.get("active") and (c.get("theme") or c.get("shuffle")):
+            core.apply(c)
+        sys.exit(0)
+    sys.exit(App().run([a for a in sys.argv if a != "--update"]))

@@ -1,0 +1,646 @@
+"""Dayscape's engine – no GTK here, so the daily update runs without opening a window.
+
+A theme is a folder with numbered pictures and a theme.json that says when each picture is shown.
+Once a day we work out today's timeline from the sun, render every picture that's needed in the
+exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
+pictures on its own – nothing of ours keeps running in the background."""
+import base64, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile
+from datetime import timedelta
+
+import sun
+
+APP_ID = "io.github.dazfasta.Dayscape"
+VERSION = "0.1.0"
+CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
+DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
+THEMES = os.path.join(DATA_DIR, "themes")
+RENDER = os.path.join(DATA_DIR, "rendered")
+CONF = os.path.join(CONF_DIR, "config.json")
+BG = "org.gnome.desktop.background"
+SMOOTH = 60 * 60          # longest crossfade, seconds (Apple-like: the light changes slowly)
+QUICK = 3                 # "smooth transitions" off
+PREVIEW_W = 1280          # stored small copies for the window
+
+
+# ---------- settings ----------
+def load():
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        c = {}
+    c.setdefault("smooth", True)
+    c.setdefault("same", True)
+    c.setdefault("screens", {})
+    if "location" not in c:
+        c["location"] = guess_location()
+    return c
+
+
+def save(c):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    tmp = CONF + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(c, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, CONF)
+
+
+def guess_location():
+    """Your time zone's city (from the system's zone list) – right to within a few minutes of sun time."""
+    tz = os.environ.get("TZ", "").lstrip(":")
+    try:
+        tz = tz or os.readlink("/etc/localtime").split("zoneinfo/", 1)[1]   # readlink: realpath would follow
+    except (OSError, IndexError):                                          # Stockholm -> Berlin
+        pass
+    try:
+        for line in open("/usr/share/zoneinfo/zone.tab", encoding="utf-8"):
+            p = line.split("\t")
+            if len(p) > 2 and p[2].strip() == tz:
+                m = re.match(r"([+-]\d+)([+-]\d+)", p[1])
+                la, lo = m.group(1), m.group(2)
+                def deg(s, n):
+                    return int(s[:n + 1]) + math.copysign(int(s[n + 1:n + 3]) / 60, int(s[:n + 1] + "1"))
+                return {"name": tz.split("/")[-1].replace("_", " "), "lat": round(deg(la, 2), 3), "lon": round(deg(lo, 3), 3)}
+    except (OSError, AttributeError):
+        pass
+    return {"name": "Greenwich", "lat": 51.48, "lon": 0.0}
+
+
+# ---------- themes ----------
+def themes():
+    out = []
+    for d in sorted(glob.glob(os.path.join(THEMES, "*", "theme.json"))):
+        try:
+            with open(d, encoding="utf-8") as f:
+                t = json.load(f)
+            t["id"] = os.path.basename(os.path.dirname(d))
+            t["dir"] = os.path.dirname(d)
+            out.append(t)
+        except (OSError, ValueError):
+            pass
+    return sorted(out, key=lambda t: t["name"].lower())
+
+
+def theme(tid):
+    return next((t for t in themes() if t["id"] == tid), None)
+
+
+def image(t, i, small=False):
+    return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i}.jpg")
+
+
+def _slug(name):
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "theme"
+    base, n = s, 2
+    while os.path.exists(os.path.join(THEMES, s)):
+        s, n = f"{base}-{n}", n + 1
+    return s
+
+
+def apple_meta(path):
+    """Apple keeps the schedule as a base64 plist inside the HEIC's XMP. -> (kind, data) or None."""
+    with open(path, "rb") as f:
+        b = f.read()
+    m = (re.search(rb'apple_desktop:(solar|h24|apr)="([^"]+)"', b)
+         or re.search(rb"<apple_desktop:(solar|h24|apr)>([^<]+)<", b))
+    if not m:
+        return None
+    return m.group(1).decode(), plistlib.loads(base64.b64decode(m.group(2)))
+
+
+def _finish(dest, name, kind, entries, count, source):
+    from PIL import Image
+    for i in range(count):
+        with Image.open(image({"dir": dest}, i)) as im:
+            im.draft("RGB", (PREVIEW_W, PREVIEW_W))
+            im = im.convert("RGB")
+            im.thumbnail((PREVIEW_W, PREVIEW_W), Image.LANCZOS)
+            im.save(image({"dir": dest}, i, True), quality=88)
+    with open(os.path.join(dest, "theme.json"), "w", encoding="utf-8") as f:
+        json.dump({"name": name, "kind": kind, "entries": entries, "count": count, "source": source}, f, indent=1)
+    return os.path.basename(dest)
+
+
+def import_heic(path):
+    """An Apple Dynamic Desktop (.heic). Returns the new theme id; raises ValueError if it isn't one."""
+    meta = apple_meta(path)
+    if not meta:
+        raise ValueError("not a dynamic wallpaper")
+    kind, p = meta
+    name = os.path.splitext(os.path.basename(path))[0]
+    if name.lower().startswith("the "):
+        name = name[4:]
+    dest = os.path.join(THEMES, _slug(name))
+    tmp = tempfile.mkdtemp(prefix="dayscape-")
+    try:
+        r = subprocess.run(["heif-dec", "--quiet", "-q", "95", path, os.path.join(tmp, "x.jpg")], capture_output=True, text=True)
+        files = sorted(glob.glob(os.path.join(tmp, "x*.jpg")), key=lambda s: int(re.findall(r"(\d+)", s.rsplit("x", 1)[-1])[0]) if re.findall(r"\d+", s.rsplit("x", 1)[-1]) else 0)
+        if r.returncode != 0 or not files:
+            raise ValueError(r.stderr.strip() or "could not read the pictures")
+        os.makedirs(dest)
+        for i, f in enumerate(files):
+            shutil.move(f, image({"dir": dest}, i))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if kind == "solar":
+        entries = [[e["a"], e["z"], e["i"]] for e in p.get("si", [])]
+    elif kind == "h24":
+        entries = [[e["t"], e["i"]] for e in p.get("ti", [])]
+    else:                                       # light / dark only
+        ap = p.get("ap", p)
+        kind, entries = "solar", [[6, 90, ap["l"]], [-6, 90, ap["d"]], [6, 270, ap["l"]], [-6, 270, ap["d"]]]
+    return _finish(dest, name, "time" if kind == "h24" else "solar", entries, len(files), "apple")
+
+
+def import_ddw(path):
+    """A WinDynamicDesktop theme (.ddw = zip with theme.json + pictures)."""
+    with zipfile.ZipFile(path) as z:
+        meta_name = next(n for n in z.namelist() if n.endswith("theme.json"))
+        meta = json.loads(z.read(meta_name).decode("utf-8-sig"))
+        pat = re.escape(meta["imageFilename"]).replace(r"\*", r"(\d+)")
+        found = {}
+        for n in z.namelist():
+            m = re.fullmatch(r"(?:.*/)?" + pat, n)
+            if m:
+                found[int(m.group(1))] = n
+        lists = {k: meta.get(k + "ImageList") or [] for k in ("sunrise", "day", "sunset", "night")}
+        used = sorted({i for l in lists.values() for i in l} & set(found))
+        if not used:
+            raise ValueError("no pictures in the theme")
+        name = meta.get("displayName") or os.path.splitext(os.path.basename(path))[0]
+        dest = os.path.join(THEMES, _slug(name))
+        os.makedirs(dest)
+        idx = {}
+        for k, num in enumerate(used):
+            with z.open(found[num]) as src, open(image({"dir": dest}, k), "wb") as out:
+                shutil.copyfileobj(src, out)
+            idx[num] = k
+    entries = {k: [idx[i] for i in l if i in idx] for k, l in lists.items()}
+    return _finish(dest, name, "phases", entries, len(used), "windd")
+
+
+PHOTO_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif")
+
+
+def _taken(path):
+    """Seconds after midnight the photo belongs to: a time in the name (beach_16_45.jpg, 16.45.05)
+    wins, then the camera's EXIF time. None if neither."""
+    m = re.search(r"(?<!\d)([01]?\d|2[0-3])[_.:-]([0-5]\d)(?:[_.:-]([0-5]\d))?(?!\d)", os.path.splitext(os.path.basename(path))[0])
+    if m:
+        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3) or 0)
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            ex = im.getexif()
+            v = ex.get_ifd(0x8769).get(0x9003) or ex.get(0x0132)        # DateTimeOriginal, DateTime
+        h, m, sec = (int(x) for x in str(v).split(" ")[1].split(":"))
+        return h * 3600 + m * 60 + sec
+    except Exception:
+        return None
+
+
+def import_photos(paths, name=None):
+    """Your own photos of one place at different times. With a time in the photo it's shown at that time
+    of day; without, they're spread over the day in name order (first = morning)."""
+    from PIL import Image
+    paths = sorted(p for p in paths if p.lower().endswith(PHOTO_EXT))
+    if len(paths) < 2:
+        raise ValueError("pick at least two photos")
+    taken = [_taken(p) for p in paths]
+    name = name or os.path.basename(os.path.dirname(paths[0])) or "My photos"
+    dest = os.path.join(THEMES, _slug(name))
+    os.makedirs(dest)
+    for i, p in enumerate(paths):
+        if p.lower().endswith((".heic", ".heif")):
+            subprocess.run(["heif-dec", "--quiet", "-q", "95", p, image({"dir": dest}, i)], check=True)
+        else:
+            with Image.open(p) as im:
+                from PIL import ImageOps
+                ImageOps.exif_transpose(im).convert("RGB").save(image({"dir": dest}, i), quality=95)
+    if all(t is not None for t in taken) and len(set(taken)) == len(taken):
+        entries = sorted([t / 86400, i] for i, t in enumerate(taken))
+        kind = "time"
+    else:
+        n = len(paths)                                       # even spread: dawn → day → dusk → night
+        q = [paths[k * n // 4:(k + 1) * n // 4] for k in range(4)]
+        idx, entries = 0, {}
+        for key, part in zip(("sunrise", "day", "sunset", "night"), q):
+            entries[key] = list(range(idx, idx + len(part)))
+            idx += len(part)
+        if not entries["night"]:
+            entries["night"] = [n - 1]
+        kind = "phases"
+    return _finish(dest, name, kind, entries, len(paths), "photos")
+
+
+# colour grades for one photo: (brightness, saturation, overlay colour, overlay strength, contrast)
+GRADES = [("night", 0.85, 0.45, (55, 75, 165), 0.9, 1.08), ("dawn", 0.95, 0.9, (255, 165, 185), 0.5, 1.0),
+          ("day", 1.0, 1.0, None, 0, 1.0), ("golden", 1.0, 1.15, (255, 185, 105), 0.6, 1.05),
+          ("dusk", 0.85, 0.85, (165, 105, 205), 0.75, 1.04)]
+
+
+def import_single(path, name=None):
+    """One photo becomes a whole day: night blue, pink dawn, the photo itself, golden hour, purple dusk."""
+    from PIL import Image, ImageChops, ImageEnhance, ImageOps
+    if path.lower().endswith((".heic", ".heif")):
+        tmp = tempfile.mktemp(suffix=".jpg")
+        subprocess.run(["heif-dec", "--quiet", "-q", "95", path, tmp], check=True)
+        base = Image.open(tmp).convert("RGB")
+        os.remove(tmp)
+    else:
+        base = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    name = name or os.path.splitext(os.path.basename(path))[0]
+    dest = os.path.join(THEMES, _slug(name))
+    os.makedirs(dest)
+    for i, (_k, bright, sat, col, amt, con) in enumerate(GRADES):
+        im = ImageEnhance.Color(base).enhance(sat)
+        im = ImageEnhance.Contrast(im).enhance(con)
+        if col:
+            tint = ImageChops.multiply(im, Image.new("RGB", im.size, col))   # coloured light, shadows stay
+            im = Image.blend(im, tint, amt)
+        im = ImageEnhance.Brightness(im).enhance(bright)
+        im.save(image({"dir": dest}, i), quality=95)
+    entries = {"night": [0], "sunrise": [1], "day": [2], "sunset": [3, 4]}
+    return _finish(dest, name, "phases", entries, len(GRADES), "one-photo")
+
+
+def import_any(path):
+    if os.path.isdir(path):
+        return import_photos([os.path.join(path, f) for f in os.listdir(path)], os.path.basename(path))
+    return import_ddw(path) if path.lower().endswith(".ddw") else import_heic(path)
+
+
+def remove_theme(tid):
+    shutil.rmtree(os.path.join(THEMES, tid), ignore_errors=True)
+
+
+def find_dynamic(root=None, depth=3):
+    """Apple dynamic wallpapers lying around in Pictures/Downloads that aren't imported yet."""
+    have = {t.get("file") for t in themes()}
+    out = []
+    for base in [root] if root else [os.path.expanduser("~/Pictures"), os.path.expanduser("~/Downloads")]:
+        for dirpath, dirs, files in os.walk(base):
+            if dirpath[len(base):].count(os.sep) >= depth:
+                dirs[:] = []
+            for f in files:
+                p = os.path.join(dirpath, f)
+                if f.lower().endswith(".heic") and p not in have:
+                    try:
+                        if os.path.getsize(p) > 1_000_000 and apple_meta(p):
+                            out.append(p)
+                    except OSError:
+                        pass
+    return sorted(out)
+
+
+# ---------- which picture, when ----------
+def _sun_times(day0, loc):
+    """-> (sunrise, sunset) in seconds after midnight, None if the sun doesn't rise/set today."""
+    rise = sett = None
+    prev = sun.position(day0, loc["lat"], loc["lon"])[0]
+    for m in range(5, 24 * 60 + 1, 5):
+        a = sun.position(day0 + timedelta(minutes=m), loc["lat"], loc["lon"])[0]
+        if prev < -0.833 <= a and rise is None:
+            rise = m * 60
+        if prev >= -0.833 > a:
+            sett = m * 60
+        prev = a
+    return rise, sett
+
+
+def pick(t, when, loc, times=None):
+    """Picture index for theme t at the aware datetime 'when'."""
+    e = t["entries"]
+    if t["kind"] == "solar":
+        alt, az = sun.position(when, loc["lat"], loc["lon"])
+        half = [x for x in e if (x[1] < 180) == (az < 180)] or e   # morning pictures before noon, evening after
+        return min(half, key=lambda x: abs(x[0] - alt))[2]
+    sec = when.hour * 3600 + when.minute * 60 + when.second
+    if t["kind"] == "time":
+        f = sec / 86400
+        before = [x for x in e if x[0] <= f]
+        return (max(before, key=lambda x: x[0]) if before else max(e, key=lambda x: x[0]))[1]
+    # phases (WinDynamicDesktop): an hour either side of sunrise/sunset, day and night in between
+    rise, sett = times or _sun_times(when.replace(hour=0, minute=0, second=0, microsecond=0), loc)
+    if rise is None or sett is None:
+        alt = sun.position(when, loc["lat"], loc["lon"])[0]
+        lst = e["day"] or e["night"] if alt > 0 else e["night"] or e["day"]
+        return lst[0]
+    H = 3600
+    spans = [("sunrise", rise - H, rise + H), ("day", rise + H, sett - H), ("sunset", sett - H, sett + H),
+             ("night", sett + H, rise - H + 86400)]
+    for key, a, b in spans:
+        s = sec if key != "night" or sec >= a else sec + 86400
+        if a <= s < b and e.get(key):
+            lst = e[key]
+            return lst[min(len(lst) - 1, int((s - a) / max(1, b - a) * len(lst)))]
+    return (e["night"] or e["day"] or e["sunrise"])[0]
+
+
+def screens():
+    """Your monitors from GNOME: [{name, x, y, w, h}] in pixels, left to right."""
+    try:
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        r = bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+                          "org.gnome.Mutter.DisplayConfig", "GetCurrentState", None, None, 0, 2000, None).unpack()
+        _serial, monitors, logical, props = r
+        sizes = {}
+        for (conn, *_), modes, _p in monitors:
+            for m in modes:
+                if m[6].get("is-current"):
+                    sizes[conn] = (m[1], m[2])
+        physical = props.get("layout-mode", 1) == 2
+        out = []
+        for x, y, scale, transform, _prim, mons, _p in logical:
+            conn = mons[0][0]
+            w, h = sizes.get(conn, (1920, 1080))
+            if transform in (1, 3, 5, 7):
+                w, h = h, w
+            if not physical:                       # logical layout: positions are in scaled points
+                x, y = round(x * scale), round(y * scale)
+            out.append({"name": conn, "x": x, "y": y, "w": w, "h": h})
+        if out:
+            return sorted(out, key=lambda s: (s["x"], s["y"]))
+    except Exception:
+        pass
+    return [{"name": "screen", "x": 0, "y": 0, "w": 1920, "h": 1080}]
+
+
+def daily_theme(c):
+    """'New theme every day': the same pick all day, a different one tomorrow."""
+    ts = [t["id"] for t in themes()]
+    if not c.get("shuffle") or not ts:
+        return c.get("theme")
+    return ts[sun.now().date().toordinal() % len(ts)]
+
+
+def screen_themes(c, scr):
+    """Theme id per screen, in screen order."""
+    if c.get("same", True) or len(scr) < 2:
+        return [daily_theme(c)] * len(scr)
+    return [c["screens"].get(s["name"]) or c.get("theme") for s in scr]
+
+
+def timeline(c, scr, day0):
+    """Today's pictures as [(start_second, key)], key = ((theme, index) per screen)."""
+    loc = c["location"]
+    ts = [theme(t) for t in screen_themes(c, scr)]
+    if not all(ts):
+        return []
+    times = _sun_times(day0, loc)
+    segs = []
+    for m in range(0, 24 * 60, 2):
+        when = day0 + timedelta(minutes=m)
+        key = tuple((t["id"], pick(t, when, loc, times)) for t in ts)
+        if not segs or segs[-1][1] != key:
+            segs.append((m * 60, key))
+    # a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
+    segs = [s for i, s in enumerate(segs) if i == 0 or ((segs[i + 1][0] if i + 1 < len(segs) else 86400) - s[0]) >= 360]
+    merged = []
+    for s in segs:
+        if not merged or merged[-1][1] != s[1]:
+            merged.append(s)
+    return merged
+
+
+# ---------- rendering ----------
+def frame_path(key, scr):
+    h = hashlib.sha1(json.dumps([key, scr]).encode()).hexdigest()[:16]
+    return os.path.join(RENDER, f"{h}.jpg")
+
+
+def render(key, scr, small=False, size=None):
+    """One full-desktop picture: every screen gets its theme's picture cut to its exact shape."""
+    from PIL import Image, ImageOps
+    x0, y0 = min(s["x"] for s in scr), min(s["y"] for s in scr)
+    W = max(s["x"] + s["w"] for s in scr) - x0
+    H = max(s["y"] + s["h"] for s in scr) - y0
+    f = 1.0
+    if size:
+        f = min(size[0] / W, size[1] / H)
+    canvas = Image.new("RGB", (max(1, round(W * f)), max(1, round(H * f))))
+    cache = {}
+    for s, (tid, i) in zip(scr, key):
+        t = theme(tid)
+        w, h = max(1, round(s["w"] * f)), max(1, round(s["h"] * f))
+        src = image(t, i, small)
+        if src not in cache:
+            im = Image.open(src)
+            im.draft("RGB", (w * 2, h * 2))       # JPEG: decode at a smaller size straight away – much faster
+            cache[src] = im.convert("RGB")
+        canvas.paste(ImageOps.fit(cache[src], (w, h), Image.LANCZOS), (round((s["x"] - x0) * f), round((s["y"] - y0) * f)))
+    return canvas
+
+
+def ensure_frame(key, scr):
+    p = frame_path(key, scr)
+    if not os.path.exists(p):
+        os.makedirs(RENDER, exist_ok=True)
+        render(key, scr).save(p + ".tmp.jpg", quality=93, subsampling=0)
+        os.replace(p + ".tmp.jpg", p)
+    return p
+
+
+def build_xml(segs, scr, day0, smooth=True, progress=None):
+    """GNOME's own time-based wallpaper: pictures held, then crossfaded, cycling every 24 h."""
+    n = len(segs)
+    files = []
+    for i, (_s, key) in enumerate(segs):
+        files.append(ensure_frame(key, scr))
+        if progress:
+            progress((i + 1) / n)
+    starts = [s for s, _k in segs]
+    lens = [((starts[i + 1] if i + 1 < n else 86400) - starts[i]) for i in range(n)]
+    if n > 1 and segs[-1][1] == segs[0][1]:      # same picture across midnight: one segment, begun yesterday
+        lens[0] += lens.pop()
+        starts[0] = starts.pop() - 86400
+        files.pop()
+        n -= 1
+    if n == 1:
+        return f'<background><static><duration>86400</duration><file>{files[0]}</file></static></background>', files
+    cap = SMOOTH if smooth else QUICK
+    trans = [min(cap, lens[i] / 2, lens[(i + 1) % n] / 2) for i in range(n)]       # fade out of segment i
+    start = starts[0] + trans[-1] / 2
+    begin = day0 + timedelta(seconds=start - (86400 if start > 0 else 0))          # never in the future
+    x = [f"<background><starttime><year>{begin.year}</year><month>{begin.month}</month><day>{begin.day}</day>"
+         f"<hour>{begin.hour}</hour><minute>{begin.minute}</minute><second>{begin.second}</second></starttime>"]
+    for i in range(n):
+        hold = lens[i] - trans[i - 1] / 2 - trans[i] / 2
+        x.append(f"<static><duration>{hold:.1f}</duration><file>{files[i]}</file></static>")
+        x.append(f'<transition type="overlay"><duration>{trans[i]:.1f}</duration>'
+                 f"<from>{files[i]}</from><to>{files[(i + 1) % n]}</to></transition>")
+    x.append("</background>")
+    return "".join(x), files
+
+
+# ---------- GNOME ----------
+def _gs(*a):
+    return subprocess.run(["gsettings", *a], capture_output=True, text=True).stdout.strip()
+
+
+def apply(c=None, progress=None):
+    """Work out today, render what's missing, point GNOME at it. Returns the number of pictures today."""
+    c = c or load()
+    scr = screens()
+    day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    segs = timeline(c, scr, day0)
+    if not segs:
+        raise ValueError("choose a theme first")
+    xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress)
+    if not c.get("active"):
+        c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}
+    out = os.path.join(DATA_DIR, f"today-{day0:%Y%m%d}-{hashlib.sha1(xml.encode()).hexdigest()[:6]}.xml")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(xml)
+    uri = "file://" + out
+    subprocess.run(["gsettings", "set", BG, "picture-options", "spanned"])
+    subprocess.run(["gsettings", "set", BG, "picture-uri", uri])
+    subprocess.run(["gsettings", "set", BG, "picture-uri-dark", uri])
+    c["active"] = True
+    save(c)
+    _tidy(keep=set(files) | {out})
+    _timer(True)
+    _extras(c, day0, segs, scr, files)
+    return len(files)
+
+
+# ---------- extras: dark style at night, accent colour from the picture ----------
+ACCENTS = {"blue": (53, 132, 228), "teal": (33, 144, 164), "green": (58, 148, 74), "yellow": (200, 136, 0),
+           "orange": (237, 91, 0), "red": (230, 45, 66), "pink": (213, 97, 153), "purple": (145, 65, 172),
+           "slate": (111, 131, 150)}
+IFACE = "org.gnome.desktop.interface"
+
+
+def accent_of(path):
+    """The GNOME accent colour closest to the picture's most colourful tone."""
+    import colorsys
+    from PIL import Image
+    with Image.open(path) as im:
+        im.draft("RGB", (128, 128))
+        px = im.convert("RGB").resize((48, 27)).getdata()
+    best, score = None, -1
+    buckets = {}
+    for r, g, b in px:
+        h, l, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+        if sat < 0.25 or not 0.15 < l < 0.85:
+            continue
+        k = int(h * 24)
+        buckets.setdefault(k, []).append((r, g, b))
+    for k, v in buckets.items():
+        if len(v) * 1.0 > score:
+            score, best = len(v), tuple(sum(c) / len(v) for c in zip(*v))
+    if not best:
+        return "slate"
+    bh = colorsys.rgb_to_hls(*(c / 255 for c in best))[0]
+    def dist(rgb):
+        h = colorsys.rgb_to_hls(*(c / 255 for c in rgb))[0]
+        d = abs(h - bh)
+        return min(d, 1 - d)
+    return min((k for k in ACCENTS if k != "slate"), key=lambda k: dist(ACCENTS[k]))
+
+
+def _at(when, unit, cmd):
+    """A one-off user timer for later today (gone after it fires, or at logout)."""
+    subprocess.run(["systemctl", "--user", "stop", unit + ".timer"], capture_output=True)
+    if when > sun.now():
+        subprocess.run(["systemd-run", "--user", "--quiet", f"--unit={unit}", "--collect",
+                        f"--on-calendar={when:%Y-%m-%d %H:%M:%S}", *cmd], capture_output=True)
+
+
+def _extras(c, day0, segs, scr, files):
+    have = _gs("list-keys", IFACE).split()
+    rise, sett = _sun_times(day0, c["location"])
+    now = sun.now()
+    for k in ("dark", "light"):
+        subprocess.run(["systemctl", "--user", "stop", f"dayscape-{k}.timer"], capture_output=True)
+    if c.get("dark_night") and rise is not None and sett is not None:
+        sr, ss = day0 + timedelta(seconds=rise), day0 + timedelta(seconds=sett)
+        dark = not (sr <= now < ss)
+        subprocess.run(["gsettings", "set", IFACE, "color-scheme", "prefer-dark" if dark else "default"])
+        _at(sr, "dayscape-light", ["gsettings", "set", IFACE, "color-scheme", "default"])
+        _at(ss, "dayscape-dark", ["gsettings", "set", IFACE, "color-scheme", "prefer-dark"])
+    for i in range(len(segs) + 1):
+        subprocess.run(["systemctl", "--user", "stop", f"dayscape-accent{i}.timer"], capture_output=True)
+    if c.get("accent") and "accent-color" in have:
+        sec = now.hour * 3600 + now.minute * 60
+        cur = max([i for i, (s, _k) in enumerate(segs) if s <= sec] or [0])
+        files = list(files) + [files[0]] * (len(segs) - len(files))
+        subprocess.run(["gsettings", "set", IFACE, "accent-color", accent_of(files[cur])])
+        for i, (s, _k) in enumerate(segs):
+            if s > sec:
+                _at(day0 + timedelta(seconds=s), f"dayscape-accent{i}",
+                    ["gsettings", "set", IFACE, "accent-color", accent_of(files[i])])
+
+
+def turn_off(c=None):
+    c = c or load()
+    prev = c.get("previous") or {}
+    for k in ("picture-options", "picture-uri", "picture-uri-dark"):
+        v = prev.get(k)
+        subprocess.run(["gsettings", "reset", BG, k] if not v else ["gsettings", "set", BG, k, v.strip("'")])
+    c["active"] = False
+    save(c)
+    subprocess.run(["systemctl", "--user", "stop", "dayscape-dark.timer", "dayscape-light.timer", "dayscape-accent*.timer"],
+                   capture_output=True)
+    _timer(False)
+    _tidy(keep=set())
+
+
+def _tidy(keep):
+    """Old days' XML and pictures no longer used go – the folder never grows."""
+    for p in glob.glob(os.path.join(DATA_DIR, "today-*.xml")) + glob.glob(os.path.join(RENDER, "*.jpg")):
+        if p not in keep:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
+UNIT = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "systemd", "user")
+
+
+def _timer(on):
+    """Once after login and just after midnight: the sun's times move a little every day."""
+    svc, tmr = os.path.join(UNIT, "dayscape-update.service"), os.path.join(UNIT, "dayscape-update.timer")
+    if not on:
+        subprocess.run(["systemctl", "--user", "disable", "--now", "dayscape-update.timer"], capture_output=True)
+        for p in (svc, tmr):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+        return
+    me = os.path.abspath(__file__)
+    os.makedirs(UNIT, exist_ok=True)
+    s = (f"[Unit]\nDescription=Dayscape: today's wallpaper timeline\n\n[Service]\nType=oneshot\nNice=10\n"
+         f"ExecStart=/usr/bin/python3 -I {me} --update\n")
+    t = ("[Unit]\nDescription=Dayscape daily update\n\n[Timer]\nOnStartupSec=20\nOnCalendar=*-*-* 00:01:00\n"
+         "Persistent=true\n\n[Install]\nWantedBy=timers.target\n")
+    old = [open(p).read() if os.path.exists(p) else "" for p in (svc, tmr)]
+    if old != [s, t]:
+        with open(svc, "w") as f:
+            f.write(s)
+        with open(tmr, "w") as f:
+            f.write(t)
+        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+    subprocess.run(["systemctl", "--user", "enable", "--now", "dayscape-update.timer"], capture_output=True)
+
+
+def other_changer():
+    """An extension that also changes the wallpaper and would fight us (e.g. Wallshuffle)."""
+    on = _gs("get", "org.gnome.shell", "enabled-extensions")
+    for ext in ("wallshuffle", "wallpaper-switcher", "randomwallpaper", "wallpaper-slideshow", "bing-wallpaper"):
+        if ext in on.lower():
+            m = re.search(r"'([^']*" + ext + r"[^']*)'", on, re.I)
+            return m.group(1) if m else ext
+    return None
+
+
+if __name__ == "__main__":
+    import sys
+    if "--update" in sys.argv:
+        c = load()
+        if c.get("active") and c.get("theme"):
+            print(f"Dayscape: {apply(c)} pictures today")

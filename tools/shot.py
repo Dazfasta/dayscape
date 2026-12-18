@@ -1,0 +1,46 @@
+"""Screenshots of the real window in an invisible screen: python3 tools/shot.py OUTDIR"""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import core
+if os.environ.get("SHOT_SCREENS"):
+    import json
+    core.screens = lambda: json.loads(os.environ["SHOT_SCREENS"])
+import app
+from gi.repository import GLib, Gtk, Graphene
+
+out = sys.argv[1]
+os.makedirs(out, exist_ok=True)
+steps = [("main", None), ("sunset", 14 * 3600 + 40 * 60), ("night", 20 * 3600), ("dawn", 8 * 3600 + 20 * 60), ("settings", "scroll")]
+
+
+def shot(win, name):
+    W, H = win.get_width(), win.get_height()
+    snap = Gtk.Snapshot()
+    Gtk.WidgetPaintable(widget=win).snapshot(snap, W, H)
+    tex = win.get_renderer().render_texture(snap.to_node(), Graphene.Rect().init(0, 0, W, H))
+    tex.save_to_png(os.path.join(out, name + ".png"))
+
+
+def run(a):
+    win = a.props.active_window
+    i = {"n": 0}
+
+    def step():
+        if i["n"] >= len(steps):
+            a.quit()
+            return False
+        name, act = steps[i["n"]]
+        if isinstance(act, int):
+            win.scale.set_value(act)
+        elif act == "scroll":
+            sw = win.stack.get_child_by_name("main")
+            sw.get_vadjustment().set_value(10000)
+        GLib.timeout_add(700, lambda: (shot(win, name), False)[1])
+        i["n"] += 1
+        return True
+    GLib.timeout_add(2500, lambda: (GLib.timeout_add(1200, step), False)[1])
+
+
+A = app.App()
+A.connect("activate", lambda a: GLib.idle_add(run, a))
+A.run([])

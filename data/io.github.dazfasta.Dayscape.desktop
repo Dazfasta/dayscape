@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Dayscape
+Comment=Wallpapers that follow the sun
+Comment[sv]=Bakgrundsbilder som följer solen
+Exec=dayscape
+Icon=io.github.dazfasta.Dayscape
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;Settings;DesktopSettings;
+Keywords=wallpaper;background;dynamic;sun;heic;mojave;
+StartupNotify=true
