@@ -76,7 +76,7 @@ On KDE Plasma, the small helper sets each picture at the right moment and steps 
 ## Pictures and credits
 
 Apple's wallpapers are © Apple. Dayscape does not include them – the gallery downloads them from
-[512 Pixels](https://512pixels.net) or Apple's own server only when you choose one. The anime and game themes belong to their makers and are downloaded from their pages on [windd.info](https://windd.info). Themes you add stay on your computer.
+[512 Pixels](https://512pixels.net) or Apple's own server only when you choose one. The anime and game themes belong to their makers; they are downloaded from [adi1090x/dynamic-wallpaper](https://github.com/adi1090x/dynamic-wallpaper) and [saint-13/Linux_Dynamic_Wallpapers](https://github.com/saint-13/Linux_Dynamic_Wallpapers) when you pick one. Themes you add stay on your computer.
 
 ## License
 

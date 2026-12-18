@@ -2,6 +2,10 @@
 
 ## 0.1.5
 
+- **Anime and games, all inside the app:** 12 themes – Lofi Girl, Tokyo Street, Outset Island, Cyberpunk City, Firewatch and more.
+  Click one and it downloads, with progress, and is ready to use. No web page any more.
+- **Real previews** of Beach, Cliffs, Lake and Desert instead of sketches
+- Windows: the previews of themes you hadn't downloaded could be blank every time but the first – fixed
 - **Update from Settings:** one button that looks for a new version, downloads it and restarts Dayscape (Windows and Linux)
 - Windows: looks for a new version every time it starts and every few hours, instead of once a day
 

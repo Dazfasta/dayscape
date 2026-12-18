@@ -505,16 +505,15 @@ class Window(Adw.ApplicationWindow):
             if name not in have:
                 groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": 0,
                                                                     "count": len(originals.PHASES), "drawn": True})
-        shown = {t["name"].lower() for t in ts}
-        for name, wid, mb, res, by in core.WEB_THEMES:       # on their makers' pages: a click opens the browser
-            if not shown & {name.lower(), wid.replace("_", " ").lower(), wid.lower()}:
-                groups.setdefault("Anime and games", []).append({"gallery": name, "name": name, "mb": mb, "count": 4,
-                                                                 "web": f"{core.WEB}/themes/free.html#{wid}", "res": res, "by": by})
+        shown = {t["name"] for t in ts}
+        for name, (mb, res, _where, files, _phases) in core.WEB_THEMES.items():
+            if name not in shown:
+                groups.setdefault("Anime and games", []).append({"gallery": name, "name": name, "mb": mb, "count": len(files), "res": res})
         self.gallery_pics = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
-                tips = {"Anime and games": _("Popular dynamic wallpapers by other people, from {}").format("windd.info"),
+                tips = {"Anime and games": _("Popular dynamic wallpapers by other people, from {}").format("GitHub"),
                         "Community": _("Dynamic wallpapers made by other people"),
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
                         "My photos": _("Themes you made from your own photos"),
@@ -570,11 +569,8 @@ class Window(Adw.ApplicationWindow):
         child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
-        if g.get("web"):
-            child.web = g["web"]
-            icon.set_from_icon_name("web-browser-symbolic")
-            child.set_tooltip_text(f"{g['by']} · {g['res']} · {g['mb']} MB\n"
-                                   + _("Opens its page in your browser. Press Download there – Dayscape finds the file when you come back."))
+        if g.get("res"):
+            child.set_tooltip_text(_("{} pictures · {}").format(g["count"], f"{g['res']} · {g['mb']} MB") + "\n" + _("Click to download"))
         elif g.get("drawn"):
             icon.set_from_icon_name("applications-graphics-symbolic")
             child.set_tooltip_text(_("Drawn by Dayscape for every time of day · {} pictures · 6K").format(g["count"]) + "\n"
@@ -582,7 +578,7 @@ class Window(Adw.ApplicationWindow):
         else:
             apple = g["name"] in core.APPLE_FILES
             child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(8 if apple else g["count"], g["mb"]) + "\n"
-                                   + _("Click to download") + (" – apple.com. " + _("The small picture is only a sketch.") if apple else ""))
+                                   + _("Click to download") + (" – apple.com" if apple else ""))
         return child
 
     def load_gallery_thumbs(self, pics):
@@ -856,10 +852,6 @@ class Window(Adw.ApplicationWindow):
             (b.add_css_class if same or i == self.target else b.remove_css_class)("ds-on")
 
     def on_card(self, _fb, child):
-        if getattr(child, "web", None):
-            Gtk.UriLauncher.new(child.web).launch(self, None, None, None)
-            self.select_card()
-            return
         if getattr(child, "gallery", None):
             self.download(child)
             self.select_card()          # keep the ring on the theme you have until the new one is here

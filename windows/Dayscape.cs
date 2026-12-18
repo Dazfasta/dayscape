@@ -538,18 +538,25 @@ namespace Dayscape
     // ---------------------------------------------------------------- gallery: Apple's wallpapers in 6K, fetched when picked
     static class Gallery
     {
-        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Web, By; }
-        public const string Site = "https://windd.info";
+        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Res; public int[][] Phases; }
+        // popular anime and game themes, from two well-known collections on GitHub (always the same version of them)
+        const string Adi = "https://raw.githubusercontent.com/adi1090x/dynamic-wallpaper/65d515de0dc0625a3c405cfb232aee4f0048c5c4/images/";
+        const string Saint = "https://raw.githubusercontent.com/saint-13/Linux_Dynamic_Wallpapers/45128514ae51c6647ab3e427dda2de40c74a40e5/Dynamic_Wallpapers/";
+        static Item Web(string name, int mb, string res, string where, string pattern, int[] numbers, int[] sunrise, int[] day, int[] sunset, int[] night)
+        {
+            var files = numbers.Select(i => where + string.Format(pattern, i)).ToArray();
+            return new Item { Name = name, MB = mb, Res = res, Files = files, Phases = new[] { sunrise, day, sunset, night }, Day = files[day[day.Length / 2]], Night = files[night[night.Length / 2]] };
+        }
         // the drawn Big Sur landscapes: one picture for every time of day, straight from Apple's own server
         const string A = "https://updates.cdn-apple.com/2025/mobileassets/072-29818/74AF556A-DC02-429B-894B-23AB61E2A5F9/com_apple_MobileAsset_DesktopPicture/";
         const string G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/", U = "https://media.512pixels.net/wp-content/uploads/2025/06/";
         public const string Credit = "512pixels.net";
         public static readonly Item[] All =
         {
-            new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip" },
-            new Item { Name = "Cliffs", MB = 78, Files = new[] { "The Cliffs.heic" }, Apple = "4ec43fc83806b6c451a59211da2824ffd353ccc9.zip" },
-            new Item { Name = "Lake", MB = 81, Files = new[] { "The Lake.heic" }, Apple = "80f7969da23eae78caac64a3c7748c68c7ddf5df.zip" },
-            new Item { Name = "Desert", MB = 74, Files = new[] { "The Desert.heic" }, Apple = "ae505af39585154da2b94a135c385a2b686a8016.zip" },
+            new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip", Day = Saint + "TheBeach/TheBeach-01.jpg", Night = Saint + "TheBeach/TheBeach-02.jpg" },
+            new Item { Name = "Cliffs", MB = 78, Files = new[] { "The Cliffs.heic" }, Apple = "4ec43fc83806b6c451a59211da2824ffd353ccc9.zip", Day = Saint + "LakeTheCliff/LakeTheCliff-0.jpg", Night = Saint + "LakeTheCliff/LakeTheCliff-1.jpg" },
+            new Item { Name = "Lake", MB = 81, Files = new[] { "The Lake.heic" }, Apple = "80f7969da23eae78caac64a3c7748c68c7ddf5df.zip", Day = Saint + "TheLake/TheLake-0.jpg", Night = Saint + "TheLake/TheLake-1.jpg" },
+            new Item { Name = "Desert", MB = 74, Files = new[] { "The Desert.heic" }, Apple = "ae505af39585154da2b94a135c385a2b686a8016.zip", Day = Saint + "TheDesert/TheDesert-0.jpg", Night = Saint + "TheDesert/TheDesert-1.jpg" },
             new Item { Name = "Tahoe Beach", MB = 83, Files = new[] { "26-Tahoe-Beach-Dawn.png", "26-Tahoe-Beach-Day.png", "26-Tahoe-Beach-Dusk.png", "26-Tahoe-Beach-Night.png" },
                        Day = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Day-thumb.jpeg", Night = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Night-thumb.jpeg" },
             new Item { Name = "Tahoe", MB = 105, Files = new[] { "26-Tahoe-Light-6K.png", "26-Tahoe-Dark-6K.png" }, Day = U + "26-Tahoe-Light-6K-thumb.jpeg", Night = U + "26-Tahoe-Dark-6K-thumb.jpeg" },
@@ -562,38 +569,36 @@ namespace Dayscape
             new Item { Name = "Catalina", MB = 68, Files = new[] { "10-15-Day-6k.jpg", "10-15-Night-6k.jpg" }, Day = U + "10-15-Day-thumb.jpg", Night = U + "10-15-Night-thumb.jpg" },
             new Item { Name = "Mojave", MB = 35, Files = new[] { "10-14-Day-6k.jpg", "10-14-Night-6k.jpg" },
                        Day = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg", Night = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg" },
-            // popular themes by other people: small preview here, downloaded from their own page in the browser
-            new Item { Name = "Your Name", MB = 27, Web = "Your_Name", By = "wallpapyrus · 4K" },
-            new Item { Name = "Lofi Girl", MB = 2, Web = "LoFiGirl", By = "EugeneV · HD" },
-            new Item { Name = "Tokyo Street", MB = 32, Web = "Tokyo_Street_2", By = "zjkhy94 · 2K" },
-            new Item { Name = "Liyue Harbour", MB = 67, Web = "Liyue_Harbour", By = "Genshin Impact · 2K" },
-            new Item { Name = "Outset Island", MB = 24, Web = "Zelda_Wind_Waker_Outset_Island", By = "Matt Vince · 4K" },
-            new Item { Name = "Dreamy Bedroom", MB = 7, Web = "Dreamy_Bedroom", By = "Broc En Roll Arts · 5K" },
-            new Item { Name = "Firewatch Tower", MB = 8, Web = "Firewatch_Tower", By = "Olly Moss · 4K" },
-            new Item { Name = "BitDay", MB = 5, Web = "BitDay", By = "BloodyMarvellous · 4K" },
+            Web("Lofi Girl", 22, "4K", Saint, "LofiGirl/LofiGirl-{0}.png", Enumerable.Range(1, 6).ToArray(), new[] { 0, 1 }, new[] { 2 }, new[] { 3, 4 }, new[] { 5 }),
+            Web("Tokyo Street", 2, "HD", Adi, "tokyo/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
+            Web("Outset Island", 5, "4K", Adi, "island/{0}.jpg", new[] { 0, 5, 12, 16 }, new[] { 1 }, new[] { 2 }, new[] { 3 }, new[] { 0 }),
+            Web("Cyberpunk City", 29, "4K", Saint, "cyberpunk-01/cyberpunk-01-{0}.jpg", Enumerable.Range(0, 16).ToArray(), new[] { 12, 13 }, new[] { 14, 15, 0, 1, 2, 3, 4 }, new[] { 5, 6, 7 }, new[] { 8, 9, 10, 11 }),
+            Web("Firewatch", 18, "2K", Adi, "firewatch/{0}.png", Enumerable.Range(0, 24).ToArray(), new[] { 4, 5, 6, 7 }, new[] { 8, 9, 10, 11, 12, 13, 14, 15 }, new[] { 16, 17, 18, 19 }, new[] { 20, 21, 22, 23, 0, 1, 2, 3 }),
+            Web("Japanese Room", 2, "HD", Adi, "room/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
+            Web("Izakaya", 2, "HD", Adi, "street/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
+            Web("City Corner", 3, "HD", Adi, "market/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
+            Web("Autumn House", 3, "HD", Adi, "home/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
+            Web("Quiet Street", 2, "HD", Adi, "colony/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
+            Web("Summer House", 2, "HD", Saint, "ExternalHimitsuHouse/ExternalHimitsuHouse-{0}.jpg", Enumerable.Range(1, 2).ToArray(), new[] { 1, 0 }, new[] { 0 }, new[] { 0, 1 }, new[] { 1 }),
+            Web("BitDay", 9, "2K", Adi, "bitday/{0}.png", new[] { 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 21 }, new[] { 2, 3 }, new[] { 4, 5, 6, 7, 8 }, new[] { 9, 10 }, new[] { 11, 0, 1 }),
         };
 
         public static bool Have(Item it)
         {
-            return Store.AllThemes().Any(t => t.Name == it.Name || it.Web != null && t.Name.Replace(' ', '_').Equals(it.Web, StringComparison.OrdinalIgnoreCase));
+            return Store.AllThemes().Any(t => t.Name == it.Name);
         }
 
         /// <summary>Small day/night card for the gallery (two ≈50 kB pictures, fetched once and kept).</summary>
+        static readonly object oneThumb = new object();
         public static string Thumb(Item it)
         {
-            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + ".jpg");
+            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + "-2.jpg");
             if (File.Exists(out_)) return out_;
             Directory.CreateDirectory(dir);
-            if (it.Apple != null)                                   // Apple has no small previews: a little sketch of our own instead
-            {
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(it.Name.ToLowerInvariant() + ".jpg"))
-                using (var f = File.Create(out_)) s.CopyTo(f);
-                return out_;
-            }
-            string day = it.Web != null ? Site + "/images/thumbnails/" + it.Web + "_day.png" : it.Day, night = it.Web != null ? Site + "/images/thumbnails/" + it.Web + "_night.png" : it.Night;
+            lock (oneThumb)                                         // big pictures: one at a time, so it stays light
             using (var w = Engine.Web())
-            using (var a = Image.FromStream(new MemoryStream(w.DownloadData(day))))
-            using (var b = Image.FromStream(new MemoryStream(w.DownloadData(night))))
+            using (var a = Image.FromStream(new MemoryStream(w.DownloadData(it.Day))))
+            using (var b = Image.FromStream(new MemoryStream(w.DownloadData(it.Night))))
             using (var bm = new Bitmap(480, 270))
             using (var g = Graphics.FromImage(bm))
             {
@@ -644,7 +649,7 @@ namespace Dayscape
                 {
                     string raw = Path.Combine(tmp, "src-" + k);
                     using (var w = Engine.Web())
-                    using (var src = w.OpenRead(G + it.Files[k]))
+                    using (var src = w.OpenRead(it.Phases != null ? it.Files[k] : G + it.Files[k]))
                     using (var dst = File.Create(raw))
                     {
                         long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
@@ -662,10 +667,11 @@ namespace Dayscape
                 }
                 progress(0.9);
                 var e = new Dictionary<string, object>();
-                if (n == 4) { e["sunrise"] = new[] { 0 }; e["day"] = new[] { 1 }; e["sunset"] = new[] { 2 }; e["night"] = new[] { 3 }; }
+                if (it.Phases != null) { var q = new[] { "sunrise", "day", "sunset", "night" }; for (int k = 0; k < 4; k++) e[q[k]] = it.Phases[k]; }
+                else if (n == 4) { e["sunrise"] = new[] { 0 }; e["day"] = new[] { 1 }; e["sunset"] = new[] { 2 }; e["night"] = new[] { 3 }; }
                 else { e["day"] = new[] { 0 }; e["night"] = new[] { 1 }; e["sunrise"] = new[] { 1, 0 }; e["sunset"] = new[] { 0, 1 }; }
                 var meta = new Dictionary<string, object> { { "name", it.Name }, { "kind", "phases" }, { "entries", e }, { "count", n },
-                                                            { "source", "gallery" }, { "category", "macOS · " + Credit } };
+                                                            { "source", it.Phases != null ? "web" : "gallery" }, { "category", it.Phases != null ? "GitHub" : "macOS · " + Credit } };
                 File.WriteAllText(Path.Combine(tmp, "theme.json"), new JavaScriptSerializer().Serialize(meta), Encoding.UTF8);
                 string dest = Store.Slug(it.Name);
                 Directory.Move(tmp, dest);
@@ -1534,7 +1540,7 @@ namespace Dayscape
                 var badge = new RectangleF(r.Right - 34, r.Bottom - 34, 26, 26);
                 using (var b = new SolidBrush(Color.FromArgb(170, 0, 0, 0))) g.FillEllipse(b, badge);
                 using (var fi = Fluent.Icons(10f))
-                    TextRenderer.DrawText(g, Item.Web != null ? "\uE774" : "\uE896", fi, Rectangle.Round(badge), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, "\uE896", fi, Rectangle.Round(badge), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 using (var f = Fluent.UI(9f))
                     TextRenderer.DrawText(g, Item.MB + " MB", f, new Rectangle(4, r.Bottom + 6, Width - 8, 22), Fluent.Sub, TextFormatFlags.Right | TextFormatFlags.NoPadding);
             }
@@ -1760,21 +1766,23 @@ namespace Dayscape
                 tip.SetToolTip(card, T.R("Click to preview, double-click to use") + (t.Category != "" ? "\n" + t.Category : ""));
                 cards.Controls.Add(card);
             }
+            var ui = SynchronizationContext.Current;
             foreach (var it in Gallery.All)
             {
                 if (Gallery.Have(it)) continue;
                 var card = new Card { Item = it, ForeColor = Fluent.Text };
                 var gi = it; var cd = card;
                 card.Click += (s, a) => Download(gi);
-                if (it.Web != null) tip.SetToolTip(card, it.By + "\n" + T.R("Opens its page in your browser. Press Download there – Dayscape adds the theme when you come back."));
-                else tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + (it.Apple != null ? "apple.com – " + T.R("the small picture is only a sketch") : Gallery.Credit));
+                if (it.Phases != null) tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
+                else tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + (it.Apple != null ? "apple.com" : Gallery.Credit));
                 cards.Controls.Add(card);
                 ThreadPool.QueueUserWorkItem(_ =>                 // small picture from the web, only the first time
                 {
                     Image im = null;
                     try { im = Pics.Open(Gallery.Thumb(gi)); } catch { }
                     if (im == null) return;
-                    try { BeginInvoke((Action)(() => { if (cd.IsDisposed) { im.Dispose(); return; } cd.Pic = im; cd.Invalidate(); })); } catch { im.Dispose(); }
+                    // through the app's own queue: BeginInvoke fails when the window isn't up yet, and the cards stayed blank
+                    ui.Post(__ => { if (cd.IsDisposed) { im.Dispose(); return; } cd.Pic = im; cd.Invalidate(); }, null);
                 });
             }
             var add = new Card { IsAdd = true, ForeColor = Fluent.Sub };
@@ -1890,35 +1898,9 @@ namespace Dayscape
         }
 
         /// <summary>Fetch a gallery theme with a progress bar, then show it.</summary>
-        DateTime webSince = DateTime.MaxValue;          // a theme page was opened: watch Downloads when you come back
-        readonly HashSet<string> webSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        protected override void OnActivated(EventArgs e)
-        {
-            base.OnActivated(e);
-            if (webSince == DateTime.MaxValue || prog == null || prog.Visible) return;
-            try
-            {
-                var dir = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
-                var f = dir.GetFiles("*.ddw").Where(x => (x.CreationTime > webSince || x.LastWriteTime > webSince) && !webSeen.Contains(x.FullName)).OrderByDescending(x => x.CreationTime).FirstOrDefault();
-                if (f == null) return;
-                using (f.Open(FileMode.Open, FileAccess.Read, FileShare.None)) { }     // still downloading? then next time
-                webSeen.Add(f.FullName);
-                BeginInvoke((Action)(() => AddFile(f.FullName)));
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
         void Download(Gallery.Item it)
         {
             if (prog.Visible) return;
-            if (it.Web != null)
-            {
-                if (webSince == DateTime.MaxValue) webSince = DateTime.Now;
-                try { Process.Start(Gallery.Site + "/themes/free.html#" + it.Web); } catch { }
-                return;
-            }
             var ui = SynchronizationContext.Current;
             string fmt = string.Format(T.R("Downloading {0}"), it.Name) + " – {0} %";
             prog.Set(fmt, 0);
