@@ -275,8 +275,7 @@ class Window(Adw.ApplicationWindow):
         self.found_btn = Gtk.Button(css_classes=["pill", "suggested-action"])
         self.found_btn.connect("clicked", lambda *_a: self.import_paths(self._found))
         b.append(self.found_btn)
-        for label, fn, tip in ((_("Get Apple wallpapers in 6K…"), self.on_gallery, _("Mojave, Catalina, Big Sur … Tahoe – downloaded when you pick one")),
-                               (_("Choose a file…"), self.on_add_file, _("A .heic from a Mac or a .ddw theme")),
+        for label, fn, tip in ((_("Choose a file…"), self.on_add_file, _("A .heic from a Mac or a .ddw theme")),
                                (_("Use your own photos…"), self.on_add_photos, _("Photos of one place at different times of day")),
                                (_("Make one photo dynamic…"), self.on_add_one, _("Dayscape paints dawn, sunset and night onto it")),
                                (_("Find more online"), self.on_more, _("Free dynamic wallpapers made by others"))):
