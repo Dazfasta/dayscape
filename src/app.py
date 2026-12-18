@@ -408,8 +408,8 @@ class Window(Adw.ApplicationWindow):
         else:
             self.show_at(self.scale.get_value())
 
-    ORDER = ["macOS Big Sur", "macOS Tahoe", "macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey",
-             "macOS Catalina", "macOS Mojave", "Dayscape Originals", "Community", "WinDynamicDesktop", "My photos"]
+    ORDER = ["Dayscape Originals", "macOS Big Sur", "macOS Tahoe", "macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey",
+             "macOS Catalina", "macOS Mojave", "Community", "WinDynamicDesktop", "My photos"]
 
     def fill_strip(self):
         while (ch := self.strip.get_first_child()) is not None:
