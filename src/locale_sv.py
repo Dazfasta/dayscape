@@ -134,4 +134,5 @@ T = {
     "Dayscape is off": "Dayscape är av",
     "Your wallpaper follows the sun in {}": "Din bakgrund följer solen i {}",
     "Pick a theme and press “Use as wallpaper”": "Välj ett tema och tryck ”Använd som bakgrund”",
+    "Adding {} of {}…": "Lägger till {} av {}…",
 }

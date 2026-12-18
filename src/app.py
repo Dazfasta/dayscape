@@ -839,7 +839,9 @@ class Window(Adw.ApplicationWindow):
 
         def work():
             added, errors = [], []
-            for p in paths:
+            for k, p in enumerate(paths):
+                if len(paths) > 1:
+                    GLib.idle_add(busy.set_title, _("Adding {} of {}…").format(k + 1, len(paths)))
                 try:
                     added.append(core.import_photos(p) if photos else core.import_single(p) if one else core.import_any(p))
                 except Exception as e:

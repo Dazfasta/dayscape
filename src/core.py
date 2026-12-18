@@ -90,6 +90,11 @@ def image(t, i, small=False):
     return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i}.jpg")
 
 
+# decoding an Apple wallpaper is heavy (8 × 36 megapixels): low priority and few threads keep the PC cool
+# and responsive – it's even a little faster than letting it use every core
+HEIF = ["nice", "-n", "15", "heif-dec", "--quiet", "--codec-threads", "2"]
+
+
 def _slug(name):
     s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "theme"
     base, n = s, 2
@@ -163,7 +168,7 @@ def import_heic(path):
     dest = os.path.join(THEMES, _slug(name))
     tmp = tempfile.mkdtemp(prefix="dayscape-")
     try:
-        r = subprocess.run(["heif-dec", "--quiet", "-q", "95", path, os.path.join(tmp, "x.jpg")], capture_output=True, text=True)
+        r = subprocess.run([*HEIF, "-q", "95", path, os.path.join(tmp, "x.jpg")], capture_output=True, text=True)
         files = sorted(glob.glob(os.path.join(tmp, "x*.jpg")), key=lambda s: int(re.findall(r"(\d+)", s.rsplit("x", 1)[-1])[0]) if re.findall(r"\d+", s.rsplit("x", 1)[-1]) else 0)
         if r.returncode != 0 or not files:
             raise ValueError(r.stderr.strip() or "could not read the pictures")
@@ -256,7 +261,7 @@ def import_photos(paths, name=None, source=None):
     os.makedirs(dest)
     for i, p in enumerate(paths):
         if p.lower().endswith((".heic", ".heif")):
-            subprocess.run(["heif-dec", "--quiet", "-q", "95", p, image({"dir": dest}, i)], check=True)
+            subprocess.run([*HEIF, "-q", "95", p, image({"dir": dest}, i)], check=True)
         else:
             with Image.open(p) as im:
                 from PIL import ImageOps
@@ -296,7 +301,7 @@ def import_single(path, name=None):
     from PIL import Image, ImageChops, ImageEnhance, ImageOps
     if path.lower().endswith((".heic", ".heif")):
         tmp = tempfile.mktemp(suffix=".jpg")
-        subprocess.run(["heif-dec", "--quiet", "-q", "95", path, tmp], check=True)
+        subprocess.run([*HEIF, "-q", "95", path, tmp], check=True)
         base = Image.open(tmp).convert("RGB")
         os.remove(tmp)
     else:
