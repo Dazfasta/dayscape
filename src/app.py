@@ -147,6 +147,7 @@ class Window(Adw.ApplicationWindow):
                                    tooltip_text=_("Your desktop at the time below – every screen, as it will look"))
         ov = Gtk.Overlay(child=self.picture, halign=Gtk.Align.CENTER)
         pill = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["osd", "ds-pill"],
+                       tooltip_text=_("The time you're looking at, and what the sky is doing then"),
                        halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=16, margin_bottom=16)
         self.clock = Gtk.Label(css_classes=["ds-clock"], xalign=0)
         self.when = Gtk.Label(xalign=0, css_classes=["caption"])
@@ -187,6 +188,7 @@ class Window(Adw.ApplicationWindow):
 
         # every picture in the chosen theme, with the time it shows today (just to look at – the slider does the rest)
         self.strip = Gtk.Box(spacing=6, homogeneous=True, halign=Gtk.Align.START)   # shrinks to fit – no scrolling
+        self.strip.set_tooltip_text(_("Every picture in this theme and when it appears today. The ringed one is on screen."))
         box.append(self.strip)
 
         # who the theme cards choose for: every screen, or one of them
@@ -217,7 +219,8 @@ class Window(Adw.ApplicationWindow):
         # ----- Settings tab -----
         sbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=28,
                        margin_start=24, margin_end=24)
-        self.status_row = Adw.ActionRow(title="", subtitle="")
+        self.status_row = Adw.ActionRow(title="", subtitle="",
+                                        tooltip_text=_("Turn it off any time in the menu (☰) or with Quit on the top-bar icon"))
         self.status_row.add_prefix(Gtk.Image(icon_name="weather-clear-symbolic"))
         sg = Adw.PreferencesGroup()
         sg.add(self.status_row)
@@ -384,7 +387,7 @@ class Window(Adw.ApplicationWindow):
             v.append(pic)
             shown = i in first
             summer = not shown and t["kind"] == "solar" and any(e[2] == i and e[0] > top for e in t["entries"])
-            v.append(Gtk.Label(label=hm(first[i]) if shown else _("Summer") if summer else _("Not today"),
+            v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not showing"),
                                css_classes=["caption"] + ([] if shown else ["dim-label"])))
             b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3,
                         tooltip_text=_("Shown from {} today").format(hm(first[i])) if shown
@@ -422,7 +425,11 @@ class Window(Adw.ApplicationWindow):
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
-                self.cats.append(Gtk.Label(label=_(cat), xalign=0, css_classes=["title-4"], margin_top=6))
+                tips = {"Community": _("Dynamic wallpapers made by other people"),
+                        "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
+                        "My photos": _("Themes you made from your own photos")}
+                self.cats.append(Gtk.Label(label=_(cat), xalign=0, css_classes=["title-4"], margin_top=6,
+                                           tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
                                max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
             flow.connect("child-activated", self.on_card)

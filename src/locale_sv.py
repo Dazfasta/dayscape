@@ -147,4 +147,12 @@ T = {
     "A small icon to switch the wallpaper quickly. Quit there turns Dayscape off.": "En liten ikon för att snabbt byta bakgrund. Avsluta där stänger av Dayscape.",
     "Summer": "Sommar",
     "Shown when the sun is high – in summer at your place": "Visas när solen står högt – på sommaren där du bor",
+    "Not showing": "Visas ej",
+    "The time you're looking at, and what the sky is doing then": "Tiden du tittar på, och hur himlen ser ut då",
+    "Every picture in this theme and when it appears today. The ringed one is on screen.": "Alla bilder i temat och när de visas i dag. Den med ram syns just nu.",
+    "Dynamic wallpapers made by other people": "Dynamiska bakgrunder gjorda av andra",
+    "Themes made for the Windows app WinDynamicDesktop": "Teman gjorda för Windows-appen WinDynamicDesktop",
+    "Themes you made from your own photos": "Teman du gjort av dina egna foton",
+    "Apple's wallpapers from {}": "Apples bakgrunder från {}",
+    "Turn it off any time in the menu (☰) or with Quit on the top-bar icon": "Stäng av när du vill i menyn (☰) eller med Avsluta på ikonen i systemfältet",
 }
