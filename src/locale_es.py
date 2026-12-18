@@ -103,8 +103,6 @@ T = {
     "Stopped here": "Detenido aquí",
     "now": "ahora",
     "Dynamic again – follows the sun": "Dinámico otra vez – sigue al sol",
-    "Wallpaper stopped at {} – press Now to follow the sun again": "Fondo detenido a las {} – pulsa Ahora para seguir al sol otra vez",
-    "Locked to this picture – press Now to follow the sun again": "Fijado a esta imagen – pulsa Ahora para seguir al sol otra vez",
     "Built-in screen": "Pantalla integrada",
     "Screen {}": "Pantalla {}",
     "“New theme every day” is off – you picked one": "«Un tema nuevo cada día» está desactivado – elegiste uno",

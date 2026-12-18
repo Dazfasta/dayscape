@@ -25,7 +25,7 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 3. Press **Use as wallpaper**. Done – it keeps going after a restart.
 
 - **Double-click** a theme to use it straight away.
-- **Double-click a picture** in the strip to keep that one all day. **Let go of the slider** and the wallpaper stays at that moment. **Now** makes it follow the sun again.
+- **Double-click a picture** in the strip to keep that one all day. **Let go of the slider** and the wallpaper stays at that moment. **Automatic** makes it follow the sun again.
 - The **top-bar icon**: right-click for *Dynamic*, *Day* or *Night*, or *Quit* to turn Dayscape off and get your old wallpaper back.
 
 | | |

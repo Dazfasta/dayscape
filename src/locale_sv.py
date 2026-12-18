@@ -165,8 +165,6 @@ T = {
     "Drag to watch your day go by – let go and the wallpaper stays at that moment": "Dra för att se dagen gå – släpp så stannar bakgrunden där",
     "Stopped here": "Stannad här",
     "Back to now – the wallpaper follows the sun again": "Tillbaka till nu – bakgrunden följer solen igen",
-    "Wallpaper stopped at {} – press Now to follow the sun again": "Bakgrunden stannade vid {} – tryck Nu för att följa solen igen",
-    "Locked to this picture – press Now to follow the sun again": "Låst till den här bilden – tryck Nu för att följa solen igen",
     "Appearance": "Utseende",
     "Follow system": "Följ systemet",
     "Light": "Ljust",

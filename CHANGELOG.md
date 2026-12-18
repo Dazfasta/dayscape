@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Linux: no message pops up when you lock a picture or let go of the slider; the preview already says so
+
 ## 0.1.5
 
 - **Anime and games, all inside the app:** 12 themes – Lofi Girl, Tokyo Street, Outset Island, Cyberpunk City, Firewatch and more.

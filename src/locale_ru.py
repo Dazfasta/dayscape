@@ -103,8 +103,6 @@ T = {
     "Stopped here": "Остановлено здесь",
     "now": "сейчас",
     "Dynamic again – follows the sun": "Снова динамические – следуют за солнцем",
-    "Wallpaper stopped at {} – press Now to follow the sun again": "Обои остановлены на {} – нажмите «Сейчас», чтобы снова следовать за солнцем",
-    "Locked to this picture – press Now to follow the sun again": "Закреплено это изображение – нажмите «Сейчас», чтобы снова следовать за солнцем",
     "Built-in screen": "Встроенный экран",
     "Screen {}": "Экран {}",
     "“New theme every day” is off – you picked one": "«Новая тема каждый день» выключена – вы выбрали одну",

@@ -103,8 +103,6 @@ T = {
     "Stopped here": "Parado aqui",
     "now": "agora",
     "Dynamic again – follows the sun": "Dinâmico de novo – segue o sol",
-    "Wallpaper stopped at {} – press Now to follow the sun again": "Papel de parede parado às {} – aperte Agora para seguir o sol de novo",
-    "Locked to this picture – press Now to follow the sun again": "Fixado nesta imagem – aperte Agora para seguir o sol de novo",
     "Built-in screen": "Tela integrada",
     "Screen {}": "Tela {}",
     "“New theme every day” is off – you picked one": "“Um tema novo por dia” está desligado – você escolheu um",
