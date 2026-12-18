@@ -63,8 +63,13 @@ def hm(sec):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Dayscape", default_width=1000, default_height=780)
-        self.c = core.load()
+        c = core.load()
+        w, h = c.get("window", [1000, 860])
+        super().__init__(application=app, title="Dayscape", default_width=w, default_height=h)
+        if c.get("maximized"):
+            self.maximize()
+        self.c = c
+        self.connect("close-request", self.remember_size)
         self.scr = core.screens()
         self.frames = {}                 # preview pictures by key
         self.segs = []
@@ -461,6 +466,15 @@ class Window(Adw.ApplicationWindow):
         r.x, r.y = round(ox + (s["x"] - x0) * f), round(oy + (s["y"] - y0) * f)
         r.width, r.height = max(1, round(s["w"] * f)), max(1, round(s["h"] * f))
         return True
+
+    def remember_size(self, *_a):
+        """Open next time exactly as big as you left it."""
+        c = core.load()
+        c["maximized"] = self.is_maximized()
+        if not self.is_maximized():
+            c["window"] = [self.get_width(), self.get_height()]
+        core.save(c)
+        return False
 
     def layout(self):
         """'row' (side by side), 'column' (stacked) or None (anything else)."""
