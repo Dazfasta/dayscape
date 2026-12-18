@@ -57,7 +57,7 @@ cd dayscape
 ```
 
 Needs Python 3.10+, GTK 4, libadwaita, Pillow and `heif-dec` (libheif).
-For the city search: libgweather 4. For the top-bar icon: GTK 3 and Ayatana AppIndicator.
+For the city search: libgweather 4. The top-bar icon needs nothing extra (on GNOME: the AppIndicator extension, which most distros include).
 </details>
 
 ## How it works

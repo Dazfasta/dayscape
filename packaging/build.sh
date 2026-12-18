@@ -35,7 +35,7 @@ Version: $VER
 Architecture: all
 Maintainer: Dazfasta <Dazfasta@users.noreply.github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), python3-pil, libheif-examples
-Recommends: gir1.2-gweather-4.0, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1
+Recommends: gir1.2-gweather-4.0
 Section: graphics
 Priority: optional
 Homepage: https://github.com/Dazfasta/dayscape
@@ -66,7 +66,6 @@ Requires: (python3-Pillow if openSUSE-release)
 Requires: (python3-pillow or openSUSE-release)
 Requires: (libheif-tools or openSUSE-release)
 Recommends: libgweather4
-Recommends: libayatana-appindicator-gtk3
 
 %description
 $DESC

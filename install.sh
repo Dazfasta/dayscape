@@ -24,9 +24,9 @@ fi
 if ! python3 -c 'import gi, PIL; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Adw' 2>/dev/null || ! command -v heif-dec >/dev/null; then
     . /etc/os-release
     case " $ID $ID_LIKE " in
-        *" arch "*)   CMD="pacman -S --needed --noconfirm python-gobject gtk4 libadwaita python-pillow libheif libgweather-4 gtk3 libayatana-appindicator" ;;
-        *" debian "*|*" ubuntu "*) CMD="apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-pil libheif-examples gir1.2-gweather-4.0 gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1" ;;
-        *" fedora "*) CMD="dnf install -y python3-gobject gtk4 libadwaita python3-pillow libheif-tools libgweather4 gtk3 libayatana-appindicator-gtk3" ;;
+        *" arch "*)   CMD="pacman -S --needed --noconfirm python-gobject gtk4 libadwaita python-pillow libheif libgweather-4 " ;;
+        *" debian "*|*" ubuntu "*) CMD="apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-pil libheif-examples gir1.2-gweather-4.0" ;;
+        *" fedora "*) CMD="dnf install -y python3-gobject gtk4 libadwaita python3-pillow libheif-tools libgweather4" ;;
         *suse*)       CMD="zypper --non-interactive install python3-gobject typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1 python3-Pillow libheif1 typelib-1_0-GWeather-4_0" ;;
         *) echo "Please install: Python GObject, GTK 4 and libadwaita"; exit 1 ;;
     esac
