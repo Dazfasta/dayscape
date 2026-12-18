@@ -102,6 +102,136 @@ def layer(L, base, depth, haze=0.7):
 
 
 _clip_n = [0]
+ROWS = {}                                       # the outline of each row of dunes, to stand things on
+
+
+def ground_y(seed, x):
+    """Height of a row of dunes at x (follows the same soft curve that was drawn)."""
+    pts = ROWS[seed]
+    for i in range(len(pts) - 1):
+        (x1, y1), (x2, y2) = pts[i], pts[i + 1]
+        if x1 <= x <= x2:
+            p0, p3 = pts[max(i - 1, 0)], pts[min(i + 2, len(pts) - 1)]
+            c1 = (x1 + (x2 - p0[0]) / 6, y1 + (y2 - p0[1]) / 6)
+            c2 = (x2 - (p3[0] - x1) / 6, y2 - (p3[1] - y1) / 6)
+            lo, hi = 0.0, 1.0                     # find t where the curve's x matches
+            for _ in range(30):
+                t = (lo + hi) / 2
+                bx = (1 - t) ** 3 * x1 + 3 * (1 - t) ** 2 * t * c1[0] + 3 * (1 - t) * t * t * c2[0] + t ** 3 * x2
+                lo, hi = (t, hi) if bx < x else (lo, t)
+            return (1 - t) ** 3 * y1 + 3 * (1 - t) ** 2 * t * c1[1] + 3 * (1 - t) * t * t * c2[1] + t ** 3 * y2
+    return pts[-1][1]
+
+
+def clouds(L, alt, az):
+    """Long, thin bands of cloud (soft-edged): lit from below by a low sun, silver by the moon, white at noon."""
+    from_left = az < 180
+    if alt > 25:
+        top, under, op = (255, 255, 255), mix(L["mid"], (255, 255, 255), 0.5), 0.75
+    elif alt > 3:
+        top, under, op = mix((255, 255, 255), L["sun"], 0.4), mix(L["sun"], L["mid"], 0.3), 0.8
+    elif alt > -9:
+        top, under, op = mix(L["mid"], L["top"], 0.4), mix(L["sun"], L["hor"], 0.15), 0.8
+    else:
+        top, under, op = mix(L["top"], (110, 125, 180), 0.3), mix(L["top"], (150, 160, 210), 0.15), 0.55
+    out = ['<filter id="soft" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="2.2"/></filter>',
+           f'<linearGradient id="clg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{hexc(top)}"/>'
+           f'<stop offset="1" stop-color="{hexc(under)}"/></linearGradient>']
+    r = random.Random(9)
+    for cx, cy, w in ((300, 170, 520), (520, 205, 300), (1150, 120, 640), (1340, 160, 380), (880, 270, 260), (160, 300, 220)):
+        g = [f'<g opacity="{op}" fill="url(#clg)" filter="url(#soft)">']
+        for k in range(5):                       # a few overlapping streaks make one band
+            ww = w * r.uniform(0.35, 0.7)
+            x = cx + r.uniform(-0.35, 0.35) * w
+            y = cy + r.uniform(-8, 8)
+            g.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{ww / 2:.0f}" ry="{r.uniform(5, 11):.1f}"/>')
+        g.append("</g>")
+        out += g
+        if -6 < alt < 20:                        # a bright lower edge facing the low sun
+            out.append(f'<ellipse cx="{cx + (-w * 0.12 if from_left else w * 0.12):.0f}" cy="{cy + 6:.0f}" rx="{w * 0.3:.0f}" ry="2.2" '
+                       f'fill="{hexc(mix(L["sun"], (255, 255, 255), 0.5))}" opacity="0.5" filter="url(#soft)"/>')
+    return out
+
+
+def rays(L, alt, az):
+    """Soft beams from a low sun."""
+    if not (-2 < alt < 14):
+        return []
+    x, y = sun_xy(alt, az)
+    out = [f'<radialGradient id="rayg" cx="{x:.0f}" cy="{y:.0f}" r="900" gradientUnits="userSpaceOnUse">'
+           f'<stop offset="0" stop-color="{hexc(L["sun"])}" stop-opacity="0.13"/><stop offset="1" stop-color="{hexc(L["sun"])}" stop-opacity="0"/></radialGradient>'
+           '<filter id="rayblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter><g filter="url(#rayblur)">']
+    for k, a in enumerate((-160, -140, -118, -100, -78, -58, -35, -20)):
+        w = 3 + (k % 3) * 2
+        a1, a2 = math.radians(a - w / 2), math.radians(a + w / 2)
+        out.append(f'<path d="M{x:.0f},{y:.0f} L{x + 1400 * math.cos(a1):.0f},{y + 1400 * math.sin(a1):.0f} '
+                   f'L{x + 1400 * math.cos(a2):.0f},{y + 1400 * math.sin(a2):.0f} Z" fill="url(#rayg)"/>')
+    return out + ["</g>"]
+
+
+def milky_way(L):
+    if L["stars"] < 0.9:
+        return []
+    r = random.Random(5)
+    out = ['<radialGradient id="mw"><stop offset="0" stop-color="#b8c4ff" stop-opacity="0.13"/>'
+           '<stop offset="1" stop-color="#b8c4ff" stop-opacity="0"/></radialGradient>']
+    for k in range(18):                          # a soft band across the sky
+        t = k / 17
+        x, y = 80 + t * 1400, 420 - t * 380 + r.uniform(-20, 20)
+        out.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r.uniform(110, 170):.0f}" ry="{r.uniform(40, 70):.0f}" '
+                   f'transform="rotate(-15 {x:.0f} {y:.0f})" fill="url(#mw)"/>')
+    for _ in range(420):                         # dense small stars in it
+        t = r.random()
+        x, y = 80 + t * 1400 + r.gauss(0, 50), 420 - t * 380 + r.gauss(0, 30)
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r.choice([0.4, 0.5, 0.6, 0.8])}" fill="#fff" opacity="{r.uniform(0.3, 0.8):.2f}"/>')
+    return out
+
+
+def tree(L, alt, az, x, y, s, base, depth):
+    """An umbrella acacia: trunk, flat crown, and a shadow on the sand away from the sun."""
+    lit, shade = layer(L, base, depth)
+    dark = mix(shade, (20, 16, 24), 0.45)
+    crown = mix(mul((96, 112, 60), L["lit"]), L["hor"], 0.25 * (1 - depth))
+    crown_sh = mix(crown, dark, 0.45)
+    out = []
+    if alt > 0:                                  # the shadow: long when the sun is low
+        ln = min(9, 1 / math.tan(math.radians(max(alt, 6)))) * s * 22
+        dx = ln if az < 180 else -ln
+        out.append(f'<ellipse cx="{x + dx / 2:.0f}" cy="{y + 3:.0f}" rx="{abs(dx) / 2 + s * 30:.0f}" ry="{s * 6:.0f}" '
+                   f'fill="{hexc(dark)}" opacity="0.35"/>')
+    out.append(f'<path d="M{x - s * 3:.0f},{y} C{x - s * 2:.0f},{y - s * 40:.0f} {x - s * 14:.0f},{y - s * 60:.0f} {x - s * 30:.0f},{y - s * 78:.0f} '
+               f'L{x - s * 26:.0f},{y - s * 80:.0f} C{x - s * 8:.0f},{y - s * 64:.0f} {x + s * 2:.0f},{y - s * 52:.0f} {x + s * 4:.0f},{y - s * 70:.0f} '
+               f'C{x + s * 10:.0f},{y - s * 76:.0f} {x + s * 26:.0f},{y - s * 80:.0f} {x + s * 34:.0f},{y - s * 82:.0f} '
+               f'L{x + s * 30:.0f},{y - s * 78:.0f} C{x + s * 12:.0f},{y - s * 72:.0f} {x + s * 6:.0f},{y - s * 40:.0f} {x + s * 4:.0f},{y} Z" fill="{hexc(dark)}"/>')
+    r = random.Random(3)
+    for k in range(9):                           # a flat, wide crown of puffs
+        cx = x + (k - 4) * s * 13 + r.uniform(-4, 4) * s
+        cy = y - s * 86 + r.uniform(-5, 4) * s + abs(k - 4) * s * 1.6
+        out.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{s * r.uniform(16, 22):.0f}" ry="{s * r.uniform(8, 11):.0f}" fill="{hexc(crown_sh)}"/>')
+    lx = -1 if az < 180 else 1                   # light on the sun side of the crown
+    for k in range(6):
+        cx = x + (k - 2.5) * s * 13 + lx * -s * 6
+        cy = y - s * 90 + abs(k - 2.5) * s * 1.6
+        out.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{s * 14:.0f}" ry="{s * 6:.0f}" fill="{hexc(crown)}" opacity="{0.9 if alt > 0 else 0.5}"/>')
+    return out
+
+
+def shrubs(L, alt, az, row, xs, base, depth, s):
+    lit, shade = layer(L, base, depth)
+    dark = mix(shade, (30, 26, 30), 0.35)
+    leaf = mix(mul((120, 120, 70), L["lit"]), dark, 0.35)
+    out = []
+    for n, x in enumerate(xs):
+        y = ground_y(row, x)
+        r = random.Random(20 + n)
+        if alt > 0:
+            ln = min(8, 1 / math.tan(math.radians(max(alt, 6)))) * s * 9
+            dx = ln if az < 180 else -ln
+            out.append(f'<ellipse cx="{x + dx / 2:.0f}" cy="{y + 1:.0f}" rx="{abs(dx) / 2 + s * 10:.0f}" ry="{s * 2.5:.0f}" fill="{hexc(dark)}" opacity="0.3"/>')
+        for k in range(6):
+            out.append(f'<ellipse cx="{x + r.uniform(-9, 9) * s:.0f}" cy="{y - r.uniform(2, 9) * s:.0f}" rx="{r.uniform(4, 8) * s:.0f}" '
+                       f'ry="{r.uniform(3, 6) * s:.0f}" fill="{hexc(leaf if k > 2 else dark)}"/>')
+    return out
 
 
 def dunes(L, alt, az, rng, y0, amp, n, base, depth, seed):
@@ -117,8 +247,9 @@ def dunes(L, alt, az, rng, y0, amp, n, base, depth, seed):
         pts.append((px, py))
         if i < n - 1:                            # valleys sit closer to the steep (shaded) side
             nx = peaks[i + 1][0]
-            pts.append(((px + nx) / 2 + side * span * 0.12, y0 + amp * r.uniform(0.12, 0.28)))
+            pts.append(((px + nx) / 2 + span * 0.12, y0 + amp * r.uniform(0.12, 0.28)))   # fixed by the wind
     pts.append((VW + 240, y0 + amp * 0.15))
+    ROWS[seed] = pts
     outline = smooth(pts)
     _clip_n[0] += 1
     cid = f"row{_clip_n[0]}"
@@ -191,11 +322,18 @@ def desert(phase):
     rng = random.Random(42)
     sand = (232, 186, 136)
     parts = sky(L, alt, az, rng)
+    parts += milky_way(L)
+    parts += clouds(L, alt, az)
+    parts += rays(L, alt, az)
     parts += mesas(L, rng)
     parts += dunes(L, alt, az, rng, HORIZON + 34, 34, 6, (222, 168, 124), 0.2, 1)
     parts += dunes(L, alt, az, rng, HORIZON + 120, 72, 4, (230, 176, 128), 0.5, 2)
+    tx = 1130
+    parts += tree(L, alt, az, tx, ground_y(2, tx) + 4, 1.0, (230, 176, 128), 0.5)
+    parts += shrubs(L, alt, az, 2, (300, 820, 1420), (230, 176, 128), 0.5, 0.8)
     parts += dunes(L, alt, az, rng, HORIZON + 300, 170, 2, sand, 0.9, 3)
     parts += ripples(L, alt, rng, HORIZON + 330, VH, sand)
+    parts += shrubs(L, alt, az, 3, (150, 1250), sand, 0.9, 1.6)
     # a soft haze over the far land and a gentle darkening at the bottom edge
     parts.append(f'<linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{hexc(L["hor"])}" stop-opacity="0"/>'
                  f'<stop offset="0.5" stop-color="{hexc(L["hor"])}" stop-opacity="0.18"/><stop offset="1" stop-color="{hexc(L["hor"])}" stop-opacity="0"/></linearGradient>'
@@ -215,6 +353,14 @@ def svg(scene, phase):
             f'preserveAspectRatio="xMidYMid slice">{body}</svg>')
 
 
+def grain(im, amount=2.5):
+    """A very fine grain – like a print – which also hides colour banding in the smooth skies."""
+    from PIL import Image, ImageChops
+    n = Image.effect_noise(im.size, 64)
+    n = n.point(lambda v: 128 + (v - 128) * amount / 64)
+    return ImageChops.add(im, Image.merge("RGB", (n, n, n)), 1, -128)
+
+
 def render(scene, phase, out, W=6016, H=3384):
     """Draw one picture at W × H (sharp at any size – it's drawn, not scaled)."""
     import gi
@@ -230,6 +376,7 @@ def render(scene, phase, out, W=6016, H=3384):
     h.render_document(cr, vp)
     surf.flush()
     im = Image.frombuffer("RGBA", (W, H), bytes(surf.get_data()), "raw", "BGRA", 0, 1).convert("RGB")
+    im = grain(im)
     im.save(out, quality=95, subsampling=0)
 
 
