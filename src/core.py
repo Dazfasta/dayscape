@@ -345,8 +345,9 @@ def screens():
         r = bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
                           "org.gnome.Mutter.DisplayConfig", "GetCurrentState", None, None, 0, 2000, None).unpack()
         _serial, monitors, logical, props = r
-        sizes = {}
-        for (conn, *_), modes, _p in monitors:
+        sizes, models = {}, {}
+        for (conn, vendor, product, _serial), modes, p in monitors:
+            models[conn] = str(p.get("display-name") or product or conn)
             for m in modes:
                 if m[6].get("is-current"):
                     sizes[conn] = (m[1], m[2])
@@ -359,7 +360,7 @@ def screens():
                 w, h = h, w
             if not physical:                       # logical layout: positions are in scaled points
                 x, y = round(x * scale), round(y * scale)
-            out.append({"name": conn, "x": x, "y": y, "w": w, "h": h})
+            out.append({"name": conn, "x": x, "y": y, "w": w, "h": h, "model": models.get(conn, conn)})
         if out:
             return sorted(out, key=lambda s: (s["x"], s["y"]))
     except Exception:
@@ -405,18 +406,42 @@ def timeline(c, scr, day0):
 
 
 # ---------- rendering ----------
-def frame_path(key, scr):
-    h = hashlib.sha1(json.dumps([key, scr]).encode()).hexdigest()[:16]
+QUALITY = ["screen", 1080, 1440, 2160, 2880, "max"]     # "picture size" choices
+
+
+def scale_for(c, scr, key):
+    """How many wallpaper pixels per screen pixel. 'screen' = exactly your screens (1.0);
+    a height like 2160 = every screen drawn at least that tall; 'max' = as big as the original allows."""
+    q = c.get("quality", "screen")
+    if q == "screen":
+        return 1.0
+    if q == "max":
+        from PIL import Image
+        f = 99.0
+        for s, (tid, i) in zip(scr, key):
+            with Image.open(image(theme(tid), i)) as im:
+                W, H = im.size
+            # the part of the original a screen shows: full width if the screen is wider, else full height
+            f = min(f, W / s["w"] if s["w"] / s["h"] > W / H else H / s["h"])
+    else:
+        f = q / max(s["h"] for s in scr)
+    W = max(s["x"] + s["w"] for s in scr) - min(s["x"] for s in scr)
+    return max(0.25, min(f, 16384 / W))          # smaller saves memory on slow PCs; never past what GPUs can load
+
+
+def frame_path(key, scr, f=1.0):
+    geo = [[s["x"], s["y"], s["w"], s["h"], round(f, 3)] for s in scr]
+    h = hashlib.sha1(json.dumps([key, geo]).encode()).hexdigest()[:16]
     return os.path.join(RENDER, f"{h}.jpg")
 
 
-def render(key, scr, small=False, size=None):
+def render(key, scr, small=False, size=None, scale=1.0):
     """One full-desktop picture: every screen gets its theme's picture cut to its exact shape."""
     from PIL import Image, ImageOps
     x0, y0 = min(s["x"] for s in scr), min(s["y"] for s in scr)
     W = max(s["x"] + s["w"] for s in scr) - x0
     H = max(s["y"] + s["h"] for s in scr) - y0
-    f = 1.0
+    f = scale
     if size:
         f = min(size[0] / W, size[1] / H)
     canvas = Image.new("RGB", (max(1, round(W * f)), max(1, round(H * f))))
@@ -433,21 +458,22 @@ def render(key, scr, small=False, size=None):
     return canvas
 
 
-def ensure_frame(key, scr):
-    p = frame_path(key, scr)
+def ensure_frame(key, scr, c=None):
+    f = scale_for(c or {}, scr, key)
+    p = frame_path(key, scr, f)
     if not os.path.exists(p):
         os.makedirs(RENDER, exist_ok=True)
-        render(key, scr).save(p + ".tmp.jpg", quality=93, subsampling=0)
+        render(key, scr, scale=f).save(p + ".tmp.jpg", quality=93, subsampling=0)
         os.replace(p + ".tmp.jpg", p)
     return p
 
 
-def build_xml(segs, scr, day0, smooth=True, progress=None):
+def build_xml(segs, scr, day0, smooth=True, progress=None, c=None):
     """GNOME's own time-based wallpaper: pictures held, then crossfaded, cycling every 24 h."""
     n = len(segs)
     files = []
     for i, (_s, key) in enumerate(segs):
-        files.append(ensure_frame(key, scr))
+        files.append(ensure_frame(key, scr, c))
         if progress:
             progress((i + 1) / n)
     starts = [s for s, _k in segs]
@@ -487,7 +513,7 @@ def apply(c=None, progress=None):
     segs = timeline(c, scr, day0)
     if not segs:
         raise ValueError("choose a theme first")
-    xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress)
+    xml, files = build_xml(segs, scr, day0, c.get("smooth", True), progress, c)
     if not c.get("active"):
         c["previous"] = {k: _gs("get", BG, k) for k in ("picture-uri", "picture-uri-dark", "picture-options")}
     out = os.path.join(DATA_DIR, f"today-{day0:%Y%m%d}-{hashlib.sha1(xml.encode()).hexdigest()[:6]}.xml")

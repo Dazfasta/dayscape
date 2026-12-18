@@ -24,6 +24,13 @@ CSS = b"""
 flowboxchild.ds-card { padding: 6px; border-radius: 16px; background: none; }
 flowboxchild.ds-card:hover .ds-thumb { box-shadow: 0 0 0 2px alpha(@accent_color, 0.4); }
 flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
+.ds-screen { background: none; border-radius: 0; border: 3px solid transparent; padding: 0; min-height: 0; }
+.ds-screen:hover { background: alpha(white, 0.06); }
+.ds-screen.ds-on { border-color: @accent_bg_color; border-radius: 6px; }
+.ds-screen.ds-first.ds-on { border-radius: 18px 6px 6px 18px; }
+.ds-screen.ds-last.ds-on { border-radius: 6px 18px 18px 6px; }
+.ds-tag { padding: 4px 10px; border-radius: 99px; font-weight: 700; }
+.ds-on .ds-tag { background: @accent_bg_color; color: @accent_fg_color; }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
 .ds-scale trough { min-height: 8px; border-radius: 4px;
   background-image: linear-gradient(to right, #0d1b3d, #23305e 22%, #e98a5a 34%, #8cc4f0 45%, #8cc4f0 55%,
@@ -44,8 +51,8 @@ class Preview(Gtk.Picture):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
 
     def do_measure(self, orientation, for_size):
-        if orientation == Gtk.Orientation.HORIZONTAL:
-            return 240, 1100, -1, -1
+        if orientation == Gtk.Orientation.HORIZONTAL:     # never taller than 420 px: tall setups get narrower
+            return 160, round(420 * self.ratio), -1, -1
         h = round((for_size if for_size > 0 else 1000) / self.ratio)
         return h, h, -1, -1
 
@@ -109,6 +116,8 @@ class Window(Adw.ApplicationWindow):
 
         self.refresh_all()
         GLib.timeout_add_seconds(30, self.tick)
+        Gdk.Display.get_default().get_monitors().connect(
+            "items-changed", lambda *_a: GLib.timeout_add(1500, self.on_monitors))   # let GNOME settle first
 
     # ---------- layout ----------
     def build_main(self):
@@ -118,13 +127,33 @@ class Window(Adw.ApplicationWindow):
         H = max(s["y"] + s["h"] for s in self.scr) - min(s["y"] for s in self.scr)
         self.picture = Preview(W / H, content_fit=Gtk.ContentFit.COVER, css_classes=["ds-preview"], overflow=Gtk.Overflow.HIDDEN,
                                    tooltip_text=_("Your desktop at the time below – every screen, as it will look"))
-        ov = Gtk.Overlay(child=self.picture)
+        ov = Gtk.Overlay(child=self.picture, halign=Gtk.Align.CENTER)
         pill = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["osd", "ds-pill"],
                        halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=16, margin_bottom=16)
         self.clock = Gtk.Label(css_classes=["ds-clock"], xalign=0)
         self.when = Gtk.Label(xalign=0, css_classes=["caption"])
         pill.append(self.clock)
         pill.append(self.when)
+        # one clickable area per screen, laid over the preview – click a screen to choose its theme
+        self.screen_btns = []
+        lay = self.layout()
+        if len(self.scr) > 1 and lay:
+            row_s = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL if lay == "row" else Gtk.Orientation.VERTICAL,
+                            homogeneous=len({(s["w"], s["h"]) for s in self.scr}) == 1)
+            for i, sc in enumerate(self.scr):
+                b = Gtk.Button(css_classes=["ds-screen"], hexpand=True, vexpand=True,
+                               tooltip_text=self.screen_info(i) + "\n" + _("Click to choose a theme just for this screen"))
+                if lay == "row" and i == 0:
+                    b.add_css_class("ds-first")
+                if lay == "row" and i == len(self.scr) - 1:
+                    b.add_css_class("ds-last")
+                tag = Gtk.Label(label=self.screen_name(i), css_classes=["osd", "ds-tag"],
+                                halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=12, margin_end=12)
+                b.set_child(tag)
+                b.connect("clicked", lambda _b, i=i: self.choose_target(i))
+                row_s.append(b)
+                self.screen_btns.append(b)
+            ov.add_overlay(row_s)
         ov.add_overlay(pill)
         box.append(ov)
 
@@ -142,21 +171,23 @@ class Window(Adw.ApplicationWindow):
         row.append(self.scale)
         box.append(row)
 
-        # which screen the cards choose for – only when screens show different themes
-        self.target_box = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        self.target_box.append(Gtk.Label(label=_("Choose a theme for:"), css_classes=["dim-label"]))
+        # who the theme cards choose for: every screen, or one of them
+        self.target_box = Gtk.Box(spacing=12)
+        self.target_box.append(Gtk.Label(label=_("Theme for:"), css_classes=["heading"]))
         tb = Gtk.Box(css_classes=["linked"])
+        self.target_btns = []
         first = None
-        names = [_("Left screen"), _("Right screen")] if len(self.scr) == 2 else [_("Screen {}").format(i + 1) for i in range(len(self.scr))]
-        for i, n in enumerate(names):
-            b = Gtk.ToggleButton(label=n, active=i == 0, group=first, tooltip_text=self.scr[i]["name"])
+        for i, n in enumerate([_("All screens")] + [self.screen_name(k) for k in range(len(self.scr))]):
+            b = Gtk.ToggleButton(label=n, group=first,
+                                 tooltip_text=_("The same theme everywhere") if i == 0 else self.screen_info(i - 1))
             first = first or b
-            b.connect("toggled", lambda bt, i=i: bt.get_active() and self.set_target(i))
+            b.connect("toggled", lambda bt, i=i: bt.get_active() and self.choose_target(i - 1))
             tb.append(b)
+            self.target_btns.append(b)
         self.target_box.append(tb)
+        self.target_box.set_visible(len(self.scr) > 1)
         box.append(self.target_box)
 
-        box.append(Gtk.Label(label=_("Themes"), xalign=0, css_classes=["title-4"]))
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
                                 max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
         self.flow.connect("child-activated", self.on_card)
@@ -181,15 +212,21 @@ class Window(Adw.ApplicationWindow):
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
             return r
-        self.same_row = switch("same", _("Same theme on every screen"), "",
-                               _("Turn off to give each screen its own theme"))
-        self.same_row.set_visible(len(self.scr) > 1)
         switch("smooth", _("Smooth transitions"), _("The light changes slowly, like a real day"),
                _("Off: pictures switch in a moment instead of fading over up to an hour"))
         switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
                _("Each day another of your themes – the same one all day"))
         switch("dark_night", _("Dark style at night"), _("Apps turn dark at sunset and light at sunrise"),
                _("Switches GNOME's light and dark style with the sun"))
+        sizes = [_("Same as my screens"), "1080p", "1440p", "4K", "5K", _("Original (up to 6016 × 6016)")]
+        qrow = Adw.ComboRow(title=_("Picture size"), subtitle=_("Same as your screens is sharpest and lightest"),
+                            model=Gtk.StringList.new(sizes))
+        qrow.set_tooltip_text(_("How big the wallpaper pictures are made. Bigger than your screens can't look sharper, "
+                                "it only uses more memory – but it's your choice."))
+        q = self.c.get("quality", "screen")
+        qrow.set_selected(core.QUALITY.index(q) if q in core.QUALITY else 0)
+        qrow.connect("notify::selected", lambda r, _p: self.set_opt("quality", core.QUALITY[r.get_selected()]))
+        g.add(qrow)
         if "accent-color" in core._gs("list-keys", core.IFACE).split():
             switch("accent", _("Accent colour from the picture"), _("Buttons and highlights match your wallpaper"),
                    _("Picks the GNOME accent colour closest to the picture shown"))
@@ -247,8 +284,7 @@ class Window(Adw.ApplicationWindow):
         for s, label in ((rise, "☀"), (sett, "☾")):
             if s is not None:
                 self.scale.add_mark(s, Gtk.PositionType.BOTTOM, f"{label} {hm(s)}")
-        multi = len(self.scr) > 1 and not self.c.get("same", True)
-        self.target_box.set_visible(multi)
+        self.show_target()
         self.use.set_visible(not self.c.get("active"))
         self.wtitle.set_subtitle(_("On · follows the sun in {}").format(loc["name"]) if self.c.get("active") else "")
         self.select_card()
@@ -379,9 +415,61 @@ class Window(Adw.ApplicationWindow):
         return True
 
     # ---------- actions ----------
-    def set_target(self, i):
-        self.target = i
-        self.select_card()
+    def layout(self):
+        """'row' (side by side), 'column' (stacked) or None (anything else)."""
+        if len({s["y"] for s in self.scr}) == 1:
+            return "row"
+        if len({s["x"] for s in self.scr}) == 1:
+            return "column"
+        return None
+
+    def screen_name(self, i):
+        if len(self.scr) == 2 and self.layout() == "row":
+            return (_("Left"), _("Right"))[i]
+        if len(self.scr) == 2 and self.layout() == "column":
+            return (_("Top"), _("Bottom"))[i]
+        return _("Screen {}").format(i + 1)
+
+    def screen_info(self, i):
+        s = self.scr[i]
+        return f"{s.get('model', s['name'])} · {s['w']}×{s['h']}"
+
+    def on_monitors(self, *_a):
+        """A screen was plugged in or out: rebuild for the new layout (and redo the wallpaper if on)."""
+        new = core.screens()
+        if [(s["name"], s["x"], s["y"], s["w"], s["h"]) for s in new] == [(s["name"], s["x"], s["y"], s["w"], s["h"]) for s in self.scr]:
+            return False
+        self.scr = new
+        self.target = 0
+        old = self.stack.get_child_by_name("main")
+        self.stack.remove(old)
+        self.stack.add_named(self.build_main(), "main")
+        self.refresh_all()
+        if self.c.get("active"):
+            self.run_apply(quiet=True)
+        return False
+
+    def choose_target(self, i):
+        """-1 = every screen, else that screen alone."""
+        if getattr(self, "_in_target", False):
+            return
+        same = i < 0
+        if not same:
+            self.target = i
+        if same != self.c.get("same", True):
+            self.set_opt("same", same)
+        else:
+            self.show_target()
+            self.select_card()
+
+    def show_target(self):
+        same = self.c.get("same", True) or len(self.scr) < 2
+        self._in_target = True
+        if self.target_btns:
+            self.target_btns[0 if same else self.target + 1].set_active(True)
+        self._in_target = False
+        for i, b in enumerate(self.screen_btns):
+            (b.add_css_class if same or i == self.target else b.remove_css_class)("ds-on")
 
     def on_card(self, _fb, child):
         if child.tid is None:
