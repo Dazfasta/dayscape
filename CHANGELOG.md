@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dayscape's own themes now show every picture every day. A low winter sun no longer skips morning, midday and afternoon.
 - Linux: no message pops up when you lock a picture or let go of the slider; the preview already says so
 
 ## 0.1.5

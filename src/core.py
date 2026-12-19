@@ -4,7 +4,7 @@ A theme is a folder with numbered pictures and a theme.json that says when each 
 Once a day we work out today's timeline from the sun, render every picture that's needed in the
 exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
 pictures on its own – nothing of ours keeps running in the background."""
-import base64, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile, threading
+import base64, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile, threading
 from datetime import timedelta
 
 import sun
@@ -746,11 +746,30 @@ def _sun_times(day0, loc):
     return rise, sett
 
 
+@functools.lru_cache(maxsize=64)
+def _sun_range(day0, lat, lon):
+    """-> (highest, lowest) the sun gets this day, in degrees."""
+    alts = [sun.position(day0 + timedelta(minutes=m), lat, lon)[0] for m in range(0, 24 * 60, 10)]
+    return max(alts), min(alts)
+
+
+def _fit_day(entries, top, low):
+    """Our own themes show every picture every day: a low winter sun or a bright summer night
+    squeezes the steps together instead of skipping the midday or night picture."""
+    up = min(1, top / 50) if top > 1 else 1
+    down = min(1, -low / 25) if low < -1 else 1
+    out = [[x[0] * (up if x[0] > 0 else down), x[1], x[2]] for x in entries]
+    noon = max(out, key=lambda x: x[0])
+    return out + [[noon[0], 360 - noon[1] if noon[1] != 180 else 179, noon[2]]]      # midday belongs to both halves
+
+
 def pick(t, when, loc, times=None):
     """Picture index for theme t at the aware datetime 'when'."""
     e = t["entries"]
     if t["kind"] == "solar":
         alt, az = sun.position(when, loc["lat"], loc["lon"])
+        if t.get("source") == "originals":
+            e = _fit_day(e, *_sun_range(when.replace(hour=0, minute=0, second=0, microsecond=0), loc["lat"], loc["lon"]))
         half = [x for x in e if (x[1] < 180) == (az < 180)] or e   # morning pictures before noon, evening after
         return min(half, key=lambda x: abs(x[0] - alt))[2]
     sec = when.hour * 3600 + when.minute * 60 + when.second
