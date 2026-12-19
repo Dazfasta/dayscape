@@ -83,6 +83,10 @@ namespace Dayscape
         public List<double[]> Solar = new List<double[]>();          // [altitude, azimuth, picture]
         public List<double[]> Timed = new List<double[]>();          // [fraction of day, picture]
         public Dictionary<string, int[]> Phases = new Dictionary<string, int[]>();
+        public List<string> Light = new List<string>();              // where in the day each picture belongs, see Moments
+        public bool IsLight { get { return Kind == "light"; } }
+        /// <summary>One of Dayscape's own landscapes from before the light could wander: new pictures are waiting.</summary>
+        public bool IsOld { get { return Category == "Dayscape Originals" && !IsLight; } }
 
         public string Img(int i) { return Path.Combine(Dir, "img-" + i + ".jpg"); }
         public string Small(int i)
@@ -167,6 +171,7 @@ namespace Dayscape
                     foreach (var kv in (Dictionary<string, object>)d["entries"])
                         t.Phases[kv.Key] = ((object[])kv.Value).Select(x => Convert.ToInt32(x)).ToArray();
                 }
+                else if (t.IsLight) t.Light = ((object[])d["entries"]).Select(x => Convert.ToString(x)).ToList();
                 else
                 {
                     foreach (object[] e in (object[])d["entries"])
@@ -198,9 +203,87 @@ namespace Dayscape
             return list;
         }
 
+        static double N(string s) { return double.Parse(s, CultureInfo.InvariantCulture); }
+        static double Wrap(double x, double n) { x %= n; return x < 0 ? x + n : x; }
+
+        List<KeyValuePair<double, int>> moments; string momentsKey;
+        /// <summary>Dayscape's own landscapes have over a hundred pictures where the light wanders like the real sun.
+        /// Each has a place in the day: n0–n1 the night, a-14…a0 dawn by the sun's height, p0…p-14 dusk, and d0:-1…1 /
+        /// d1:-1…1 sunrise to sunset on a low winter sun or an ordinary one. This says when that is here today:
+        /// (second of the day, picture), in order.</summary>
+        public List<KeyValuePair<double, int>> Moments(DateTime day0, double lat, double lon)
+        {
+            string mk = day0.Ticks + "|" + lat + "|" + lon;
+            if (momentsKey == mk) return moments;
+            const int step = 4, n = 1440 / step;
+            var alt = new double[n];
+            for (int i = 0; i < n; i++) alt[i] = Sun.Altitude(day0.AddMinutes(i * step), lat, lon);
+            double top = alt.Max(), low = alt.Min();
+            int noon = Array.IndexOf(alt, top), mid = Array.IndexOf(alt, low);
+            Func<double, double> dawn, dusk;
+            if (top - low < 2)                                       // at the poles the sun only circles: use the clock
+            {
+                dawn = h => 6 * 3600 + h * 400; dusk = h => 18 * 3600 - h * 400;
+            }
+            else
+            {
+                // a sun that never rises, or never sets, still gets its short day or night
+                double zero = top < 1 ? top - Math.Min(1, (top - low) * .15) : low > -3 ? low + Math.Min(3, (top - low) * .3) : -0.833;
+                double k = Math.Min(1, (zero - low) / 17);           // bright summer nights: a shorter twilight
+                Func<double, bool, double> cross = (h0, up) =>
+                {
+                    double h = zero + h0 * k;
+                    int a = up ? mid : noon, b = up ? noon : mid, steps = (b - a + n) % n;
+                    for (int i = 0; i < steps; i++)
+                    {
+                        double y0 = alt[(a + i) % n], y1 = alt[(a + i + 1) % n];
+                        if (up ? y0 < h && h <= y1 : y0 >= h && h > y1) return Wrap((a + i + (h - y0) / (y1 - y0)) * step * 60, 86400);
+                    }
+                    return b * step * 60.0;
+                };
+                dawn = h => cross(h, true); dusk = h => cross(h, false);
+            }
+            double rise = dawn(0), day = Wrap(dusk(0) - rise, 86400), evening = dusk(-14), night = Wrap(dawn(-14) - evening, 86400);
+            string track = top < 18 ? "d0" : "d1";                   // below 18° at noon: the low, golden winter day
+            var list = new List<KeyValuePair<double, int>>();
+            for (int i = 0; i < Light.Count; i++)
+            {
+                string p = Light[i];
+                double t;
+                if (p[0] == 'n') t = evening + N(p.Substring(1)) * night;
+                else if (p[0] == 'a') t = dawn(N(p.Substring(1)));
+                else if (p[0] == 'p') t = dusk(N(p.Substring(1)));
+                else if (p.StartsWith(track)) t = rise + (N(p.Substring(3)) + 1) / 2 * day;
+                else continue;
+                list.Add(new KeyValuePair<double, int>(Wrap(t, 86400), i));
+            }
+            moments = list.OrderBy(x => x.Key).ThenBy(x => x.Value).ToList(); momentsKey = mk;
+            return moments;
+        }
+
+        /// <summary>So many pictures are too much to line up: these few tell the whole day.</summary>
+        public List<KeyValuePair<double, int>> KeyPictures(DateTime day0, double lat, double lon)
+        {
+            var ms = Moments(day0, lat, lon);
+            var days = ms.Where(x => Light[x.Value][0] == 'd').ToList();
+            var list = new List<KeyValuePair<double, int>>();
+            foreach (string w in new[] { "n1", "a-5", "a0", "p0", "p-4.5", "n0" }) list.AddRange(ms.Where(x => Light[x.Value] == w));
+            foreach (double u in new[] { -0.6, 0, 0.5 })
+                if (days.Count > 0) list.Add(days.OrderBy(x => Math.Abs(N(Light[x.Value].Substring(3)) - u)).First());
+            return list.Distinct().OrderBy(x => x.Key).ToList();
+        }
+
         /// <summary>Which picture belongs to this moment.</summary>
         public int Pick(DateTime local, double lat, double lon, int rise, int set)
         {
+            if (IsLight)                                             // the one whose moment is nearest
+            {
+                var ms = Moments(local.Date, lat, lon);
+                double now = local.TimeOfDay.TotalSeconds;
+                int k = ms.Count(x => x.Key <= now);
+                var before = ms[(k - 1 + ms.Count) % ms.Count]; var after = ms[k % ms.Count];
+                return Wrap(now - before.Key, 86400) <= Wrap(after.Key - now, 86400) ? before.Value : after.Value;
+            }
             if (Kind == "solar")
             {
                 double alt, az;
@@ -242,7 +325,13 @@ namespace Dayscape
         /// <summary>Brightest and darkest picture.</summary>
         public void DayNight(out int day, out int night)
         {
-            if (Kind == "solar")
+            if (IsLight)
+            {
+                var all = Enumerable.Range(0, Light.Count).ToList();
+                day = all.Where(i => Light[i].StartsWith("d1:")).OrderBy(i => Math.Abs(N(Light[i].Substring(3)))).First();
+                night = all.Where(i => Light[i][0] == 'n').OrderBy(i => Math.Abs(N(Light[i].Substring(1)) - .5)).First();
+            }
+            else if (Kind == "solar")
             {
                 day = (int)Solar.OrderBy(x => x[0]).Last()[2];
                 night = (int)Solar.OrderBy(x => x[0]).First()[2];
@@ -341,14 +430,20 @@ namespace Dayscape
         /// <summary>How long one picture takes to fade into the next – just a moment when the light changes side.</summary>
         double Fade(int prev, int i, int cap)
         {
-            if (cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
+            if (theme.IsLight && cap >= 3600) return Math.Min(Len(prev), Len(i));       // the light wanders all day: always on its way to the next
+            if (!theme.IsLight && cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
             return Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
         }
 
         int Len(int i)
         {
-            int n = Segs.Count;
-            return (i + 1 < n ? Segs[i + 1].Start : 86400 + Segs[0].Start) - Segs[i].Start;
+            int n = Segs.Count, len = (i + 1 < n ? Segs[i + 1].Start : 86400 + Segs[0].Start) - Segs[i].Start;
+            if (n > 2 && Segs[0].Pic == Segs[n - 1].Pic)                 // the same picture across midnight is one long one
+            {
+                if (i == 0) len += 86400 - Segs[n - 1].Start;
+                if (i == n - 1) len += Segs[1].Start;
+            }
+            return len;
         }
     }
 
@@ -633,7 +728,7 @@ namespace Dayscape
             var files = numbers.Select(i => where + string.Format(pattern, i)).ToArray();
             return new Item { Name = name, MB = mb, Res = res, Files = files, Phases = new[] { sunrise, day, sunset, night }, Day = files[day[day.Length / 2]], Night = files[night[night.Length / 2]] };
         }
-        // Dayscape's own landscapes: nine 8K pictures each, in a zip that belongs to the release
+        // Dayscape's own landscapes: 116 pictures each in 8K, in a zip that belongs to the release
         const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.6/themes/";
         static Item Mine(string name, int mb, string key)
         {
@@ -645,7 +740,7 @@ namespace Dayscape
         public const string Credit = "512pixels.net";
         public static readonly Item[] All =
         {
-            Mine("Oasis", 51, "oasis"),
+            Mine("Oasis", 176, "oasis"),
             Mine("Fjord", 31, "fjord"),
             Mine("Canyon", 34, "canyon"),
             Mine("Winter Lake", 54, "winter-lake"),
@@ -742,10 +837,15 @@ namespace Dayscape
                         foreach (var en in z.Entries)              // only the files a theme is made of
                             if (Regex.IsMatch(en.FullName, @"^(theme\.json|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
                     File.Delete(zip);
-                    string home = Store.Slug("dayscape-" + it.Own);
-                    Directory.Move(tmp, home);
+                    if (Theme.Load(tmp) == null) throw new InvalidDataException(T.R("Couldn't read the pictures"));
+                    // an older copy gets its new pictures in the same folder, so it stays where it is used
+                    var had = Store.AllThemes().FirstOrDefault(x => x.Name == it.Name && x.IsOld);
+                    string home = had != null ? had.Dir : Store.Slug("dayscape-" + it.Own), away = tmp + "-old";
+                    if (had != null) Directory.Move(home, away);
+                    try { Directory.Move(tmp, home); }
+                    catch { if (had != null) Directory.Move(away, home); throw; }
+                    Import.TryDelete(away);
                     var mine = Theme.Load(home);
-                    if (mine == null) { Import.TryDelete(home); throw new InvalidDataException(T.R("Couldn't read the pictures")); }
                     Import.MakeSmall(mine);
                     progress(1);
                     return mine;
@@ -1480,7 +1580,7 @@ namespace Dayscape
                 plan.At(sec, Cap(), out a, out b, out f, out fs, out fl);
                 if (b >= 0 && fl > 30)
                 {
-                    int steps = Math.Max(2, Math.Min(24, (int)(fl / 90)));
+                    int steps = Math.Max(2, Math.Min(24, (int)(fl / (t.IsLight ? 180 : 90))));
                     int k = Math.Min(steps - 1, (int)(f * steps));
                     f = (k + 1) / (double)(steps + 1);
                     wait = fs + (k + 1) * fl / steps - sec;
@@ -1513,14 +1613,12 @@ namespace Dayscape
                 try
                 {
                     Directory.CreateDirectory(Store.Cache);
-                    using (var A = Pics.Open(t.Img(a)))
-                    using (var B = Pics.Open(t.Img(b)))
+                    string pa = Fit(t, a), pb = Fit(t, b);
+                    foreach (var old in Directory.GetFiles(Store.Cache, "fit-*.jpg")) if (old != pa && old != pb) try { File.Delete(old); } catch { }
+                    using (var A = Pics.Open(pa))
+                    using (var B = Pics.Open(pb))
                     {
-                        int w = A.Width, h = A.Height;
-                        var biggest = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
-                        double s_ = Math.Min(1.0, Math.Max(biggest.Width / (double)w, biggest.Height / (double)h));
-                        w = (int)(w * s_); h = (int)(h * s_);
-                        using (var m = Pics.Mix(A, B, f, w, h))
+                        using (var m = Pics.Mix(A, B, f, A.Width, A.Height))
                         {
                             frameFlip ^= 1;
                             path = Path.Combine(Store.Cache, "frame-" + frameFlip + ".jpg");
@@ -1537,6 +1635,23 @@ namespace Dayscape
                     if (pending) { pending = false; Tick(); }
                 }, null);
             });
+        }
+
+        /// <summary>The picture at your screen's size, kept while it is in use: an 8K picture is opened once, not at every step of a fade.</summary>
+        static string Fit(Theme t, int i)
+        {
+            var big = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
+            string src = t.Img(i), out_ = Path.Combine(Store.Cache, "fit-" + (t.Id + "|" + i + "|" + big.Width + "x" + big.Height + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + ".jpg");
+            if (File.Exists(out_)) return out_;
+            string part = out_ + ".part";
+            using (var ms = new MemoryStream(File.ReadAllBytes(src)))
+            using (var im = Image.FromStream(ms, false, false))
+            {
+                double s_ = Math.Min(1.0, Math.Max(big.Width / (double)im.Width, big.Height / (double)im.Height));
+                using (var m = Pics.Mix(im, null, 0, (int)Math.Round(im.Width * s_), (int)Math.Round(im.Height * s_))) Pics.SaveJpg(m, part, 96);
+            }
+            File.Move(part, out_);
+            return out_;
         }
 
         [DllImport("psapi.dll")] static extern int EmptyWorkingSet(IntPtr h);
@@ -1670,6 +1785,8 @@ namespace Dayscape
         public Gallery.Item Item;                  // not downloaded yet
         public Image Pic;
         public bool Selected, InUse, IsAdd;
+        public Gallery.Item Fresh;                 // you have it, but new pictures are waiting
+        public Rectangle Pill { get; private set; }                     // …and this is the button that fetches them
         bool hover;
         public Card()
         {
@@ -1702,6 +1819,17 @@ namespace Dayscape
                 if (Selected) using (var pen = new Pen(Fluent.Accent, 3)) using (var p = Fluent.Round(new RectangleF(r.X - 1.5f, r.Y - 1.5f, r.Width + 3, r.Height + 3), 9.5f)) g.DrawPath(pen, p);
                 else if (hover) using (var pen = new Pen(Fluent.Sub, 1)) using (var p = Fluent.Round(new RectangleF(r.X - 0.5f, r.Y - 0.5f, r.Width + 1, r.Height + 1), 8.5f)) g.DrawPath(pen, p);
             }
+            if (Fresh != null)
+                using (var f = Fluent.UI(9f))
+                using (var fi = Fluent.Icons(9f))
+                {
+                    string txt = T.R("New pictures");
+                    int tw = TextRenderer.MeasureText(g, txt, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                    Pill = new Rectangle(r.X + (r.Width - tw - 44) / 2, r.Y + (r.Height - 28) / 2, tw + 44, 28);
+                    Fluent.Fill(g, Pill, 14, Color.FromArgb(190, 0, 0, 0), Color.FromArgb(60, 255, 255, 255));
+                    TextRenderer.DrawText(g, "\uE896", fi, new Rectangle(Pill.X + 12, Pill.Y, 16, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, txt, f, new Rectangle(Pill.X + 32, Pill.Y, tw + 4, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
             string label = IsAdd ? T.R("Add theme") : Item != null ? Item.Name : Theme.Name;
             if (Item != null)
             {
@@ -1931,15 +2059,18 @@ namespace Dayscape
             {
                 var card = new Card { Theme = t, ForeColor = Fluent.Text };
                 try { card.Pic = Pics.Open(Pics.Card(t)); } catch { }
-                var th = t;
-                card.Click += (s, a) => Select(th);
-                card.DoubleClick += (s, a) => { Select(th); UseSelected(); };
+                var th = t; var ca = card;
+                if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Own != null && x.Name == th.Name);
+                Func<EventArgs, bool> pill = a => ca.Fresh != null && a is MouseEventArgs && ca.Pill.Contains(((MouseEventArgs)a).Location);
+                card.Click += (s, a) => { if (pill(a)) Download(ca.Fresh); else Select(th); };
+                card.DoubleClick += (s, a) => { if (pill(a)) return; Select(th); UseSelected(); };
                 var cm = new ContextMenuStrip();
                 cm.Items.Add(T.R("Use as wallpaper"), null, (s, a) => { Select(th); UseSelected(); });
                 cm.Items.Add(T.R("Remove theme"), null, (s, a) => Remove(th));
                 FMenu.Style(cm);
                 card.ContextMenuStrip = cm;
-                tip.SetToolTip(card, T.R("Click to preview, double-click to use") + (t.Category != "" ? "\n" + t.Category : ""));
+                tip.SetToolTip(card, T.R("Click to preview, double-click to use") + (t.Category != "" ? "\n" + t.Category : "")
+                               + (card.Fresh != null ? "\n" + T.R("New pictures") + " (" + card.Fresh.MB + " MB): " + T.R("the light now moves in small steps, like the real sun") : ""));
                 cards.Controls.Add(card);
             }
             var ui = SynchronizationContext.Current;
@@ -1976,12 +2107,18 @@ namespace Dayscape
             UpdatePreview();
         }
 
+        Image lastSmall;
         Image SmallPic(Theme t, int i)
         {
             string k = t.Id + "/" + i;
             Image im;
-            if (!smalls.TryGetValue(k, out im)) { im = Pics.OpenSmall(t.Small(i), 960); smalls[k] = im; }
-            return im;
+            if (smalls.TryGetValue(k, out im)) return im;
+            if (smalls.Count >= 28)                                  // a day can have eighty pictures: only hold the latest ones
+            {
+                var used = strip.Controls.Cast<Thumb>().Select(x => x.Pic).ToList();
+                foreach (var old in smalls.Where(x => !used.Contains(x.Value) && x.Value != lastSmall).Take(8).ToList()) { smalls.Remove(old.Key); old.Value.Dispose(); }
+            }
+            return lastSmall = smalls[k] = Pics.OpenSmall(t.Small(i), 960);
         }
 
         void UpdatePreview()
@@ -2003,6 +2140,17 @@ namespace Dayscape
             FillStrip();
             int curSeg = 0;
             for (int i = 0; i < selPlan.Segs.Count; i++) if (selPlan.Segs[i].Start <= sec) curSeg = i;
+            if (selected.IsLight)                                    // ring the nearest of the few that are shown
+            {
+                double best = 1e9; int k = 0;
+                foreach (Thumb th in strip.Controls)
+                {
+                    if (th.IsAdd) continue;
+                    double away = Math.Abs(th.Start - sec); away = Math.Min(away, 86400 - away);
+                    if (away < best) { best = away; curSeg = k; }
+                    k++;
+                }
+            }
             bool keptHere = en.On && cur != null && cur.Id == selected.Id && mode.StartsWith("pic:");
             foreach (Thumb th in strip.Controls)
             {
@@ -2014,7 +2162,8 @@ namespace Dayscape
                 if (c && following) strip.ScrollControlIntoView(th);
             }
             var old = preview.Pic;
-            preview.Pic = b >= 0 ? Pics.Mix(SmallPic(selected, a), SmallPic(selected, b), f, 960, 540) : new Bitmap(SmallPic(selected, a));
+            var pa = lastSmall = SmallPic(selected, a);
+            preview.Pic = b >= 0 ? Pics.Mix(pa, SmallPic(selected, b), f, 960, 540) : new Bitmap(pa);
             if (old != null) old.Dispose();
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
@@ -2029,23 +2178,26 @@ namespace Dayscape
         /// <summary>Thumbnails a little smaller when there are many, so the whole day and the + fit without scrolling.</summary>
         void FitStrip()
         {
-            int n = Math.Max(1, strip.Controls.Count), w = Math.Max(92, Math.Min(124, strip.ClientSize.Width / n - 6));
+            int n = Math.Max(1, strip.Controls.Count), w = Math.Max(84, Math.Min(124, strip.ClientSize.Width / n - 6));
             foreach (Control c in strip.Controls) if (c.Width != w) c.Width = w;
         }
 
         /// <summary>One thumbnail per picture change today, in order. Rebuilt only when the theme or day changes.</summary>
         void FillStrip()
         {
-            string key = selected.Id + "|" + selPlan.Day0.ToString("yyyyMMdd") + "|" + selPlan.Segs.Count + "|" + en.Place().Name;
+            string key = selected.Id + "|" + selected.Kind + "|" + selPlan.Day0.ToString("yyyyMMdd") + "|" + selPlan.Segs.Count + "|" + en.Place().Name;
             if (key == stripKey) return;
             stripKey = key;
             strip.SuspendLayout();
             foreach (Control c in strip.Controls) c.Dispose();
             strip.Controls.Clear();
-            for (int i = 0; i < selPlan.Segs.Count; i++)
+            var where = en.Place();
+            var show = selected.IsLight ? selected.KeyPictures(selPlan.Day0, where.Lat, where.Lon).Select(x => new Seg { Start = (int)x.Key, Pic = x.Value }).ToList() : selPlan.Segs;
+            for (int i = 0; i < show.Count; i++)
             {
-                var sg = selPlan.Segs[i];
-                int end = i + 1 < selPlan.Segs.Count ? selPlan.Segs[i + 1].Start : 86400;
+                var sg = show[i];
+                int end = i + 1 < show.Count ? show[i + 1].Start : 86400;
+                if (selected.IsLight) end = sg.Start;             // these have a moment, not a span
                 var th = new Thumb { Index = sg.Pic, Start = sg.Start, Tag = i, ForeColor = Fluent.Text };
                 try { th.Pic = SmallPic(selected, sg.Pic); } catch { }
                 var ts = TimeSpan.FromSeconds(sg.Start);
@@ -2105,7 +2257,18 @@ namespace Dayscape
                     if (IsDisposed) return;
                     prog.Done();
                     if (err != null) MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    else { FillCards(); Select(t); }
+                    else
+                    {
+                        var cur = en.CurrentTheme();
+                        if (cur != null && cur.Id == t.Id)        // new pictures for the theme in use
+                        {
+                            if (Store.Str(en.C, "mode", "dynamic").StartsWith("pic:")) { en.C["mode"] = "dynamic"; Store.Save(en.C); }      // the numbers are new
+                            en.Refresh();
+                        }
+                        ClearSmalls(); stripKey = null;
+                        FillCards(); Select(t);
+                        Sync();
+                    }
                 }, null);
             });
         }

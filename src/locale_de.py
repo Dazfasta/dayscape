@@ -1,5 +1,8 @@
 """Dayscape – de."""
 T = {
+    "New pictures": "Neue Bilder",
+    "The light at {} today. It moves all day, like the real sun": "Das Licht heute um {}. Es wandert den ganzen Tag, wie die echte Sonne",
+    "The light now moves in small steps, like the real sun, and the shadows glide along.": "Das Licht wandert jetzt in kleinen Schritten, wie die echte Sonne, und die Schatten gleiten mit.",
     "Add a dynamic wallpaper": "Dynamisches Hintergrundbild hinzufügen",
     "Wallpaper file (.heic, .ddw)…": "Hintergrunddatei (.heic, .ddw)…",
     "Your own photos…": "Eigene Fotos…",

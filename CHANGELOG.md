@@ -2,8 +2,17 @@
 
 ## 0.1.7
 
-- **No more double shadows:** when the light changes side between two pictures, the switch now takes a moment instead of an hour.
-  Before, the old and the new shadows lay on top of each other. Pictures with matching shadows still fade slowly. Works for every theme.
+- **The light now moves like the real sun.** Dayscape's six landscapes have 116 pictures each instead of nine, all drawn new in 8K. The
+  first light touches the tops, the shadows glide across the land during the day, and at night the moonlight does the same.
+- **Made for where you live:** your sunrise, your sunset and how high your sun gets. A low, golden light all day in a northern winter,
+  long bright days in summer, and it works at the equator, in the far north and in the south too.
+- **No more double shadows.** In a slow fade you could see the old and the new shadows on top of each other. Now the pictures lie so
+  close that it looks like one movement. Other themes: when the light changes side, the switch takes a moment instead of an hour.
+- **Already have one of the landscapes?** Its card has a **New pictures** button. It downloads inside the app and stays where you use it.
+  The downloads are bigger than before, see the size on each card.
+- The row under the slider shows nine moments of the day. The landscape itself uses all its pictures in between.
+- Making the day's pictures shows how far it has come, and choosing another theme meanwhile starts over at once
+- Windows: fades open each big picture once instead of at every step, so they take much less work
 
 ## 0.1.6
 

@@ -11,7 +11,7 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 
 ![Fjord, Oasis, Winter Lake, Canyon, Fuji and Pyramids](docs/originals.jpg)
 
-Drawn for Dayscape, nine pictures each from night to noon and back. Click one in the app and it downloads.
+Drawn for Dayscape, 116 pictures each. The light wanders like the real sun: first on the tops, then across the land, and the shadows glide along. How high it gets and when depends on where you live. Click one in the app and it downloads.
 
 ## Why Dayscape
 
@@ -19,7 +19,7 @@ Drawn for Dayscape, nine pictures each from night to noon and back. Click one in
 - **Follows *your* sun.** Sunrise and sunset for your city, anywhere in the world. In winter the summer pictures rest; at midsummer the night ones do.
 - **Every screen, exactly.** Each monitor gets a picture made for its exact size and shape – ultrawide, portrait, HiDPI, mixed sizes. Plug in a new screen and the wallpaper fits it a moment later.
 - **One theme per screen** – or the same everywhere. Your real monitor names, not "left" and "right".
-- **Dayscape's own landscapes in 8K** – Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids, drawn for nine times of the day.
+- **Dayscape's own landscapes in 8K** – Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids, where light and shadows move all day.
 - **Apple's dynamic wallpapers in 6K** – Mojave to Tahoe, downloaded only when you pick one.
 - **Bring your own:** `.heic` from a Mac, `.ddw` themes for WinDynamicDesktop, photos of one place at different times – or **one photo, made dynamic**: Dayscape paints dawn, golden hour, dusk and night onto it.
 - **Lock screen too.**

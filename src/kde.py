@@ -3,7 +3,7 @@
 Plasma has no time-based wallpaper file like GNOME, so the helper (tray.py) sets each picture itself at the
 right moment – and during the slow fades it steps through in-between pictures. It sleeps until the next
 change, so it costs nothing in between. The lock screen gets the same picture."""
-import hashlib, json, math, os, shutil, subprocess
+import glob, hashlib, json, math, os, shutil, subprocess
 
 import core
 
@@ -125,12 +125,10 @@ def frame(pair, s, c):
     return core.ensure_frame((tuple(pair),), one(s), c)
 
 
-def write_plan(c, segs, scr, day0, at=None):
+def write_plan(c, segs, scr, day0, at=None, progress=None):
     """Make the day's pictures for every screen (in parallel), and leave the plan for the helper."""
-    from concurrent.futures import ThreadPoolExecutor
     jobs = {(i, tuple(k[i])) for _s, k in segs for i in range(len(scr))}
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        files = set(ex.map(lambda j: frame(j[1], scr[j[0]], c), jobs))
+    files = set(core.make_all([lambda j=j: frame(j[1], scr[j[0]], c) for j in jobs], progress))
     plan = {"day0": day0.isoformat(), "segs": [[s, [list(p) for p in k]] for s, k in segs], "scr": scr,
             "smooth": core.fade(c), "at": at, "lock": c.get("lockscreen", True)}
     tmp = PLAN + ".tmp"
@@ -156,6 +154,8 @@ def wanted(plan, sec):
         sec = plan["at"]
     a, b, f = core.blend(plan["segs"], sec, plan.get("smooth", True))
     q = round(f * STEPS) if b is not None else 0
+    if b is not None and any(x != y and core.is_light(x[0]) for x, y in zip(a, b)):
+        q = round(f * STEPS / 4) * 4              # pictures that are close already, all day long: a few steps will do
     if q in (0, STEPS):                       # the very start or end of a fade: a plain picture
         a, b, q = (b, None, 0) if q == STEPS else (a, None, 0)
     return a, b, q
@@ -171,6 +171,16 @@ def files_for(plan, want, c):
             pa = core.blend_file(pa, frame(b[i], s, c), q / STEPS)
         out[s.get("plasma", i)] = pa
     return out
+
+
+def drop_old_steps(now):
+    """In-between pictures are only needed once: keep the ones on screen and those just before (Plasma may still be fading)."""
+    steps = [p for p in glob.glob(os.path.join(core.RENDER, "*-*-*.jpg")) if p not in set(now)]
+    for p in sorted(steps, key=os.path.getmtime)[:-4]:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
 
 
 def next_change(plan, sec):

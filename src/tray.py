@@ -217,6 +217,7 @@ class Helper(Gio.Application):
                 if plan.get("lock", True):
                     k.set_lock(next(iter(files.values())))
                 self._shown = want
+                k.drop_old_steps(files.values())
             except Exception as e:
                 print("dayscape:", e, file=sys.stderr)
         wait = k.next_change(plan, sec)

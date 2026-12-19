@@ -1,4 +1,7 @@
 T = {
+    "New pictures": "Nya bilder",
+    "The light at {} today. It moves all day, like the real sun": "Ljuset klockan {} i dag. Det rör sig hela dagen, som den riktiga solen",
+    "The light now moves in small steps, like the real sun, and the shadows glide along.": "Ljuset rör sig nu i små steg, som den riktiga solen, och skuggorna glider med.",
     "A .heic from a Mac or a .ddw theme": "En .heic från en Mac eller ett .ddw-tema",
     "About Dayscape": "Om Dayscape",
     "Accent colour from the picture": "Accentfärg från bilden",

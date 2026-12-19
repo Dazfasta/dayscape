@@ -4,7 +4,7 @@ A theme is a folder with numbered pictures and a theme.json that says when each 
 Once a day we work out today's timeline from the sun, render every picture that's needed in the
 exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
 pictures on its own – nothing of ours keeps running in the background."""
-import base64, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile, threading
+import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile, threading
 from datetime import timedelta
 
 import sun
@@ -183,12 +183,16 @@ def category(name, source):
 
 def _finish(dest, name, kind, entries, count, source, file=None):
     from PIL import Image
-    for i in range(count):
+
+    def small(i):
+        if os.path.exists(image({"dir": dest}, i, True)):        # came along ready-made
+            return
         with Image.open(image({"dir": dest}, i)) as im:
             im.draft("RGB", (PREVIEW_W, PREVIEW_W))
             im = im.convert("RGB")
             im.thumbnail((PREVIEW_W, PREVIEW_W), Image.LANCZOS)
             im.save(image({"dir": dest}, i, True), quality=88)
+    make_all([lambda i=i: small(i) for i in range(count)])
     with open(os.path.join(dest, "theme.json"), "w", encoding="utf-8") as f:
         json.dump({"name": name, "kind": kind, "entries": entries, "count": count, "source": source,
                    "category": category(name if not file else os.path.basename(file), source), "file": file,
@@ -483,8 +487,9 @@ THUMBS |= {n: (_SAINT + a, _SAINT + b) for n, a, b in (
 )}
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
 ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/"
+ORIGINAL_PICTURES = 116
 ORIGINALS = {   # name: (MB, key)
-    "Oasis": (51, "oasis"),
+    "Oasis": (176, "oasis"),
     "Fjord": (31, "fjord"),
     "Canyon": (34, "canyon"),
     "Winter Lake": (54, "winter-lake"),
@@ -510,6 +515,9 @@ def _split(day, night, W=640, H=360):
 def day_night(t):
     """(brightest picture, darkest picture) of a theme."""
     e = t["entries"]
+    if t["kind"] == "light":
+        return (min((i for i, p in enumerate(e) if p[:3] == "d1:"), key=lambda i: abs(float(e[i][3:]))),
+                min((i for i, p in enumerate(e) if p[0] == "n"), key=lambda i: abs(float(e[i][1:]) - .5)))
     if t["kind"] == "solar":
         return max(e, key=lambda x: x[0])[2], min(e, key=lambda x: x[0])[2]
     if t["kind"] == "time":
@@ -641,23 +649,25 @@ def _from_web(name, progress):
 
 
 def _from_dayscape(name, progress):
-    """One of Dayscape's own landscapes: a zip with nine 8K pictures and their sun positions."""
+    """One of Dayscape's own landscapes: a zip with 8K pictures and the moments they belong to.
+    Also how an older copy gets its new pictures: the same folder, swapped in one go."""
     import urllib.request, zipfile
-    from PIL import Image
     mb, key = ORIGINALS[name]
     os.makedirs(THEMES, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix=".get-", dir=THEMES)          # same disk, so the move at the end is instant
-    dest = None
     try:
         z = os.path.join(tmp, "theme.zip")
         req = urllib.request.Request(f"{ORIGINALS_URL}theme-{key}.zip", headers={"User-Agent": f"Dayscape/{VERSION}"})
         with urllib.request.urlopen(req, timeout=60) as r, open(z, "wb") as w:
-            total, got = int(r.headers.get("Content-Length") or 0) or mb * 1000000, 0
+            size, got = int(r.headers.get("Content-Length") or 0), 0
+            total = size or mb * 1000000
             while chunk := r.read(1 << 17):
                 w.write(chunk)
                 got += len(chunk)
                 if progress:
                     progress(min(0.9, 0.9 * got / total))
+        if got < size:
+            raise ValueError("the download was cut off")
         pics = os.path.join(tmp, "theme")
         os.makedirs(pics)
         with zipfile.ZipFile(z) as f:
@@ -665,18 +675,39 @@ def _from_dayscape(name, progress):
             count = int(meta["count"])
             for i in range(count):                               # only the files a theme is made of
                 with f.open(f"img-{i}.jpg") as r, open(image({"dir": pics}, i), "wb") as w:
-                    shutil.copyfileobj(r, w, 1 << 20)
-                with Image.open(image({"dir": pics}, i)) as im:
-                    im.verify()
+                    shutil.copyfileobj(r, w, 1 << 20)            # (the zip's own checksums are checked here)
+                with f.open(f"small-{i}.jpg") as r, open(image({"dir": pics}, i, True), "wb") as w:
+                    shutil.copyfileobj(r, w)
+                if progress:
+                    progress(0.9 + 0.1 * (i + 1) / count)
         os.remove(z)
-        _finish(pics, name, "solar", meta["entries"], count, "originals")
-        dest = os.path.join(THEMES, _slug("dayscape-" + key))
+        _finish(pics, name, meta["kind"], meta["entries"], count, "originals")
+        dest = os.path.join(THEMES, "dayscape-" + key)
+        old = original_dir(name)
+        if old:
+            dest = old
+            os.replace(old, os.path.join(tmp, "old"))
+        elif os.path.exists(dest):
+            dest = os.path.join(THEMES, _slug("dayscape-" + key))
         os.replace(pics, dest)
-        if progress:
-            progress(1.0)
-        return os.path.basename(dest)
+        tid = os.path.basename(dest)
+        if old:                                                  # a picture you had locked has a new number: let it follow the sun
+            c = load()
+            c["locks"] = {k: v for k, v in (c.get("locks") or {}).items() if v[0] != tid}
+            save(c)
+        return tid
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def original_dir(name):
+    """The folder of one of Dayscape's own landscapes, if you have it."""
+    return next((t["dir"] for t in themes() if t["name"] == name and t.get("source") == "originals"), None)
+
+
+def is_old(t):
+    """One of Dayscape's own landscapes from before the light could wander: new pictures are waiting."""
+    return t.get("source") == "originals" and t["kind"] != "light" and t["name"] in ORIGINALS
 
 
 def gallery_get(name, progress=None, local_dir=None):
@@ -789,6 +820,95 @@ def _sun_range(day0, lat, lon):
     return max(alts), min(alts)
 
 
+# Dayscape's own landscapes ("light" themes) have over a hundred pictures where the light wanders like the real sun.
+# Each picture has a place in the day: n0–n1 the night, a-14…a0 dawn by the sun's height, p0…p-14 dusk, and
+# d0:-1…1 / d1:-1…1 sunrise to sunset on a low winter sun or an ordinary one.
+LOW_SUN = 18              # the sun stays below this at noon: the low, golden winter day
+
+
+@functools.lru_cache(maxsize=32)
+def moments(specs, day0, lat, lon):
+    """-> [(second of the day, picture)]: when each picture is exactly right at this place today, in order."""
+    step = 4
+    alt = [sun.position(day0 + timedelta(minutes=m), lat, lon)[0] for m in range(0, 1440, step)]
+    n = len(alt)
+    top, low = max(alt), min(alt)
+    noon, mid = alt.index(top), alt.index(low)
+    if top - low < 2:                            # at the poles the sun only circles: use the clock
+        rise, sett, dawn = 6 * 3600.0, 18 * 3600.0, lambda h: 6 * 3600 + h * 400
+        dusk = lambda h: 18 * 3600 - h * 400
+    else:
+        # a sun that never rises, or never sets, still gets its short day or night
+        zero = top - min(1, (top - low) * .15) if top < 1 else low + min(3, (top - low) * .3) if low > -3 else -0.833
+        k = min(1, (zero - low) / 17)            # bright summer nights: a shorter twilight
+
+        def cross(h, up):
+            h = zero + h * k
+            a, steps = (mid, (noon - mid) % n) if up else (noon, (mid - noon) % n)
+            for i in range(steps):
+                y0, y1 = alt[(a + i) % n], alt[(a + i + 1) % n]
+                if (y0 < h <= y1) if up else (y0 >= h > y1):
+                    return ((a + i + (h - y0) / (y1 - y0)) * step * 60) % 86400
+            return (noon if up else mid) * step * 60
+        dawn, dusk = lambda h: cross(h, True), lambda h: cross(h, False)
+        rise, sett = dawn(0), dusk(0)
+    day = (sett - rise) % 86400
+    evening, night = dusk(-14), (dawn(-14) - dusk(-14)) % 86400
+    track = "d0" if top < LOW_SUN else "d1"
+    out = []
+    for i, p in enumerate(specs):
+        if p[0] == "n":
+            t = evening + float(p[1:]) * night
+        elif p[0] == "a":
+            t = dawn(float(p[1:]))
+        elif p[0] == "p":
+            t = dusk(float(p[1:]))
+        elif p[:2] == track:
+            t = rise + (float(p[3:]) + 1) / 2 * day
+        else:
+            continue
+        out.append((t % 86400, i))
+    return sorted(out)
+
+
+def _pick_light(t, when, loc):
+    """The picture whose moment is nearest."""
+    day0 = when.replace(hour=0, minute=0, second=0, microsecond=0)
+    ms = moments(tuple(t["entries"]), day0, loc["lat"], loc["lon"])
+    sec = (when - day0).total_seconds()
+    k = bisect.bisect(ms, (sec, 1 << 30))
+    a, b = ms[k - 1], ms[k % len(ms)]
+    return a[1] if (sec - a[0]) % 86400 <= (b[0] - sec) % 86400 else b[1]
+
+
+def key_pictures(t, day0, loc, n=9):
+    """A light theme has too many pictures to line up: these few tell the whole day. -> [(second it's on, picture)]"""
+    ms = moments(tuple(t["entries"]), day0, loc["lat"], loc["lon"])
+    e = t["entries"]
+    want = ["n1", "a-5", "a0", -0.6, 0.0, 0.5, "p0", "p-4.5", "n0"][:n]
+    out = []
+    for w in want:
+        if isinstance(w, str):
+            hit = next((x for x in ms if e[x[1]] == w), None)
+        else:
+            hit = min((x for x in ms if e[x[1]][0] == "d"), key=lambda x: abs(float(e[x[1]][3:]) - w), default=None)
+        if hit and hit not in out:
+            out.append(hit)
+    return sorted(out)
+
+
+@functools.lru_cache(maxsize=64)
+def _is_light(tid, _stamp):
+    return (theme(tid) or {}).get("kind") == "light"
+
+
+def is_light(tid):
+    try:
+        return _is_light(tid, os.path.getmtime(os.path.join(THEMES, tid, "theme.json")))
+    except OSError:
+        return False
+
+
 def _fit_day(entries, top, low):
     """Our own themes show every picture every day: a low winter sun or a bright summer night
     squeezes the steps together instead of skipping the midday or night picture."""
@@ -801,6 +921,8 @@ def _fit_day(entries, top, low):
 
 def pick(t, when, loc, times=None):
     """Picture index for theme t at the aware datetime 'when'."""
+    if t["kind"] == "light":
+        return _pick_light(t, when, loc)
     e = t["entries"]
     if t["kind"] == "solar":
         alt, az = sun.position(when, loc["lat"], loc["lon"])
@@ -947,6 +1069,15 @@ def same_light(a, b):
         return True
 
 
+def fade_len(ka, kb, la, lb, smooth=True):
+    """Seconds the fade between two frames takes; they are shown for la and lb seconds."""
+    changed = [a[0] for a, b in zip(ka, kb) if tuple(a) != tuple(b)]
+    if changed and all(is_light(t) for t in changed):        # the light wanders all day: always on its way to the next
+        cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
+        return min(la, lb) if cap >= SMOOTH else min(cap, la / 2, lb / 2)
+    return min(fade_cap(ka, kb, smooth), la / 2, lb / 2)
+
+
 def fade_cap(ka, kb, smooth=True):
     """Longest fade between two frames. When the light changes side it is over in a moment: otherwise you
     would see the old and the new shadows on top of each other for up to an hour."""
@@ -961,9 +1092,11 @@ def blend(segs, sec, smooth=True):
     Fades are centred on each switch and up to an hour long – the same maths as build_xml."""
     if not segs:
         return None, None, 0
+    if len(segs) > 1 and segs[0][1] == segs[-1][1]:            # the same picture across midnight is one long one
+        segs = segs[1:]
     n = len(segs)
     starts = [s for s, _k in segs]
-    cur = max(i for i in range(n) if starts[i] <= sec)
+    cur = max((i for i in range(n) if starts[i] <= sec), default=n - 1)
     def length(i):
         return (starts[i + 1] if i + 1 < n else 86400 + starts[0]) - starts[i]
     for i in range(n):
@@ -973,10 +1106,10 @@ def blend(segs, sec, smooth=True):
         prev = (i - 1) % n
         if segs[prev][1] == segs[i][1]:
             continue
-        reach = min(SMOOTH, length(prev) / 2, length(i) / 2)
+        reach = min(length(prev), length(i))
         if not any(bb - reach / 2 <= sec < bb + reach / 2 for bb in (b, b + 86400, b - 86400)):
             continue                                          # nowhere near this switch
-        T = min(reach, fade_cap(segs[prev][1], segs[i][1], smooth))
+        T = fade_len(segs[prev][1], segs[i][1], length(prev), length(i), smooth)
         for bb in (b, b + 86400, b - 86400):
             if bb - T / 2 <= sec < bb + T / 2:
                 return segs[prev][1], segs[i][1], (sec - (bb - T / 2)) / T
@@ -1071,19 +1204,34 @@ def ensure_frame(key, scr, c=None):
     p = frame_path(key, scr, f)
     if not os.path.exists(p):
         os.makedirs(RENDER, exist_ok=True)
-        render(key, scr, scale=f).save(p + ".tmp.jpg", quality=98, subsampling=0)   # near-lossless, full colour detail
+        q = 95 if all(is_light(t) for t, _i in key) else 98                          # near-lossless, full colour detail
+        render(key, scr, scale=f).save(p + ".tmp.jpg", quality=q, subsampling=0)
         os.replace(p + ".tmp.jpg", p)
     return p
+
+
+def make_all(jobs, progress=None):
+    """Run the jobs four at a time, results in order. progress(0–1) may raise to stop: the rest is then dropped."""
+    from concurrent.futures import ThreadPoolExecutor
+    out = []
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(jobs)))) as ex:
+        fs = [ex.submit(j) for j in jobs]
+        try:
+            for f in fs:
+                out.append(f.result())
+                if progress:
+                    progress(len(out) / len(fs))
+        except BaseException:
+            for f in fs:
+                f.cancel()
+            raise
+    return out
 
 
 def build_xml(segs, scr, day0, smooth=True, progress=None, c=None):
     """GNOME's own time-based wallpaper: pictures held, then crossfaded, cycling every 24 h."""
     n = len(segs)
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=min(4, n)) as ex:     # decoding and resizing run in parallel
-        files = list(ex.map(lambda k: ensure_frame(k, scr, c), [key for _s, key in segs]))
-    if progress:
-        progress(1.0)
+    files = make_all([lambda k=key: ensure_frame(k, scr, c) for _s, key in segs], progress)
     starts = [s for s, _k in segs]
     lens = [((starts[i + 1] if i + 1 < n else 86400) - starts[i]) for i in range(n)]
     if n > 1 and segs[-1][1] == segs[0][1]:      # same picture across midnight: one segment, begun yesterday
@@ -1094,7 +1242,7 @@ def build_xml(segs, scr, day0, smooth=True, progress=None, c=None):
         n -= 1
     if n == 1:
         return f'<background><static><duration>86400</duration><file>{files[0]}</file></static></background>', files
-    trans = [min(fade_cap(segs[i][1], segs[(i + 1) % n][1], smooth), lens[i] / 2, lens[(i + 1) % n] / 2) 
+    trans = [fade_len(segs[i][1], segs[(i + 1) % n][1], lens[i], lens[(i + 1) % n], smooth)
              for i in range(n)]                                                        # fade out of segment i
     start = starts[0] + trans[-1] / 2
     begin = day0 + timedelta(seconds=start - (86400 if start > 0 else 0))          # never in the future
@@ -1126,7 +1274,7 @@ def apply(c=None, progress=None):
     if lk:                                       # one picture all day: Day, Night, or one you double-clicked
         segs = [(0, lk)]
     if desktop() == "kde":
-        return _apply_kde(c, segs, scr, day0)
+        return _apply_kde(c, segs, scr, day0, progress)
     if c.get("mode") != "at" and len(segs) > 1:
         # show the picture for right now at once; the rest of the day is made just after
         sec = sun.now().hour * 3600 + sun.now().minute * 60
@@ -1152,7 +1300,7 @@ def apply(c=None, progress=None):
     return len(files)
 
 
-def _apply_kde(c, segs, scr, day0):
+def _apply_kde(c, segs, scr, day0, progress=None):
     """Plasma: make the pictures, leave the day's plan; the helper shows them at the right moments."""
     import kde
     if not c.get("active"):
@@ -1162,7 +1310,7 @@ def _apply_kde(c, segs, scr, day0):
         except Exception:
             pass
     at = c.get("at", 43200) if c.get("mode") == "at" else None
-    files = kde.write_plan(c, segs, scr, day0, at)
+    files = kde.write_plan(c, segs, scr, day0, at, progress)
     plan = kde.load_plan()
     now = sun.now()
     shown = kde.files_for(plan, kde.wanted(plan, now.hour * 3600 + now.minute * 60 + now.second), c)
@@ -1232,17 +1380,18 @@ def _extras(c, day0, segs, scr, files):
         subprocess.run(["gsettings", "set", IFACE, "color-scheme", "prefer-dark" if dark else "default"])
         _at(sr, "dayscape-light", ["gsettings", "set", IFACE, "color-scheme", "default"])
         _at(ss, "dayscape-dark", ["gsettings", "set", IFACE, "color-scheme", "prefer-dark"])
-    for i in range(len(segs) + 1):
-        subprocess.run(["systemctl", "--user", "stop", f"dayscape-accent{i}.timer"], capture_output=True)
+    subprocess.run(["systemctl", "--user", "stop", "dayscape-accent*.timer"], capture_output=True)
     if c.get("accent") and "accent-color" in have:
         sec = now.hour * 3600 + now.minute * 60
         cur = max([i for i, (s, _k) in enumerate(segs) if s <= sec] or [0])
         files = list(files) + [files[0]] * (len(segs) - len(files))
-        subprocess.run(["gsettings", "set", IFACE, "accent-color", accent_of(files[cur])])
+        colour = {f: accent_of(f) for f in set(files)}
+        last = colour[files[cur]]
+        subprocess.run(["gsettings", "set", IFACE, "accent-color", last])
         for i, (s, _k) in enumerate(segs):
-            if s > sec:
-                _at(day0 + timedelta(seconds=s), f"dayscape-accent{i}",
-                    ["gsettings", "set", IFACE, "accent-color", accent_of(files[i])])
+            if s > sec and colour[files[i]] != last:
+                last = colour[files[i]]
+                _at(day0 + timedelta(seconds=s), f"dayscape-accent{i}", ["gsettings", "set", IFACE, "accent-color", last])
 
 
 def _write_xml(xml, day0, tag):

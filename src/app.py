@@ -35,6 +35,7 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-frame.ds-on { box-shadow: 0 0 0 3px @accent_color; }
 .ds-dim { opacity: 0.45; filter: saturate(0.6); }
 .ds-get { border-radius: 99px; padding: 10px; }
+.ds-new { padding: 4px 12px; font-size: 13px; }
 .ds-cardbar { margin: 0 14px 12px 14px; }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
 .ds-scale trough { min-height: 8px; border-radius: 4px;
@@ -42,6 +43,7 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
                     #ef8a4c 66%, #2b2d63 78%, #0d1b3d); }
 .ds-scale highlight { background: none; }
 """
+KEEP = 14                      # preview pictures kept ready
 PREVIEW_W = 1400
 CARD_W, CARD_H = 216, 122
 
@@ -453,10 +455,15 @@ class Window(Adw.ApplicationWindow):
         day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
         times = core._sun_times(day0, loc)
         first = {}
-        for m in range(0, 24 * 60, 2):
-            i = core.pick(t, day0 + timedelta(minutes=m), loc, times)
-            first.setdefault(i, m * 60)
-        order = sorted(range(t["count"]), key=lambda i: (i not in first, first.get(i, 0)))
+        light = t["kind"] == "light"
+        if light:                                         # over a hundred pictures: a few of them show the day
+            first = {i: sec for sec, i in core.key_pictures(t, day0, loc)}
+            order = list(first)
+        else:
+            for m in range(0, 24 * 60, 2):
+                i = core.pick(t, day0 + timedelta(minutes=m), loc, times)
+                first.setdefault(i, m * 60)
+            order = sorted(range(t["count"]), key=lambda i: (i not in first, first.get(i, 0)))
         top = max(sun.position(day0 + timedelta(minutes=m), loc["lat"], loc["lon"])[0] for m in range(0, 1440, 10))
         for i in order:
             pic = Preview(16 / 9, content_fit=Gtk.ContentFit.COVER, overflow=Gtk.Overflow.HIDDEN)
@@ -469,7 +476,8 @@ class Window(Adw.ApplicationWindow):
             v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not showing"),
                                css_classes=["caption"] + ([] if shown else ["dim-label"])))
             b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3,
-                        tooltip_text=_("Shown from {} today").format(hm(first[i])) if shown
+                        tooltip_text=_("The light at {} today. It moves all day, like the real sun").format(hm(first[i])) if light
+                        else _("Shown from {} today").format(hm(first[i])) if shown
                         else _("Shown when the sun is high – in summer at your place") if summer
                         else _("The sun doesn't get there today at your place – it shows in other seasons"))
             b.append(v)
@@ -484,7 +492,7 @@ class Window(Adw.ApplicationWindow):
                           tooltip_text=_("Make a theme of your own pictures – click, or drop them here"))
         plus.connect("clicked", lambda *_a: self.on_add_photos())
         self.strip.append(plus)
-        for _i in range(9 - t["count"]):                  # empty places: the pictures keep their size from theme to theme
+        for _i in range(9 - len(order)):                  # empty places: the pictures keep their size from theme to theme
             self.strip.append(Gtk.Box())
 
     def mark_strip(self, key):
@@ -493,6 +501,12 @@ class Window(Adw.ApplicationWindow):
             return
         tid = self.current_for_target()
         cur = next((i for t_, i in key if t_ == tid), None)
+        if cur is not None and core.is_light(tid):            # ring the nearest of the few that are shown
+            loc, day0 = self.c["location"], sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            at = {i: s for s, i in core.moments(tuple(core.theme(tid)["entries"]), day0, loc["lat"], loc["lon"])}
+            gap = lambda a, b: min((a - b) % 86400, (b - a) % 86400)
+            cur = min((b.idx for b in self.strip_btns), default=cur,
+                      key=lambda i: gap(at.get(i, 0), at[cur]) if cur in at else i != cur)
         for b in self.strip_btns:
             (b.add_css_class if b.idx == cur else b.remove_css_class)("ds-on")
 
@@ -501,7 +515,7 @@ class Window(Adw.ApplicationWindow):
             self.cats.remove(ch)
         self.flows = []
         now = sun.now()
-        kinds = {"solar": _("follows the sun"), "time": _("follows the clock"), "phases": _("sunrise, day, sunset, night")}
+        kinds = {"solar": _("follows the sun"), "light": _("follows the sun"), "time": _("follows the clock"), "phases": _("sunrise, day, sunset, night")}
         groups = {}
         for t in ts:
             groups.setdefault(t.get("category") or core.category(t["name"], t.get("source")), []).append(t)
@@ -513,7 +527,7 @@ class Window(Adw.ApplicationWindow):
                                                                                "count": len(files)})
         for name, (mb, _key) in core.ORIGINALS.items():      # Dayscape's own landscapes
             if name not in have:
-                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": 9, "own": True})
+                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": core.ORIGINAL_PICTURES, "own": True})
         shown = {t["name"] for t in ts}
         for name, (mb, res, _where, files, _phases) in core.WEB_THEMES.items():
             if name not in shown:
@@ -545,9 +559,9 @@ class Window(Adw.ApplicationWindow):
                 except Exception:
                     pic.set_filename(core.image(t, 0, True))
                 v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-                v.append(pic)
-                v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
                 child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
+                v.append(self.new_pictures(t, pic, child) if core.is_old(t) else pic)
+                v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
                 child.tid = t["id"]
                 child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n"
                                    + _("Double-click to set as wallpaper · Right-click to remove"))
@@ -561,6 +575,23 @@ class Window(Adw.ApplicationWindow):
 
         if self.gallery_pics:
             threading.Thread(target=self.load_gallery_thumbs, args=(dict(self.gallery_pics),), daemon=True).start()
+
+    def new_pictures(self, t, pic, child):
+        """An own landscape from an older version: a button on its card fetches the new pictures."""
+        ov = Gtk.Overlay(child=pic)
+        box = Gtk.Box(spacing=6)
+        box.append(Gtk.Image(icon_name="folder-download-symbolic"))
+        box.append(Gtk.Label(label=_("New pictures")))
+        mb = core.ORIGINALS[t["name"]][0]
+        b = Gtk.Button(child=box, css_classes=["osd", "pill", "ds-new"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
+                       tooltip_text=_("The light now moves in small steps, like the real sun, and the shadows glide along.") + "\n"
+                       + _("{} pictures · {}").format(core.ORIGINAL_PICTURES, f"8K · {mb} MB") + "\n" + _("Click to download"))
+        bar = Gtk.ProgressBar(valign=Gtk.Align.END, css_classes=["osd", "ds-cardbar"], visible=False)
+        ov.add_overlay(b)
+        ov.add_overlay(bar)
+        child.update = (t["name"], pic, b, bar)
+        b.connect("clicked", lambda *_a: self.download(child, child.update))
+        return ov
 
     def gallery_card(self, g):
         pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb", "ds-dim"],
@@ -600,8 +631,8 @@ class Window(Adw.ApplicationWindow):
             except Exception:
                 pass
 
-    def download(self, child):
-        name, pic, icon, bar = child.gallery
+    def download(self, child, what=None):
+        name, pic, icon, bar = what or child.gallery
         if getattr(child, "busy", False):
             return
         child.busy = True
@@ -610,10 +641,21 @@ class Window(Adw.ApplicationWindow):
 
         def work():
             try:
-                tid = core.gallery_get(name, lambda f: GLib.idle_add(bar.set_fraction, f))
+                last = [0.0]
+
+                def step(f):                             # a few hundred MB: don't wake the window for every bit of it
+                    if f - last[0] >= 0.005 or f >= 1:
+                        last[0] = f
+                        GLib.idle_add(show, f)
+                tid = core.gallery_get(name, step)
                 GLib.idle_add(done, tid, None)
             except Exception as e:
                 GLib.idle_add(done, None, str(e))
+
+        def show(f):
+            bar.set_fraction(f)
+            bar.set_tooltip_text(f"{f * 100:.0f} %")
+            return False
 
         def done(tid, err):
             child.busy = False
@@ -622,7 +664,10 @@ class Window(Adw.ApplicationWindow):
                 icon.set_visible(True)
                 self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))
                 return
-            if self.c.get("same", True) or len(self.scr) < 2:
+            if what:                                     # new pictures for one you have: it stays where it is used
+                locks = self.c.get("locks") or {}
+                self.c["locks"] = {k: v for k, v in locks.items() if v[0] != tid}
+            elif self.c.get("same", True) or len(self.scr) < 2:
                 self.c["theme"] = tid
             else:
                 self.c["screens"][self.scr[self.target]["name"]] = tid
@@ -649,12 +694,15 @@ class Window(Adw.ApplicationWindow):
 
     # ---------- preview ----------
     def frame(self, key):
-        if key not in self.frames:
-            im = core.render(key, self.scr, small=True, size=(PREVIEW_W, PREVIEW_W))
-            self.frames[key] = im
-        return self.frames[key]
+        im = self.frames.pop(key, None) or core.render(key, self.scr, small=True, size=(PREVIEW_W, PREVIEW_W))
+        self.frames[key] = im                             # newest last
+        while len(self.frames) > KEEP:                    # a day can have 80 pictures: never hold them all
+            self.frames.pop(next(iter(self.frames)), None)
+        return im
 
     def warm(self, segs):
+        if len(segs) > KEEP:                              # they are drawn as you get to them instead (15 ms)
+            return
         for _s, key in segs:
             try:
                 self.frame(key)
@@ -912,30 +960,47 @@ class Window(Adw.ApplicationWindow):
         return False
 
     def run_apply(self, quiet=False):
+        """Make today's pictures and show them. Choosing something else meanwhile drops the old job at once."""
         c = dict(self.c)
-        busy = None if quiet else Adw.Toast(title=_("Preparing your pictures…"), timeout=0)
-        late = [0]
+        self._job = job = getattr(self, "_job", 0) + 1
+        text = _("Preparing your pictures…")
+        busy = Adw.Toast(title=text, timeout=0)
+        late, gone = [0], []
 
         def slow():
             late[0] = 0
             self.toast.add_toast(busy)
             return False
-        if busy:
-            late[0] = GLib.timeout_add(1000, slow)        # only worth a word when it takes a while
+        late[0] = GLib.timeout_add(1000, slow)            # only worth a word when it takes a while
+
+        def percent(f):
+            if not gone:
+                busy.set_title(f"{text} {f * 100:.0f} %")
+            return False
+
+        def step(f):
+            if job != self._job:
+                raise InterruptedError
+            GLib.idle_add(percent, f)
 
         def work():
             msg = None
             try:
-                core.apply(c)
+                core.apply(c, step)
+            except InterruptedError:
+                pass
             except Exception as e:
                 msg = _("Could not set the wallpaper: {}").format(e)
             GLib.idle_add(done, msg)
 
         def done(msg):
+            gone.append(1)
             if late[0]:
                 GLib.source_remove(late[0])
-            elif busy:
+            else:
                 busy.dismiss()
+            if job != self._job:                          # something newer is on its way
+                return
             self.c = core.load()
             self.refresh_state()
             if msg:

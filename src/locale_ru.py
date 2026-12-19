@@ -1,5 +1,8 @@
 """Dayscape – ru."""
 T = {
+    "New pictures": "Новые изображения",
+    "The light at {} today. It moves all day, like the real sun": "Свет сегодня в {}. Он движется весь день, как настоящее солнце",
+    "The light now moves in small steps, like the real sun, and the shadows glide along.": "Свет теперь движется маленькими шагами, как настоящее солнце, и тени скользят вместе с ним.",
     "Add a dynamic wallpaper": "Добавить динамические обои",
     "Wallpaper file (.heic, .ddw)…": "Файл обоев (.heic, .ddw)…",
     "Your own photos…": "Свои фотографии…",
