@@ -424,7 +424,10 @@ class Window(Adw.ApplicationWindow):
         self.segs = core.timeline(self.c, self.scr, day0)
         self.frames.clear()
         threading.Thread(target=self.warm, args=(list(self.segs),), daemon=True).start()
-        if self.follow:
+        if getattr(self, "_stop_timer", None):               # you're dragging: never pull the slider away
+            self.let_go()
+            self.show_at(self.scale.get_value())
+        elif self.follow:
             self.go_now()
         elif self.c.get("mode") == "at":
             self._setting = True
@@ -683,7 +686,9 @@ class Window(Adw.ApplicationWindow):
         else:
             mood = _("Night")
         mode = self.c.get("mode", "dynamic")
-        if mode == "dynamic" and self.locked_here():
+        if getattr(self, "_stop_timer", None):
+            mode = "dynamic"                                 # still dragging: say what the light is like there
+        elif mode == "dynamic" and self.locked_here():
             mood = _("Locked picture")
         if mode != "dynamic":
             mood = {"day": _("Locked: day"), "night": _("Locked: night"), "at": _("Stopped here")}.get(mode, _("Locked picture"))
@@ -704,6 +709,7 @@ class Window(Adw.ApplicationWindow):
     def on_scrub(self, sc):
         if not getattr(self, "_setting", False):
             self.follow = False
+            self.let_go()
             # when the slider has been still for a moment, the wallpaper stops right there
             if getattr(self, "_stop_timer", None):
                 GLib.source_remove(self._stop_timer)
@@ -712,7 +718,25 @@ class Window(Adw.ApplicationWindow):
 
     def _stop_due(self):
         self._stop_timer = None
-        return self.stop_here()
+        self.stop_here()
+        self.show_at(self.scale.get_value())
+        return False
+
+    def let_go(self):
+        """Dragging always moves the picture: a locked picture (or day/night) is released first.
+        Another screen's lock stays, unless every screen is locked – then nothing could move."""
+        locks = self.c.get("locks") or {}
+        names = [s["name"] for s in self.scr]
+        free = names if all(n in locks for n in names) else self.target_screens()
+        held = [n for n in free if n in locks]
+        if not held and self.c.get("mode", "dynamic") in ("dynamic", "at"):
+            return
+        for n in held:
+            del locks[n]
+        self.c["mode"] = "dynamic"                         # stop_here() saves where you let go
+        day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        self.segs = core.timeline(self.c, self.scr, day0)
+        threading.Thread(target=self.warm, args=(list(self.segs),), daemon=True).start()
 
     def locked_here(self):
         locks = self.c.get("locks") or {}
