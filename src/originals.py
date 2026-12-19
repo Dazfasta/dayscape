@@ -343,7 +343,7 @@ def desert(phase):
     return parts
 
 
-SCENES = {"Dunes": desert}
+SCENES = {}                                     # nothing offered right now (the old Dunes was retired)
 
 
 def svg(scene, phase):
