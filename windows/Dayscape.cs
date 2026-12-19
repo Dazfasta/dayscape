@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.6.0")]
-[assembly: AssemblyFileVersion("0.1.6.0")]
+[assembly: AssemblyVersion("0.1.7.0")]
+[assembly: AssemblyFileVersion("0.1.7.0")]
 
 namespace Dayscape
 {
@@ -89,6 +89,66 @@ namespace Dayscape
         {
             string s = Path.Combine(Dir, "small-" + i + ".jpg");
             return File.Exists(s) ? s : Img(i);
+        }
+
+        readonly Dictionary<int, double[]> edges = new Dictionary<int, double[]>();
+        readonly Dictionary<long, bool> alike = new Dictionary<long, bool>();
+
+        /// <summary>Do two pictures have their shadows in the same places? If not, a slow fade would show
+        /// the old and the new shadows on top of each other.</summary>
+        public bool SameLight(int a, int b)
+        {
+            if (a == b) return true;
+            long key = ((long)Math.Min(a, b) << 32) | (uint)Math.Max(a, b);
+            bool r;
+            if (alike.TryGetValue(key, out r)) return r;
+            try
+            {
+                double[] x = Edges(a), y = Edges(b);
+                double dot = 0;
+                for (int i = 0; i < x.Length; i++) dot += x[i] * y[i];
+                r = dot >= 0.72;
+            }
+            catch { r = true; }
+            alike[key] = r;
+            return r;
+        }
+
+        /// <summary>Where a picture has edges: 160×90 numbers with mean 0 and length 1, so colour and brightness don't matter.</summary>
+        double[] Edges(int n)
+        {
+            double[] e;
+            if (edges.TryGetValue(n, out e)) return e;
+            const int W = 160, H = 90;
+            var g = new double[W * H];
+            using (var im = Pics.Open(Small(n)))
+            using (var bm = new Bitmap(im, W * 4, H * 4))
+            {
+                var d = bm.LockBits(new Rectangle(0, 0, W * 4, H * 4), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                var px = new byte[d.Stride * H * 4];
+                System.Runtime.InteropServices.Marshal.Copy(d.Scan0, px, 0, px.Length);
+                int stride = d.Stride;
+                bm.UnlockBits(d);
+                for (int y = 0; y < H * 4; y++)
+                    for (int x = 0; x < W * 4; x++)
+                    {
+                        int o = y * stride + x * 3;
+                        g[y / 4 * W + x / 4] += (px[o] * 0.114 + px[o + 1] * 0.587 + px[o + 2] * 0.299) / 16;
+                    }
+            }
+            e = new double[(W - 1) * (H - 1)];
+            int k = 0; double sum = 0, sq = 0;
+            for (int y = 1; y < H; y++)
+                for (int x = 1; x < W; x++)
+                {
+                    double dx = g[y * W + x] - g[y * W + x - 1], dy = g[y * W + x] - g[(y - 1) * W + x];
+                    sum += e[k++] = Math.Sqrt(dx * dx + dy * dy);
+                }
+            for (int i = 0; i < k; i++) { e[i] -= sum / k; sq += e[i] * e[i]; }
+            sq = sq > 0 ? Math.Sqrt(sq) : 1;
+            for (int i = 0; i < k; i++) e[i] /= sq;
+            edges[n] = e;
+            return e;
         }
 
         public static Theme Load(string dir)
@@ -209,10 +269,11 @@ namespace Dayscape
         public List<Seg> Segs = new List<Seg>();
         public int Rise = -1, Set = -1;
         public DateTime Day0;
+        Theme theme;
 
         public static Plan Make(Theme t, double lat, double lon, DateTime day0)
         {
-            var p = new Plan { Day0 = day0 };
+            var p = new Plan { Day0 = day0, theme = t };
             Sun.Times(day0, lat, lon, out p.Rise, out p.Set);
             var raw = new List<Seg>();
             for (int m = 0; m < 24 * 60; m += 2)
@@ -247,7 +308,7 @@ namespace Dayscape
             {
                 int prev = (i - 1 + n) % n;
                 if (Segs[prev].Pic == Segs[i].Pic) continue;
-                double T = Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
+                double T = Fade(prev, i, cap);
                 foreach (double bb in new double[] { Segs[i].Start, Segs[i].Start + 86400, Segs[i].Start - 86400 })
                 {
                     if (bb - T / 2 <= sec && sec < bb + T / 2)
@@ -270,11 +331,18 @@ namespace Dayscape
             {
                 int prev = (i - 1 + n) % n;
                 if (Segs[prev].Pic == Segs[i].Pic) continue;
-                double T = Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
+                double T = Fade(prev, i, cap);
                 foreach (double bb in new double[] { Segs[i].Start, Segs[i].Start + 86400 })
                     if (bb - T / 2 > sec + 0.5 && bb - T / 2 < best) best = bb - T / 2;
             }
             return best;
+        }
+
+        /// <summary>How long one picture takes to fade into the next – just a moment when the light changes side.</summary>
+        double Fade(int prev, int i, int cap)
+        {
+            if (cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
+            return Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
         }
 
         int Len(int i)

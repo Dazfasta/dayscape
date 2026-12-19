@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+- **No more double shadows:** when the light changes side between two pictures, the switch now takes a moment instead of an hour.
+  Before, the old and the new shadows lay on top of each other. Pictures with matching shadows still fade slowly. Works for every theme.
+
 ## 0.1.6
 
 - **Dayscape's own landscapes:** Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids. Nine pictures each in 8K, drawn for every

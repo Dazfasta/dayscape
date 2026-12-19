@@ -11,7 +11,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -914,6 +914,48 @@ def timeline(c, scr, day0):
     return merged
 
 
+# ---------- which pictures may fade slowly ----------
+SAME_LIGHT = 0.72         # below this the shadows have moved so much that a slow fade shows both at once
+
+
+@functools.lru_cache(maxsize=256)
+def _edges(path, _stamp):
+    """Where a picture has edges, as 160×90 numbers with mean 0 and length 1 – colour and brightness don't matter."""
+    from PIL import Image
+    with Image.open(path) as im:
+        im.draft("L", (320, 180))
+        g = list(im.convert("L").resize((160, 90), Image.BOX).getdata())
+    e = [math.hypot(g[i] - g[i - 160], g[i] - g[i - 1]) for y in range(1, 90) for i in range(y * 160 + 1, y * 160 + 160)]
+    m = sum(e) / len(e)
+    k = math.sqrt(sum((v - m) ** 2 for v in e)) or 1.0
+    return [(v - m) / k for v in e]
+
+
+@functools.lru_cache(maxsize=1024)
+def _alike(pa, ta, pb, tb):
+    return sum(x * y for x, y in zip(_edges(pa, ta), _edges(pb, tb))) >= SAME_LIGHT
+
+
+def same_light(a, b):
+    """Do two pictures, (theme, number) each, have their shadows in the same places?"""
+    if a == b:
+        return True
+    try:
+        pa, pb = (image({"dir": os.path.join(THEMES, t)}, i, True) for t, i in (a, b))
+        return _alike(pa, os.path.getmtime(pa), pb, os.path.getmtime(pb))
+    except Exception:
+        return True
+
+
+def fade_cap(ka, kb, smooth=True):
+    """Longest fade between two frames. When the light changes side it is over in a moment: otherwise you
+    would see the old and the new shadows on top of each other for up to an hour."""
+    cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
+    if cap > QUICK and not all(same_light(tuple(a), tuple(b)) for a, b in zip(ka, kb)):
+        return QUICK
+    return cap
+
+
 def blend(segs, sec, smooth=True):
     """What GNOME shows at second 'sec': (picture key, next key or None, how far into the fade 0–1).
     Fades are centred on each switch and up to an hour long – the same maths as build_xml."""
@@ -922,7 +964,6 @@ def blend(segs, sec, smooth=True):
     n = len(segs)
     starts = [s for s, _k in segs]
     cur = max(i for i in range(n) if starts[i] <= sec)
-    cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
     def length(i):
         return (starts[i + 1] if i + 1 < n else 86400 + starts[0]) - starts[i]
     for i in range(n):
@@ -932,7 +973,10 @@ def blend(segs, sec, smooth=True):
         prev = (i - 1) % n
         if segs[prev][1] == segs[i][1]:
             continue
-        T = min(cap, length(prev) / 2, length(i) / 2) if i else min(cap, length(n - 1) / 2, length(0) / 2)
+        reach = min(SMOOTH, length(prev) / 2, length(i) / 2)
+        if not any(bb - reach / 2 <= sec < bb + reach / 2 for bb in (b, b + 86400, b - 86400)):
+            continue                                          # nowhere near this switch
+        T = min(reach, fade_cap(segs[prev][1], segs[i][1], smooth))
         for bb in (b, b + 86400, b - 86400):
             if bb - T / 2 <= sec < bb + T / 2:
                 return segs[prev][1], segs[i][1], (sec - (bb - T / 2)) / T
@@ -1046,11 +1090,12 @@ def build_xml(segs, scr, day0, smooth=True, progress=None, c=None):
         lens[0] += lens.pop()
         starts[0] = starts.pop() - 86400
         files.pop()
+        segs = segs[:-1]
         n -= 1
     if n == 1:
         return f'<background><static><duration>86400</duration><file>{files[0]}</file></static></background>', files
-    cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
-    trans = [min(cap, lens[i] / 2, lens[(i + 1) % n] / 2) for i in range(n)]       # fade out of segment i
+    trans = [min(fade_cap(segs[i][1], segs[(i + 1) % n][1], smooth), lens[i] / 2, lens[(i + 1) % n] / 2) 
+             for i in range(n)]                                                        # fade out of segment i
     start = starts[0] + trans[-1] / 2
     begin = day0 + timedelta(seconds=start - (86400 if start > 0 else 0))          # never in the future
     x = [f"<background><starttime><year>{begin.year}</year><month>{begin.month}</month><day>{begin.day}</day>"
