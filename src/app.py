@@ -752,7 +752,6 @@ class Window(Adw.ApplicationWindow):
             for n in self.target_screens():
                 locks.pop(n, None)
             self.changed()
-            self.toast.add_toast(Adw.Toast(title=_("Dynamic again – follows the sun"), timeout=2))
         self.go_now()
 
     def stop_here(self):
@@ -888,9 +887,7 @@ class Window(Adw.ApplicationWindow):
             return
         if self.c.get("same", True) or len(self.scr) < 2:
             self.c["theme"] = child.tid
-            if self.c.get("shuffle"):
-                self.c["shuffle"] = False                 # choosing one yourself beats the daily pick
-                self.toast.add_toast(Adw.Toast(title=_("“New theme every day” is off – you picked one"), timeout=3))
+            self.c["shuffle"] = False                     # choosing one yourself beats the daily pick
         else:
             self.c["screens"][self.scr[self.target]["name"]] = child.tid
         self.changed()
@@ -918,19 +915,27 @@ class Window(Adw.ApplicationWindow):
     def run_apply(self, quiet=False):
         c = dict(self.c)
         busy = None if quiet else Adw.Toast(title=_("Preparing your pictures…"), timeout=0)
-        if busy:
+        late = [0]
+
+        def slow():
+            late[0] = 0
             self.toast.add_toast(busy)
+            return False
+        if busy:
+            late[0] = GLib.timeout_add(1000, slow)        # only worth a word when it takes a while
 
         def work():
+            msg = None
             try:
-                n = core.apply(c)
-                msg = None if quiet else _("Dayscape is on – {} pictures today").format(n)
+                core.apply(c)
             except Exception as e:
                 msg = _("Could not set the wallpaper: {}").format(e)
             GLib.idle_add(done, msg)
 
         def done(msg):
-            if busy:
+            if late[0]:
+                GLib.source_remove(late[0])
+            elif busy:
                 busy.dismiss()
             self.c = core.load()
             self.refresh_state()
@@ -945,9 +950,7 @@ class Window(Adw.ApplicationWindow):
 
     def use_now(self):
         """Double-click on a theme: it's your wallpaper right away."""
-        if self.c.get("active"):
-            self.toast.add_toast(Adw.Toast(title=_("Wallpaper set"), timeout=2))   # changed() already applies it
-        else:
+        if not self.c.get("active"):                      # else changed() already applied it
             self.activate_dayscape()
 
     def activate_dayscape(self):
@@ -976,7 +979,6 @@ class Window(Adw.ApplicationWindow):
         core.turn_off(self.c)
         self.c = core.load()
         self.refresh_state()
-        self.toast.add_toast(Adw.Toast(title=_("Your old wallpaper is back"), timeout=3))
 
     def show_space(self):
         """How much room the themes take (counted in the background – never slows the window)."""
@@ -1300,10 +1302,8 @@ class Window(Adw.ApplicationWindow):
             self.refresh_all()
             if added and self.c.get("active"):
                 self.changed()
-            msg = _("Added {}").format(len(added)) if added else ""
             if errors:
-                msg = (msg + " · " if msg else "") + _("Couldn't add: {}").format("; ".join(errors))
-            self.toast.add_toast(Adw.Toast(title=msg, timeout=5))
+                self.toast.add_toast(Adw.Toast(title=_("Couldn't add: {}").format("; ".join(errors)), timeout=5))
         threading.Thread(target=work, daemon=True).start()
 
     def card_menu(self, child, t, x, y):
@@ -1337,7 +1337,6 @@ class Window(Adw.ApplicationWindow):
     def set_location(self, name, lat, lon):
         self.c["location"] = {"name": name, "lat": round(lat, 4), "lon": round(lon, 4)}
         self.changed()
-        self.toast.add_toast(Adw.Toast(title=_("Location: {}").format(name), timeout=2))
 
     def find_me(self):
         def work():

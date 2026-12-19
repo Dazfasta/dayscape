@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fewer notices: only when something went wrong or takes a while.
 - Switching between All screens and one screen no longer makes the window's contents change size.
 - Dayscape's own themes now show every picture every day. A low winter sun no longer skips morning, midday and afternoon.
 - Linux: dragging the time slider always changes the preview, also when a picture was locked. Letting go keeps that time; the slider no longer jumps while you drag.
