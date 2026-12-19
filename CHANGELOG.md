@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
 - **Dayscape's own landscapes:** Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids. Nine pictures each in 8K, drawn for every
   time of day. Click one and it downloads inside the app.

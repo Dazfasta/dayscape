@@ -7,6 +7,12 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 
 ![Dayscape – drag through the day and watch your desktop change](docs/demo.gif)
 
+## Six landscapes of its own, in 8K
+
+![Fjord, Oasis, Winter Lake, Canyon, Fuji and Pyramids](docs/originals.jpg)
+
+Drawn for Dayscape, nine pictures each from night to noon and back. Click one in the app and it downloads.
+
 ## Why Dayscape
 
 - **Smooth like a Mac.** The light changes slowly – fades of up to an hour, not a sudden switch.
@@ -67,6 +73,10 @@ Download **Dayscape.exe** from the [latest release](https://github.com/Dazfasta/
 No installer and no admin rights – it puts itself in your Start menu and sleeps in the taskbar corner (about 8 MB, no CPU).
 Pick a theme and press **Use as wallpaper**. **Quit** gives your old wallpaper back; **Settings → Uninstall** removes everything.
 Windows 10 and 11. Apple's macOS wallpapers in 6K are in the theme list – click one to download it. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
+
+## Support
+
+Dayscape is free, without ads or tracking. If it makes your day a little nicer: [ko-fi.com/dazfasta](https://ko-fi.com/dazfasta) ❤️
 
 ## How it works
 

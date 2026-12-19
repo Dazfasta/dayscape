@@ -578,8 +578,9 @@ namespace Dayscape
         public static readonly Item[] All =
         {
             Mine("Oasis", 51, "oasis"),
+            Mine("Fjord", 31, "fjord"),
             Mine("Canyon", 34, "canyon"),
-            Mine("Winter Lake", 56, "winter-lake"),
+            Mine("Winter Lake", 54, "winter-lake"),
             Mine("Fuji", 51, "fuji"),
             Mine("Pyramids", 28, "pyramids"),
             new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip", Day = Saint + "TheBeach/TheBeach-01.jpg", Night = Saint + "TheBeach/TheBeach-02.jpg" },

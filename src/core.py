@@ -485,8 +485,9 @@ THUMBS |= {n: (_SAINT + a, _SAINT + b) for n, a, b in (
 ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/"
 ORIGINALS = {   # name: (MB, key)
     "Oasis": (51, "oasis"),
+    "Fjord": (31, "fjord"),
     "Canyon": (34, "canyon"),
-    "Winter Lake": (56, "winter-lake"),
+    "Winter Lake": (54, "winter-lake"),
     "Fuji": (51, "fuji"),
     "Pyramids": (28, "pyramids"),
 }
