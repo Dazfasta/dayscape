@@ -5,6 +5,7 @@
 - **Dayscape's own landscapes:** Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids. Nine pictures each in 8K, drawn for every
   time of day. Click one and it downloads inside the app.
 - **Feedback** inside the app: write what is good, wrong or missing and press Send. No account needed.
+- **Donate:** Dayscape is free. If you want to give something back, there is a Donate button (Linux: the menu, Windows: Settings)
 - The old Dunes theme is gone (if you use it, you keep it)
 - Dayscape's own themes show every picture every day. A low winter sun no longer skips morning, midday and afternoon.
 - Linux: fewer notices – only when something went wrong or takes a while

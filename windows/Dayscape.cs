@@ -1098,7 +1098,7 @@ namespace Dayscape
         // where the Feedback window sends its text (a form with three fields: message, contact, computer) – empty = GitHub
         public static readonly string FeedbackUrl = "https://docs.google.com/forms/d/e/1FAIpQLSe7X_HzXuIap6lzgyjodCYf02c7m1qS-5pnpk7knbPGpCjZXg/formResponse";
         public static readonly string[] FeedbackFields = { "entry.508560297", "entry.200887520", "entry.988882601" };
-        public static readonly string DonateUrl = "";          // the Donate link appears when this is set
+        public static readonly string DonateUrl = "https://ko-fi.com/dazfasta";          // the Donate link appears when this is set
         public string NewVer;
         public bool Updating;
         System.Windows.Forms.Timer updTimer = new System.Windows.Forms.Timer();
