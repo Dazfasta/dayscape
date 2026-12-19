@@ -486,17 +486,17 @@ THUMBS |= {n: (_SAINT + a, _SAINT + b) for n, a, b in (
     ("Desert", "TheDesert/TheDesert-0.jpg", "TheDesert/TheDesert-1.jpg"),
 )}
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
-ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/"
+ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/"
 ORIGINAL_PICTURES = 116
 ORIGINALS = {   # name: (MB, key)
-    "Oasis": (176, "oasis"),
-    "Fjord": (31, "fjord"),
-    "Canyon": (34, "canyon"),
-    "Winter Lake": (54, "winter-lake"),
-    "Fuji": (51, "fuji"),
-    "Pyramids": (28, "pyramids"),
+    "Oasis": (336, "oasis"),
+    "Fjord": (213, "fjord"),
+    "Canyon": (235, "canyon"),
+    "Winter Lake": (418, "winter-lake"),
+    "Fuji": (413, "fuji"),
+    "Pyramids": (173, "pyramids"),
 }
-THUMBS |= {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.6/themes/{k}-{p}.jpg" for p in ("day", "night"))
+THUMBS |= {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/{k}-{p}.jpg" for p in ("day", "night"))
            for n, (_mb, k) in ORIGINALS.items()}
 THUMBS |= {n: (w + f[e[1][len(e[1]) // 2]], w + f[e[3][len(e[3]) // 2]]) for n, (_mb, _r, w, f, e) in WEB_THEMES.items()}
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")

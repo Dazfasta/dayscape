@@ -729,7 +729,7 @@ namespace Dayscape
             return new Item { Name = name, MB = mb, Res = res, Files = files, Phases = new[] { sunrise, day, sunset, night }, Day = files[day[day.Length / 2]], Night = files[night[night.Length / 2]] };
         }
         // Dayscape's own landscapes: 116 pictures each in 8K, in a zip that belongs to the release
-        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.6/themes/";
+        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/";
         static Item Mine(string name, int mb, string key)
         {
             return new Item { Name = name, MB = mb, Res = "8K", Own = key, Files = new string[0], Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
@@ -740,12 +740,12 @@ namespace Dayscape
         public const string Credit = "512pixels.net";
         public static readonly Item[] All =
         {
-            Mine("Oasis", 176, "oasis"),
-            Mine("Fjord", 31, "fjord"),
-            Mine("Canyon", 34, "canyon"),
-            Mine("Winter Lake", 54, "winter-lake"),
-            Mine("Fuji", 51, "fuji"),
-            Mine("Pyramids", 28, "pyramids"),
+            Mine("Oasis", 336, "oasis"),
+            Mine("Fjord", 213, "fjord"),
+            Mine("Canyon", 235, "canyon"),
+            Mine("Winter Lake", 418, "winter-lake"),
+            Mine("Fuji", 413, "fuji"),
+            Mine("Pyramids", 173, "pyramids"),
             new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip", Day = Saint + "TheBeach/TheBeach-01.jpg", Night = Saint + "TheBeach/TheBeach-02.jpg" },
             new Item { Name = "Cliffs", MB = 78, Files = new[] { "The Cliffs.heic" }, Apple = "4ec43fc83806b6c451a59211da2824ffd353ccc9.zip", Day = Saint + "LakeTheCliff/LakeTheCliff-0.jpg", Night = Saint + "LakeTheCliff/LakeTheCliff-1.jpg" },
             new Item { Name = "Lake", MB = 81, Files = new[] { "The Lake.heic" }, Apple = "80f7969da23eae78caac64a3c7748c68c7ddf5df.zip", Day = Saint + "TheLake/TheLake-0.jpg", Night = Saint + "TheLake/TheLake-1.jpg" },
@@ -2061,9 +2061,9 @@ namespace Dayscape
                 try { card.Pic = Pics.Open(Pics.Card(t)); } catch { }
                 var th = t; var ca = card;
                 if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Own != null && x.Name == th.Name);
-                Func<EventArgs, bool> pill = a => ca.Fresh != null && a is MouseEventArgs && ca.Pill.Contains(((MouseEventArgs)a).Location);
-                card.Click += (s, a) => { if (pill(a)) Download(ca.Fresh); else Select(th); };
-                card.DoubleClick += (s, a) => { if (pill(a)) return; Select(th); UseSelected(); };
+                Func<bool> pill = () => ca.Fresh != null && ca.Pill.Contains(ca.PointToClient(Cursor.Position));
+                card.Click += (s, a) => { if (pill()) Download(ca.Fresh); else Select(th); };
+                card.DoubleClick += (s, a) => { if (pill()) return; Select(th); UseSelected(); };
                 var cm = new ContextMenuStrip();
                 cm.Items.Add(T.R("Use as wallpaper"), null, (s, a) => { Select(th); UseSelected(); });
                 cm.Items.Add(T.R("Remove theme"), null, (s, a) => Remove(th));
