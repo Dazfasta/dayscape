@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.5.0")]
-[assembly: AssemblyFileVersion("0.1.5.0")]
+[assembly: AssemblyVersion("0.1.6.0")]
+[assembly: AssemblyFileVersion("0.1.6.0")]
 
 namespace Dayscape
 {
@@ -121,6 +121,23 @@ namespace Dayscape
             catch { return null; }
         }
 
+        List<double[]> fit; string fitKey;
+        /// <summary>Dayscape's own themes show every picture every day: a low winter sun or a bright summer night
+        /// squeezes the steps together instead of skipping the midday or night picture.</summary>
+        List<double[]> FitDay(DateTime day0, double lat, double lon)
+        {
+            string key = day0.Ticks + "|" + lat + "|" + lon;
+            if (fitKey == key) return fit;
+            double top = -90, low = 90;
+            for (int m = 0; m < 24 * 60; m += 10) { double a = Sun.Altitude(day0.AddMinutes(m), lat, lon); top = Math.Max(top, a); low = Math.Min(low, a); }
+            double up = top > 1 ? Math.Min(1, top / 50) : 1, down = low < -1 ? Math.Min(1, -low / 25) : 1;
+            var list = Solar.Select(x => new[] { x[0] * (x[0] > 0 ? up : down), x[1], x[2] }).ToList();
+            var noon = list.OrderBy(x => x[0]).Last();
+            list.Add(new[] { noon[0], noon[1] != 180 ? 360 - noon[1] : 179, noon[2] });      // midday belongs to both halves
+            fit = list; fitKey = key;
+            return list;
+        }
+
         /// <summary>Which picture belongs to this moment.</summary>
         public int Pick(DateTime local, double lat, double lon, int rise, int set)
         {
@@ -128,8 +145,9 @@ namespace Dayscape
             {
                 double alt, az;
                 Sun.Position(local.ToUniversalTime(), lat, lon, out alt, out az);
-                var half = Solar.Where(x => (x[1] < 180) == (az < 180)).ToList();   // morning pictures before noon
-                if (half.Count == 0) half = Solar;
+                var all = Category == "Dayscape Originals" ? FitDay(local.Date, lat, lon) : Solar;
+                var half = all.Where(x => (x[1] < 180) == (az < 180)).ToList();   // morning pictures before noon
+                if (half.Count == 0) half = all;
                 return (int)half.OrderBy(x => Math.Abs(x[0] - alt)).First()[2];
             }
             int sec = (int)local.TimeOfDay.TotalSeconds;
@@ -538,7 +556,7 @@ namespace Dayscape
     // ---------------------------------------------------------------- gallery: Apple's wallpapers in 6K, fetched when picked
     static class Gallery
     {
-        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Res; public int[][] Phases; }
+        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Res, Own; public int[][] Phases; }
         // popular anime and game themes, from two well-known collections on GitHub (always the same version of them)
         const string Adi = "https://raw.githubusercontent.com/adi1090x/dynamic-wallpaper/65d515de0dc0625a3c405cfb232aee4f0048c5c4/images/";
         const string Saint = "https://raw.githubusercontent.com/saint-13/Linux_Dynamic_Wallpapers/45128514ae51c6647ab3e427dda2de40c74a40e5/Dynamic_Wallpapers/";
@@ -547,12 +565,23 @@ namespace Dayscape
             var files = numbers.Select(i => where + string.Format(pattern, i)).ToArray();
             return new Item { Name = name, MB = mb, Res = res, Files = files, Phases = new[] { sunrise, day, sunset, night }, Day = files[day[day.Length / 2]], Night = files[night[night.Length / 2]] };
         }
+        // Dayscape's own landscapes: nine 8K pictures each, in a zip that belongs to the release
+        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.6/themes/";
+        static Item Mine(string name, int mb, string key)
+        {
+            return new Item { Name = name, MB = mb, Res = "8K", Own = key, Files = new string[0], Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
+        }
         // the drawn Big Sur landscapes: one picture for every time of day, straight from Apple's own server
         const string A = "https://updates.cdn-apple.com/2025/mobileassets/072-29818/74AF556A-DC02-429B-894B-23AB61E2A5F9/com_apple_MobileAsset_DesktopPicture/";
         const string G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/", U = "https://media.512pixels.net/wp-content/uploads/2025/06/";
         public const string Credit = "512pixels.net";
         public static readonly Item[] All =
         {
+            Mine("Oasis", 51, "oasis"),
+            Mine("Canyon", 34, "canyon"),
+            Mine("Winter Lake", 56, "winter-lake"),
+            Mine("Fuji", 51, "fuji"),
+            Mine("Pyramids", 28, "pyramids"),
             new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip", Day = Saint + "TheBeach/TheBeach-01.jpg", Night = Saint + "TheBeach/TheBeach-02.jpg" },
             new Item { Name = "Cliffs", MB = 78, Files = new[] { "The Cliffs.heic" }, Apple = "4ec43fc83806b6c451a59211da2824ffd353ccc9.zip", Day = Saint + "LakeTheCliff/LakeTheCliff-0.jpg", Night = Saint + "LakeTheCliff/LakeTheCliff-1.jpg" },
             new Item { Name = "Lake", MB = 81, Files = new[] { "The Lake.heic" }, Apple = "80f7969da23eae78caac64a3c7748c68c7ddf5df.zip", Day = Saint + "TheLake/TheLake-0.jpg", Night = Saint + "TheLake/TheLake-1.jpg" },
@@ -624,6 +653,34 @@ namespace Dayscape
             Directory.CreateDirectory(tmp);
             try
             {
+                if (it.Own != null)
+                {
+                    string zip = Path.Combine(tmp, "t.zip");
+                    using (var w = Engine.Web())
+                    using (var src = w.OpenRead(Rel + "theme-" + it.Own + ".zip"))
+                    using (var dst = File.Create(zip))
+                    {
+                        long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
+                        if (total <= 0) total = (long)it.MB * 1000000;
+                        var buf = new byte[1 << 16]; long got = 0; int r;
+                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            dst.Write(buf, 0, r); got += r;
+                            progress(0.9 * Math.Min(1.0, got / (double)total));
+                        }
+                    }
+                    using (var z = ZipFile.OpenRead(zip))
+                        foreach (var en in z.Entries)              // only the files a theme is made of
+                            if (Regex.IsMatch(en.FullName, @"^(theme\.json|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
+                    File.Delete(zip);
+                    string home = Store.Slug("dayscape-" + it.Own);
+                    Directory.Move(tmp, home);
+                    var mine = Theme.Load(home);
+                    if (mine == null) { Import.TryDelete(home); throw new InvalidDataException(T.R("Couldn't read the pictures")); }
+                    Import.MakeSmall(mine);
+                    progress(1);
+                    return mine;
+                }
                 if (it.Apple != null)
                 {
                     string zip = Path.Combine(tmp, "a.zip"), heic = Path.Combine(tmp, it.Files[0]);
@@ -923,22 +980,6 @@ namespace Dayscape
             }
         }
 
-        /// <summary>Dayscape's own Dunes comes inside the exe – unpacked the first time.</summary>
-        public static void Builtin()
-        {
-            string dest = Path.Combine(Store.Themes, "dayscape-dunes");
-            if (Directory.Exists(dest)) return;
-            Directory.CreateDirectory(Store.Themes);
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("dunes.zip"))
-            {
-                if (s == null) return;
-                string tmp = dest + ".tmp";
-                TryDelete(tmp);
-                using (var z = new ZipArchive(s)) z.ExtractToDirectory(tmp);
-                Directory.Move(tmp, dest);
-            }
-        }
-
         public static void TryDelete(string dir)
         {
             try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
@@ -1033,7 +1074,6 @@ namespace Dayscape
             Me = this;
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             C = Store.Load();
-            try { Import.Builtin(); } catch { }
             Fluent.Load();
             ToolStripManager.Renderer = new FMenu();
             BuildTray();
@@ -1055,6 +1095,10 @@ namespace Dayscape
 
         // ---------- updates ----------
         public const string Repo = "Dazfasta/dayscape";
+        // where the Feedback window sends its text (a form with three fields: message, contact, computer) – empty = GitHub
+        public static readonly string FeedbackUrl = "";
+        public static readonly string[] FeedbackFields = { "", "", "" };
+        public static readonly string DonateUrl = "";          // the Donate link appears when this is set
         public string NewVer;
         public bool Updating;
         System.Windows.Forms.Timer updTimer = new System.Windows.Forms.Timer();
@@ -1445,6 +1489,57 @@ namespace Dayscape
     }
 
     // ---------------------------------------------------------------- the window
+    /// <summary>Write and send, right here – no account needed. What is sent along is shown in the window.</summary>
+    class FeedbackForm : Form
+    {
+        public FeedbackForm()
+        {
+            Text = T.R("Feedback"); Font = Fluent.UI(10f); BackColor = Fluent.Bg; ForeColor = Fluent.Text;
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent; AutoScaleMode = AutoScaleMode.Dpi;
+            Fluent.Window(this);
+            int W = 460, m = 22;
+            string info = "Dayscape " + Engine.MyVer + " · Windows " + (Environment.OSVersion.Version.Build >= 22000 ? "11" : "10") + " (" + Environment.OSVersion.Version.Build + ")";
+            var ask = new Label { Text = T.R("What is good, what is wrong, or what do you miss?"), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), Location = new Point(m, 18) };
+            Color field = Fluent.Dark ? Color.FromArgb(45, 45, 45) : Color.White;
+            var text = new TextBox { Multiline = true, AcceptsReturn = true, MaxLength = 5000, BorderStyle = BorderStyle.FixedSingle, BackColor = field, ForeColor = Fluent.Text,
+                                     ScrollBars = ScrollBars.None, Bounds = new Rectangle(m, 62, W - 2 * m, 130) };
+            var l2 = new Label { Text = T.R("Email or Discord, if you want an answer (optional)"), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), Location = new Point(m, 204) };
+            var who = new TextBox { MaxLength = 200, BorderStyle = BorderStyle.FixedSingle, BackColor = field, ForeColor = Fluent.Text, Bounds = new Rectangle(m, 246, W - 2 * m, 28) };
+            var also = new Label { Text = string.Format(T.R("Also sent: {0}"), info), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), ForeColor = Fluent.Sub, Location = new Point(m, 284) };
+            var say = new Label { AutoSize = true, MaximumSize = new Size(W - 2 * m - 130, 0), Location = new Point(m, 336) };
+            var send = new FButton { Text = T.R("Send"), Kind = FButton.K.Accent, BackColor = Fluent.Bg, Enabled = false }.Fit();
+            send.Location = new Point(W - m - send.Width, 332);
+            text.TextChanged += (s, a) => send.Enabled = text.Text.Trim() != "";
+            var ui = SynchronizationContext.Current;
+            bool sent = false;
+            send.Click += (s, a) =>
+            {
+                if (sent) { Close(); return; }
+                send.Enabled = false; say.Text = "";
+                var v = new System.Collections.Specialized.NameValueCollection();
+                var part = new[] { text.Text.Trim(), who.Text.Trim(), info };
+                for (int i = 0; i < 3; i++) v[Engine.FeedbackFields[i]] = part[i];
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    bool ok = true;
+                    try { using (var w = Engine.Web()) w.UploadValues(Engine.FeedbackUrl, v); } catch { ok = false; }
+                    ui.Post(__ =>
+                    {
+                        if (IsDisposed) return;
+                        sent = ok; send.Enabled = true;
+                        say.Text = T.R(ok ? "Thank you! Your feedback has been sent" : "Couldn't send – check your internet connection");
+                        if (ok) { send.Text = "OK"; text.Enabled = who.Enabled = false; }
+                    }, null);
+                });
+            };
+            KeyPreview = true;
+            KeyDown += (s, a) => { if (a.KeyCode == Keys.Escape) Close(); };
+            Controls.AddRange(new Control[] { ask, text, l2, who, also, say, send });
+            ClientSize = new Size(W, 384);
+        }
+    }
+
     class Preview : Control
     {
         public Image Pic;
@@ -1464,7 +1559,12 @@ namespace Dayscape
             using (var path = Round(r, 14))
             {
                 if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
-                else using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);
+                else
+                {
+                    using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);      // no theme yet: say what to do
+                    TextRenderer.DrawText(g, T.R("Click a theme below to download it"), Font, Rectangle.Inflate(r, -12, -12), Fluent.Sub,
+                                          TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                }
             }
             if (Big != "")
             {
@@ -1780,7 +1880,7 @@ namespace Dayscape
                 var card = new Card { Item = it, ForeColor = Fluent.Text };
                 var gi = it; var cd = card;
                 card.Click += (s, a) => Download(gi);
-                if (it.Phases != null) tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
+                if (it.Phases != null || it.Own != null) tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
                 else tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + (it.Apple != null ? "apple.com" : Gallery.Credit));
                 cards.Controls.Add(card);
                 ThreadPool.QueueUserWorkItem(_ =>                 // small picture from the web, only the first time
@@ -2173,10 +2273,17 @@ namespace Dayscape
             };
             var gh = Link("github.com/Dazfasta/dayscape", pad + 2);
             gh.Click += (s, a) => { try { Process.Start("https://github.com/" + Engine.Repo); } catch { } };
-            var rep = Link(T.R("Report a problem"), gh.Right + 28);
-            tip.SetToolTip(rep, T.R("Opens a short form on GitHub – your Dayscape and Windows versions are filled in"));
+            var rep = Link(T.R("Feedback"), gh.Right + 28);
+            tip.SetToolTip(rep, T.R("What is good, what is wrong, or what do you miss?"));
+            if (Engine.DonateUrl != "")
+            {
+                var don = Link(T.R("Donate"), rep.Right + 28);
+                tip.SetToolTip(don, T.R("Dayscape is free – a small gift keeps it going"));
+                don.Click += (s, a) => { try { Process.Start(Engine.DonateUrl); } catch { } };
+            }
             rep.Click += (s, a) =>
             {
+                if (Engine.FeedbackUrl != "") { using (var f = new FeedbackForm()) f.ShowDialog(this); return; }
                 string body = "**What happened?**\n\n\n**What did you expect?**\n\n\n---\nDayscape " + Engine.MyVer + " · Windows " +
                               (Environment.OSVersion.Version.Build >= 22000 ? "11" : "10") + " (" + Environment.OSVersion.Version + ") · " + CultureInfo.CurrentUICulture.Name;
                 try { Process.Start("https://github.com/" + Engine.Repo + "/issues/new?labels=windows&body=" + Uri.EscapeDataString(body)); } catch { }

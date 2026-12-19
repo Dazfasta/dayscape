@@ -4,6 +4,9 @@ Installed from the .deb/.rpm: downloads the new package and installs it (asks fo
 import json, os, shutil, subprocess, tarfile, tempfile, time, urllib.request
 
 REPO = "Dazfasta/dayscape"
+# Where the Feedback window sends its text (a form with three fields: message, contact, computer) – empty = GitHub
+FEEDBACK_URL, FEEDBACK_FIELDS = "", ("", "", "")
+DONATE_URL = ""              # the Donate item appears when this is set
 CACHE = os.path.expanduser("~/.cache/dayscape/update.json")
 DEST = os.path.expanduser("~/.local/lib/dayscape")      # install.sh puts the code here (themes live elsewhere)
 BIN = os.path.expanduser("~/.local/bin/dayscape")
@@ -141,3 +144,12 @@ def restart():
     """Starts the new version a moment after this one has closed."""
     exe = "dayscape" if package_kind() else BIN
     subprocess.Popen(["sh", "-c", f'sleep 1; exec "{exe}"'], start_new_session=True)
+
+
+def send_feedback(text, contact, info):
+    """Posts the text to the form. Raises if it didn't get through."""
+    import urllib.parse
+    data = urllib.parse.urlencode(dict(zip(FEEDBACK_FIELDS, (text, contact, info)))).encode()
+    with urllib.request.urlopen(urllib.request.Request(FEEDBACK_URL, data, {"User-Agent": "Dayscape"}), timeout=20) as r:
+        if r.status != 200:
+            raise OSError(r.status)

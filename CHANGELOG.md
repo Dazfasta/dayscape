@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- The old Dunes theme is gone.
-- Fewer notices: only when something went wrong or takes a while.
-- Switching between All screens and one screen no longer makes the window's contents change size.
-- Dayscape's own themes now show every picture every day. A low winter sun no longer skips morning, midday and afternoon.
-- Linux: dragging the time slider always changes the preview, also when a picture was locked. Letting go keeps that time; the slider no longer jumps while you drag.
-- Linux: no message pops up when you lock a picture or let go of the slider; the preview already says so
+- **Dayscape's own landscapes:** Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids. Nine pictures each in 8K, drawn for every
+  time of day. Click one and it downloads inside the app.
+- **Feedback** inside the app: write what is good, wrong or missing and press Send. No account needed.
+- The old Dunes theme is gone (if you use it, you keep it)
+- Dayscape's own themes show every picture every day. A low winter sun no longer skips morning, midday and afternoon.
+- Linux: fewer notices – only when something went wrong or takes a while
+- Linux: switching between All screens and one screen no longer makes the window's contents change size
+- Linux: dragging the time slider always changes the preview, also when a picture was locked. Letting go keeps that time.
+- Windows: the app is 6 MB smaller, and tells you what to do the first time you open it
 
 ## 0.1.5
 

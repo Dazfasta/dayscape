@@ -11,7 +11,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.5"
+VERSION = "0.1.6"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -481,6 +481,17 @@ THUMBS |= {n: (_SAINT + a, _SAINT + b) for n, a, b in (
     ("Lake", "TheLake/TheLake-0.jpg", "TheLake/TheLake-1.jpg"),
     ("Desert", "TheDesert/TheDesert-0.jpg", "TheDesert/TheDesert-1.jpg"),
 )}
+# Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
+ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.6/"
+ORIGINALS = {   # name: (MB, key)
+    "Oasis": (51, "oasis"),
+    "Canyon": (34, "canyon"),
+    "Winter Lake": (56, "winter-lake"),
+    "Fuji": (51, "fuji"),
+    "Pyramids": (28, "pyramids"),
+}
+THUMBS |= {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.6/themes/{k}-{p}.jpg" for p in ("day", "night"))
+           for n, (_mb, k) in ORIGINALS.items()}
 THUMBS |= {n: (w + f[e[1][len(e[1]) // 2]], w + f[e[3][len(e[3]) // 2]]) for n, (_mb, _r, w, f, e) in WEB_THEMES.items()}
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
@@ -522,18 +533,6 @@ def gallery_thumb(name):
     """Day on the left, night on the right – one small picture, fetched once and kept in the cache."""
     out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + "-2.jpg")
     if os.path.exists(out):
-        return out
-    import originals
-    if name in originals.SCENES:                 # drawn: make the two halves right here
-        from PIL import Image
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        tmp = [out + f".{k}.jpg" for k in (0, 1)]
-        originals.render(name, originals.PHASES[4], tmp[0], 960, 540)
-        originals.render(name, originals.PHASES[0], tmp[1], 960, 540)
-        with Image.open(tmp[0]) as a, Image.open(tmp[1]) as b:
-            _split(a, b).save(out, quality=90)
-        for p in tmp:
-            os.remove(p)
         return out
     import io, urllib.request
     from PIL import Image, ImageDraw, ImageOps
@@ -640,14 +639,50 @@ def _from_web(name, progress):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _from_dayscape(name, progress):
+    """One of Dayscape's own landscapes: a zip with nine 8K pictures and their sun positions."""
+    import urllib.request, zipfile
+    from PIL import Image
+    mb, key = ORIGINALS[name]
+    os.makedirs(THEMES, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix=".get-", dir=THEMES)          # same disk, so the move at the end is instant
+    dest = None
+    try:
+        z = os.path.join(tmp, "theme.zip")
+        req = urllib.request.Request(f"{ORIGINALS_URL}theme-{key}.zip", headers={"User-Agent": f"Dayscape/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(z, "wb") as w:
+            total, got = int(r.headers.get("Content-Length") or 0) or mb * 1000000, 0
+            while chunk := r.read(1 << 17):
+                w.write(chunk)
+                got += len(chunk)
+                if progress:
+                    progress(min(0.9, 0.9 * got / total))
+        pics = os.path.join(tmp, "theme")
+        os.makedirs(pics)
+        with zipfile.ZipFile(z) as f:
+            meta = json.loads(f.read("theme.json"))
+            count = int(meta["count"])
+            for i in range(count):                               # only the files a theme is made of
+                with f.open(f"img-{i}.jpg") as r, open(image({"dir": pics}, i), "wb") as w:
+                    shutil.copyfileobj(r, w, 1 << 20)
+                with Image.open(image({"dir": pics}, i)) as im:
+                    im.verify()
+        os.remove(z)
+        _finish(pics, name, "solar", meta["entries"], count, "originals")
+        dest = os.path.join(THEMES, _slug("dayscape-" + key))
+        os.replace(pics, dest)
+        if progress:
+            progress(1.0)
+        return os.path.basename(dest)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def gallery_get(name, progress=None, local_dir=None):
     """Download one gallery theme (or take it from local_dir if the files are already there) and add it."""
     import urllib.request
-    import originals
-    if name in originals.SCENES:
-        if progress:
-            progress(0.3)
-        return originals.build(name)
+    if name in ORIGINALS:
+        return _from_dayscape(name, progress)
     if name in APPLE_FILES:
         return _from_apple(name, progress)
     if name in WEB_THEMES:

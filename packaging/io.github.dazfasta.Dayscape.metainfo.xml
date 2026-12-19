@@ -14,8 +14,8 @@
   <url type="homepage">https://github.com/Dazfasta/dayscape</url>
   <url type="bugtracker">https://github.com/Dazfasta/dayscape/issues</url>
   <screenshots>
-    <screenshot type="default"><image>https://raw.githubusercontent.com/Dazfasta/dayscape/main/screenshots/main.png</image></screenshot>
-    <screenshot><image>https://raw.githubusercontent.com/Dazfasta/dayscape/main/screenshots/settings.png</image></screenshot>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/Dazfasta/dayscape/master/screenshots/main.png</image></screenshot>
+    <screenshot><image>https://raw.githubusercontent.com/Dazfasta/dayscape/master/screenshots/settings.png</image></screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases><release version="@VERSION@"/></releases>

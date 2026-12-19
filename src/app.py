@@ -106,7 +106,9 @@ class Window(Adw.ApplicationWindow):
         hb.pack_start(add)
         menu = Gio.Menu()
         menu.append(_("Turn off Dayscape"), "win.off")
-        menu.append(_("Report a problem"), "win.report")
+        menu.append(_("Feedback"), "win.report")
+        if updater.DONATE_URL:
+            menu.append(_("Donate"), "win.donate")
         menu.append(_("About Dayscape"), "win.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
         self.use = Gtk.Button(label=_("Use as wallpaper"), css_classes=["suggested-action"],
@@ -129,7 +131,7 @@ class Window(Adw.ApplicationWindow):
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
         for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one),
-                         ("off", self.on_off), ("about", self.on_about), ("report", self.on_report)):
+                         ("off", self.on_off), ("about", self.on_about), ("report", self.on_feedback), ("donate", self.on_donate)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda *_a, f=fn: f())
             self.add_action(a)
@@ -509,11 +511,9 @@ class Window(Adw.ApplicationWindow):
             if name not in have:
                 groups.setdefault(core.category(name, "gallery"), []).append({"gallery": name, "name": name, "mb": mb,
                                                                                "count": len(files)})
-        import originals
-        for name in originals.SCENES:                     # drawn by the app itself – made on click, nothing downloaded
+        for name, (mb, _key) in core.ORIGINALS.items():      # Dayscape's own landscapes
             if name not in have:
-                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": 0,
-                                                                    "count": len(originals.PHASES), "drawn": True})
+                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": 9, "own": True})
         shown = {t["name"] for t in ts}
         for name, (mb, res, _where, files, _phases) in core.WEB_THEMES.items():
             if name not in shown:
@@ -526,7 +526,7 @@ class Window(Adw.ApplicationWindow):
                         "Community": _("Dynamic wallpapers made by other people"),
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
                         "My photos": _("Themes you made from your own photos"),
-                        "Dayscape Originals": _("Click to make it – nothing is downloaded")}
+                        "Dayscape Originals": _("Drawn by Dayscape for every time of day")}
                 self.cats.append(Gtk.Label(label=_(cat), xalign=0, css_classes=["title-4"], margin_top=6,
                                            tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
@@ -580,10 +580,9 @@ class Window(Adw.ApplicationWindow):
         child.gallery = (g["name"], pic, icon, bar)
         if g.get("res"):
             child.set_tooltip_text(_("{} pictures · {}").format(g["count"], f"{g['res']} · {g['mb']} MB") + "\n" + _("Click to download"))
-        elif g.get("drawn"):
-            icon.set_from_icon_name("applications-graphics-symbolic")
-            child.set_tooltip_text(_("Drawn by Dayscape for every time of day · {} pictures · 6K").format(g["count"]) + "\n"
-                                   + _("Click to make it – nothing is downloaded"))
+        elif g.get("own"):
+            child.set_tooltip_text(_("Drawn by Dayscape for every time of day") + "\n"
+                                   + _("{} pictures · {}").format(g["count"], f"8K · {g['mb']} MB") + "\n" + _("Click to download"))
         else:
             apple = g["name"] in core.APPLE_FILES
             child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(8 if apple else g["count"], g["mb"]) + "\n"
@@ -1070,6 +1069,65 @@ class Window(Adw.ApplicationWindow):
                 d.set_can_close(True)
             return False
         threading.Thread(target=lambda: GLib.idle_add(done, updater.update(self.new_ver, prog)), daemon=True).start()
+
+    def on_donate(self):
+        Gio.AppInfo.launch_default_for_uri(updater.DONATE_URL, None)
+
+    def on_feedback(self):
+        """Write and send, right here – no account needed. What is sent along is shown in the window."""
+        if not updater.FEEDBACK_URL:
+            return self.on_report()
+        try:
+            with open("/etc/os-release") as f:
+                name = next(l.split("=", 1)[1].strip().strip('"') for l in f if l.startswith("PRETTY_NAME="))
+        except (OSError, StopIteration):
+            name = "Linux"
+        info = f"Dayscape {core.VERSION} · {name} · {os.environ.get('XDG_CURRENT_DESKTOP', '?')}"
+        d = Adw.Dialog(title=_("Feedback"), content_width=460)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=18, margin_end=18, margin_top=6, margin_bottom=18)
+        box.append(Gtk.Label(label=_("What is good, what is wrong, or what do you miss?"), wrap=True, xalign=0))
+        text = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=10, bottom_margin=10, left_margin=10, right_margin=10, accepts_tab=False)
+        box.append(Gtk.ScrolledWindow(child=text, height_request=150, css_classes=["card"], overflow=Gtk.Overflow.HIDDEN))
+        contact = Gtk.Entry(placeholder_text=_("Email or Discord, if you want an answer (optional)"))
+        box.append(contact)
+        box.append(Gtk.Label(label=_("Also sent: {}").format(info), wrap=True, xalign=0, css_classes=["dim-label", "caption"]))
+        err = Gtk.Label(wrap=True, xalign=0, css_classes=["error"], visible=False)
+        box.append(err)
+        send = Gtk.Button(label=_("Send"), css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER, sensitive=False)
+        box.append(send)
+        tv.set_content(box)
+        d.set_child(tv)
+        buf = text.get_buffer()
+        written = lambda: buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False).strip()
+        buf.connect("changed", lambda *_a: send.set_sensitive(bool(written())))
+
+        def done(ok):
+            if ok:
+                d.close()
+                self.toast.add_toast(Adw.Toast(title=_("Thank you! Your feedback has been sent"), timeout=4))
+            else:
+                err.set_label(_("Couldn't send – check your internet connection"))
+                err.set_visible(True)
+                send.set_sensitive(True)
+
+        def go(_b):
+            send.set_sensitive(False)
+            err.set_visible(False)
+            msg, who = written()[:5000], contact.get_text().strip()[:200]
+
+            def work():
+                try:
+                    updater.send_feedback(msg, who, info)
+                    ok = True
+                except Exception:
+                    ok = False
+                GLib.idle_add(done, ok)
+            threading.Thread(target=work, daemon=True).start()
+        send.connect("clicked", go)
+        d.present(self)
+        text.grab_focus()
 
     def on_report(self):
         """A new GitHub issue with the computer's details filled in – the person sees and edits it before posting."""

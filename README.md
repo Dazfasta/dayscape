@@ -13,6 +13,7 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 - **Follows *your* sun.** Sunrise and sunset for your city, anywhere in the world. In winter the summer pictures rest; at midsummer the night ones do.
 - **Every screen, exactly.** Each monitor gets a picture made for its exact size and shape – ultrawide, portrait, HiDPI, mixed sizes. Plug in a new screen and the wallpaper fits it a moment later.
 - **One theme per screen** – or the same everywhere. Your real monitor names, not "left" and "right".
+- **Dayscape's own landscapes in 8K** – Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids, drawn for nine times of the day.
 - **Apple's dynamic wallpapers in 6K** – Mojave to Tahoe, downloaded only when you pick one.
 - **Bring your own:** `.heic` from a Mac, `.ddw` themes for WinDynamicDesktop, photos of one place at different times – or **one photo, made dynamic**: Dayscape paints dawn, golden hour, dusk and night onto it.
 - **Lock screen too.**
