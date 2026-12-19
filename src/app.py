@@ -196,7 +196,7 @@ class Window(Adw.ApplicationWindow):
         box.append(row)
 
         # every picture in the chosen theme, with the time it shows today (just to look at – the slider does the rest)
-        self.strip = Gtk.Box(spacing=6, homogeneous=True, halign=Gtk.Align.START)   # shrinks to fit – no scrolling
+        self.strip = Gtk.Box(spacing=6, homogeneous=True)   # shrinks to fit – no scrolling
         self.strip.set_tooltip_text(_("Every picture in this theme and when it appears today. The ringed one is on screen."))
         box.append(self.strip)
 
@@ -222,7 +222,7 @@ class Window(Adw.ApplicationWindow):
         self.cats = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)    # one row of cards per category
         box.append(self.cats)
 
-        clamp = Adw.Clamp(maximum_size=1100, child=box)
+        clamp = Adw.Clamp(maximum_size=1100, tightening_threshold=1100, child=box)   # same width whatever the theme holds
         themes_page = Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
 
         # ----- Settings tab -----
@@ -482,6 +482,8 @@ class Window(Adw.ApplicationWindow):
                           tooltip_text=_("Make a theme of your own pictures – click, or drop them here"))
         plus.connect("clicked", lambda *_a: self.on_add_photos())
         self.strip.append(plus)
+        for _i in range(9 - t["count"]):                  # empty places: the pictures keep their size from theme to theme
+            self.strip.append(Gtk.Box())
 
     def mark_strip(self, key):
         """Ring the picture that's on screen at the slider's time."""
