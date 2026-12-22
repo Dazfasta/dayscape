@@ -4,7 +4,7 @@ A theme is a folder with numbered pictures and a theme.json that says when each 
 Once a day we work out today's timeline from the sun, render every picture that's needed in the
 exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
 pictures on its own – nothing of ours keeps running in the background."""
-import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, zipfile, threading
+import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, time, zipfile, threading
 from datetime import timedelta
 
 import sun
@@ -159,6 +159,7 @@ APPLE = [("Tahoe", ["tahoe"]), ("Sequoia", ["sequoia"]), ("Sonoma", ["sonoma"]),
          ("Catalina", ["catalina"]), ("Mojave", ["mojave", "solar gradient"])]
 
 
+HEADINGS = {"Dayscape Originals": "Dayscape Originals 2026"}     # the year they were made, only in the heading
 APPLE_PLAIN = {"beach", "cliffs", "lake", "desert", "valley", "peak"}     # Big Sur's, once "The " is gone
 
 
@@ -1101,8 +1102,16 @@ def blend_file(pa, pb, f):
 
 def frame_path(key, scr, f=1.0):
     geo = [[s["x"], s["y"], s["w"], s["h"], round(f, 3)] for s in scr]
-    h = hashlib.sha1(json.dumps([key, geo]).encode()).hexdigest()[:16]
+    made = [_stamp(tid) for tid, _i in key]              # a theme that gets new pictures gets new files here too
+    h = hashlib.sha1(json.dumps([key, geo, made]).encode()).hexdigest()[:16]
     return os.path.join(RENDER, f"{h}.jpg")
+
+
+def _stamp(tid):
+    try:
+        return int(os.path.getmtime(os.path.join(THEMES, tid, "theme.json")))
+    except OSError:
+        return 0
 
 
 def render(key, scr, small=False, size=None, scale=1.0):
@@ -1140,6 +1149,8 @@ def ensure_frame(key, scr, c=None):
         q = 95 if all(is_light(t) for t, _i in key) else 98                          # near-lossless, full colour detail
         render(key, scr, scale=f).save(p + ".tmp.jpg", quality=q, subsampling=0)
         os.replace(p + ".tmp.jpg", p)
+    else:
+        os.utime(p)                                      # used again: the last to be cleared away
     return p
 
 
@@ -1147,7 +1158,7 @@ def make_all(jobs, progress=None):
     """Run the jobs four at a time, results in order. progress(0–1) may raise to stop: the rest is then dropped."""
     from concurrent.futures import ThreadPoolExecutor
     out = []
-    with ThreadPoolExecutor(max_workers=min(4, max(1, len(jobs)))) as ex:
+    with ThreadPoolExecutor(max_workers=min(4 if os.nice(0) <= 0 else 2, max(1, len(jobs)))) as ex:     # gently in the background
         fs = [ex.submit(j) for j in jobs]
         try:
             for f in fs:
@@ -1195,6 +1206,43 @@ def _gs(*a):
     return subprocess.run(["gsettings", *a], capture_output=True, text=True).stdout.strip()
 
 
+def changed_since(c):
+    """The pictures took a few seconds: has something else been chosen, or Dayscape turned off, in the meantime?"""
+    new = load()
+    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle"))
+
+
+def show_now(c):
+    """The picture for this moment on the desktop, at once. The rest of the day is apply()'s job, a little later."""
+    scr = screens()
+    now = sun.now()
+    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    segs = timeline(c, scr, day0)
+    if not segs:
+        raise ValueError("choose a theme first")
+    lk = locked_key(c, segs[0][1])
+    if lk:
+        segs = [(0, lk)]
+    at = c.get("at", 43200) if c.get("mode") == "at" else None
+    sec = at if at is not None else now.hour * 3600 + now.minute * 60 + now.second
+    if desktop() == "kde":
+        import kde
+        if not c.get("active"):
+            try:
+                c["previous_kde"], c["previous_lock"] = kde.read_images(), kde.lock_image()
+            except Exception:
+                pass
+        plan = {"segs": segs, "scr": scr, "smooth": fade(c), "at": at}
+        kde.set_images(kde.files_for(plan, kde.wanted(plan, sec), c))
+    else:
+        a, b, f = blend(segs, sec, fade(c))
+        p = ensure_frame(a, scr, c)
+        if at is not None and b is not None and 0.02 < f < 0.98:
+            p = blend_file(p, ensure_frame(b, scr, c), f)
+        _set_uri(_write_xml(f"<background><static><duration>86400</duration><file>{p}</file></static></background>", day0, "now"), c)
+    c["active"] = True
+
+
 def apply(c=None, progress=None):
     """Work out today, render what's missing, point GNOME at it. Returns the number of pictures today."""
     c = c or load()
@@ -1222,6 +1270,8 @@ def apply(c=None, progress=None):
         xml, files = f"<background><static><duration>86400</duration><file>{pa}</file></static></background>", [pa]
     else:
         xml, files = build_xml(segs, scr, day0, fade(c), progress, c)
+    if changed_since(c):
+        return 0
     out = _write_xml(xml, day0, hashlib.sha1(xml.encode()).hexdigest()[:6])
     _set_uri(out, c)
     c["active"] = True
@@ -1244,6 +1294,8 @@ def _apply_kde(c, segs, scr, day0, progress=None):
             pass
     at = c.get("at", 43200) if c.get("mode") == "at" else None
     files = kde.write_plan(c, segs, scr, day0, at, progress)
+    if changed_since(c):
+        return 0
     plan = kde.load_plan()
     now = sun.now()
     shown = kde.files_for(plan, kde.wanted(plan, now.hour * 3600 + now.minute * 60 + now.second), c)
@@ -1368,17 +1420,29 @@ def turn_off(c=None):
                    capture_output=True)
     _timer(False)
     tray(False)
-    _tidy(keep=set())
+    _tidy(keep=set(), spare=0)
 
 
-def _tidy(keep):
-    """Old days' XML and pictures no longer used go – the folder never grows."""
-    for p in glob.glob(os.path.join(DATA_DIR, "today-*.xml")) + glob.glob(os.path.join(RENDER, "*.jpg")):
-        if p not in keep:
-            try:
-                os.remove(p)
-            except OSError:
-                pass
+def _tidy(keep, spare=400_000_000):
+    """Old days' XML goes. Pictures not in use stay as long as there is room for them, so going back to a theme is instant."""
+    old = [p for p in glob.glob(os.path.join(DATA_DIR, "today-*.xml")) if p not in keep]
+    pics = []
+    for p in glob.glob(os.path.join(RENDER, "*.jpg")):
+        try:
+            if p not in keep:
+                pics.append((os.path.getmtime(p), os.path.getsize(p), p))
+        except OSError:
+            pass
+    now = time.time()
+    for when, size, p in sorted(pics, reverse=True):
+        spare -= size
+        if spare < 0 or (p.endswith(".tmp.jpg") and now - when > 60) or now - when > 3 * 86400:
+            old.append(p)
+    for p in old:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
 
 
 UNIT = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "systemd", "user")

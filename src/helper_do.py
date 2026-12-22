@@ -3,6 +3,7 @@
   mode <m>     dynamic / day / night
   refit        screens changed: make the pictures fit (only if they really changed)
   tick         Plasma: show the picture for now, print the seconds until the next one
+  today        make the rest of the day's pictures, gently, after the window has shown the first one
   off          Dayscape off, your old wallpaper back"""
 import json, os, sys
 
@@ -54,6 +55,13 @@ def refit():
             core.apply(c)
 
 
+def today():
+    os.nice(10)
+    c = core.load()
+    if c.get("active"):
+        core.apply(c)
+
+
 def tick():
     import kde
     plan = kde.load_plan()
@@ -73,4 +81,4 @@ def tick():
 
 if __name__ == "__main__":
     job, args = sys.argv[1], sys.argv[2:]
-    {"start": start, "mode": mode, "refit": refit, "tick": tick, "off": core.turn_off}[job](*args)
+    {"start": start, "mode": mode, "refit": refit, "tick": tick, "today": today, "off": core.turn_off}[job](*args)

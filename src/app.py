@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dayscape – wallpapers that follow the sun. One window: a big preview you can scrub through the day,
 your themes underneath, and a few switches. Everything else happens by itself."""
-import os, sys, threading
+import json, os, subprocess, sys, threading
 from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,7 +15,7 @@ os.environ.setdefault("GSK_RENDERER", "cairo")
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
 CSS = b"""
 .ds-preview { border-radius: 18px; box-shadow: 0 6px 24px alpha(black, 0.25); }
@@ -36,7 +36,7 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-dim { opacity: 0.45; filter: saturate(0.6); }
 .ds-get { border-radius: 99px; padding: 10px; }
 .ds-new { padding: 4px 12px; font-size: 13px; }
-.ds-cardbar { margin: 0 14px 12px 14px; }
+.ds-pct { font-size: 1.5em; font-weight: 800; color: white; text-shadow: 0 1px 5px rgba(0,0,0,0.8); }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
 .ds-scale trough { min-height: 8px; border-radius: 4px;
   background-image: linear-gradient(to right, #0d1b3d, #23305e 22%, #e98a5a 34%, #8cc4f0 45%, #8cc4f0 55%,
@@ -71,6 +71,34 @@ def hm(sec):
     return f"{sec // 3600:02d}:{sec % 3600 // 60:02d}"
 
 
+class Shade(Gtk.Widget):
+    """The part of a picture that hasn't come in yet, darkened."""
+    f = 0.0
+
+    def do_snapshot(self, s):
+        w, h = self.get_width(), self.get_height()
+        x = w * self.f
+        dark, line = Gdk.RGBA(), Gdk.RGBA()
+        dark.parse("rgba(0,0,0,0.66)")
+        line.parse("rgba(255,255,255,0.9)")
+        s.append_color(dark, Graphene.Rect().init(x, 0, w - x, h))
+        s.append_color(line, Graphene.Rect().init(max(0, x - 1), 0, 2, h))
+
+
+class Filling(Gtk.Overlay):
+    """A download shown in the picture itself: it lights up from left to right until it is all there."""
+    def __init__(self):
+        self.shade = Shade()
+        super().__init__(child=self.shade, visible=False, can_target=False, overflow=Gtk.Overflow.HIDDEN, css_classes=["ds-thumb"])
+        self.pct = Gtk.Label(label="0 %", css_classes=["ds-pct", "numeric"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.add_overlay(self.pct)
+
+    def set_fraction(self, f):
+        self.shade.f = min(1.0, max(0.0, f))
+        self.shade.queue_draw()
+        self.pct.set_label(f"{self.shade.f * 100:.0f} %")
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         c = core.load()
@@ -82,6 +110,10 @@ class Window(Adw.ApplicationWindow):
         self.connect("close-request", self.remember_size)
         self.scr = core.screens()
         self.frames = {}                 # preview pictures by key
+        self._showing = threading.Lock()
+        self.getting = {}                # downloads under way: name -> how far
+        self.wanted = None               # the one to put up when it's here
+        self.cards_of = {}
         self.segs = []
         self.follow = True               # the slider follows the clock until you drag it
         self.target = 0                  # which screen the theme cards choose for (when screens differ)
@@ -529,6 +561,7 @@ class Window(Adw.ApplicationWindow):
             if name not in have:
                 groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": core.ORIGINAL_PICTURES, "own": True})
         self.gallery_pics = {}
+        self.cards_of = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
@@ -537,7 +570,7 @@ class Window(Adw.ApplicationWindow):
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
                         "My photos": _("Themes you made from your own photos"),
                         "Dayscape Originals": _("Drawn by Dayscape for every time of day")}
-                self.cats.append(Gtk.Label(label=_(cat), xalign=0, css_classes=["title-4"], margin_top=6,
+                self.cats.append(Gtk.Label(label=core.HEADINGS.get(cat) or _(cat), xalign=0, css_classes=["title-4"], margin_top=6,
                                            tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
                                max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
@@ -582,10 +615,11 @@ class Window(Adw.ApplicationWindow):
         b = Gtk.Button(child=box, css_classes=["osd", "pill", "ds-new"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                        tooltip_text=_("The light now moves in small steps, like the real sun, and the shadows glide along.") + "\n"
                        + _("{} pictures · {}").format(core.ORIGINAL_PICTURES, f"8K · {mb} MB") + "\n" + _("Click to download"))
-        bar = Gtk.ProgressBar(valign=Gtk.Align.END, css_classes=["osd", "ds-cardbar"], visible=False)
+        bar = Filling()
         ov.add_overlay(b)
         ov.add_overlay(bar)
         child.update = (t["name"], pic, b, bar)
+        self.on_its_way(child, child.update)
         b.connect("clicked", lambda *_a: self.download(child, child.update))
         return ov
 
@@ -596,7 +630,7 @@ class Window(Adw.ApplicationWindow):
         ov = Gtk.Overlay(child=pic)
         icon = Gtk.Image(icon_name="folder-download-symbolic", pixel_size=22, css_classes=["osd", "ds-get"],
                          halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-        bar = Gtk.ProgressBar(valign=Gtk.Align.END, css_classes=["osd", "ds-cardbar"], visible=False)
+        bar = Filling()
         ov.add_overlay(icon)
         ov.add_overlay(bar)
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -605,6 +639,7 @@ class Window(Adw.ApplicationWindow):
         child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
+        self.on_its_way(child, child.gallery)
         if g.get("own"):
             child.set_tooltip_text(_("Drawn by Dayscape for every time of day") + "\n"
                                    + _("{} pictures · {}").format(g["count"], f"8K · {g['mb']} MB") + "\n" + _("Click to download"))
@@ -625,13 +660,24 @@ class Window(Adw.ApplicationWindow):
             except Exception:
                 pass
 
+    def on_its_way(self, child, what):
+        """A card that is made again while its pictures are coming in carries on where it was."""
+        name, pic, icon, bar = what
+        self.cards_of[name] = what
+        if name in self.getting:
+            pic.remove_css_class("ds-dim")
+            icon.set_visible(False)
+            bar.set_fraction(self.getting[name])
+            bar.set_visible(True)
+
     def download(self, child, what=None):
-        name, pic, icon, bar = what or child.gallery
-        if getattr(child, "busy", False):
+        """Fetch a theme. Several can come in at once: the one you clicked last goes up when it's here."""
+        name = (what or child.gallery)[0]
+        self.wanted = name
+        if name in self.getting:
             return
-        child.busy = True
-        icon.set_visible(False)
-        bar.set_visible(True)
+        self.getting[name] = 0.0
+        self.on_its_way(child, what or child.gallery)
 
         def work():
             try:
@@ -647,20 +693,26 @@ class Window(Adw.ApplicationWindow):
                 GLib.idle_add(done, None, str(e))
 
         def show(f):
-            bar.set_fraction(f)
-            bar.set_tooltip_text(f"{f * 100:.0f} %")
+            if name in self.getting:
+                self.getting[name] = f
+                self.cards_of[name][3].set_fraction(f)
             return False
 
         def done(tid, err):
-            child.busy = False
+            self.getting.pop(name, None)
             if err:
+                _n, pic, icon, bar = self.cards_of[name]
                 bar.set_visible(False)
                 icon.set_visible(True)
+                if not what:
+                    pic.add_css_class("ds-dim")
                 self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))
                 return
             if what:                                     # new pictures for one you have: it stays where it is used
                 locks = self.c.get("locks") or {}
                 self.c["locks"] = {k: v for k, v in locks.items() if v[0] != tid}
+            elif self.wanted != name:                    # you have picked something else since
+                pass
             elif self.c.get("same", True) or len(self.scr) < 2:
                 self.c["theme"] = tid
             else:
@@ -926,6 +978,7 @@ class Window(Adw.ApplicationWindow):
         if child.tid is None:
             self.on_add_file()
             return
+        self.wanted = None                                # your choice wins over a download that finishes later
         if self.c.get("same", True) or len(self.scr) < 2:
             self.c["theme"] = child.tid
             self.c["shuffle"] = False                     # choosing one yourself beats the daily pick
@@ -941,6 +994,7 @@ class Window(Adw.ApplicationWindow):
         self.changed()
 
     def changed(self):
+        self.drop_rest()                                  # before saving, so it can't write the old choice back
         core.save(self.c)
         self.refresh_state()
         if self.c.get("active"):
@@ -954,52 +1008,53 @@ class Window(Adw.ApplicationWindow):
         return False
 
     def run_apply(self, quiet=False):
-        """Make today's pictures and show them. Choosing something else meanwhile drops the old job at once."""
-        c = dict(self.c)
+        """Show the picture for now at once. The rest of the day is made by a small, gentle program of its own when
+        you have stopped choosing, so the window never has to wait for it."""
+        self.drop_rest()
+        c = json.loads(json.dumps(self.c))
         self._job = job = getattr(self, "_job", 0) + 1
-        text = _("Preparing your pictures…")
-        busy = Adw.Toast(title=text, timeout=0)
-        late, gone = [0], []
-
-        def slow():
-            late[0] = 0
-            self.toast.add_toast(busy)
-            return False
-        late[0] = GLib.timeout_add(1000, slow)            # only worth a word when it takes a while
-
-        def percent(f):
-            if not gone:
-                busy.set_title(f"{text} {f * 100:.0f} %")
-            return False
-
-        def step(f):
-            if job != self._job:
-                raise InterruptedError
-            GLib.idle_add(percent, f)
 
         def work():
             msg = None
             try:
-                core.apply(c, step)
-            except InterruptedError:
-                pass
+                with self._showing:                      # one at a time; only the latest choice is worth making
+                    if job == self._job:
+                        core.show_now(c)
             except Exception as e:
                 msg = _("Could not set the wallpaper: {}").format(e)
             GLib.idle_add(done, msg)
 
         def done(msg):
-            gone.append(1)
-            if late[0]:
-                GLib.source_remove(late[0])
-            else:
-                busy.dismiss()
-            if job != self._job:                          # something newer is on its way
-                return
-            self.c = core.load()
-            self.refresh_state()
+            if job != self._job:                         # something newer is on its way
+                return False
             if msg:
                 self.toast.add_toast(Adw.Toast(title=msg, timeout=4))
+                return False
+            was = self.c.get("active")
+            for k in ("active", "previous", "previous_kde", "previous_lock"):
+                if k in c:
+                    self.c[k] = c[k]
+            core.save(self.c)
+            if not was:
+                self.refresh_state()
+            self._rest = GLib.timeout_add(1500, self.make_rest)
+            return False
         threading.Thread(target=work, daemon=True).start()
+
+    def make_rest(self):
+        self._rest = None
+        self._maker = subprocess.Popen([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "helper_do.py"), "today"])
+        return False
+
+    def drop_rest(self):
+        """You chose something else: whatever was being made for the last choice isn't needed."""
+        if getattr(self, "_rest", None):
+            GLib.source_remove(self._rest)
+            self._rest = None
+        m, self._maker = getattr(self, "_maker", None), None
+        if m and m.poll() is None:
+            m.kill()
+            m.wait()
 
     def restart(self):
         """New language: the icon starts over too, then this window."""
@@ -1034,6 +1089,7 @@ class Window(Adw.ApplicationWindow):
         if not self.c.get("active"):
             self.toast.add_toast(Adw.Toast(title=_("Dayscape isn't on"), timeout=2))
             return
+        self.drop_rest()
         core.turn_off(self.c)
         self.c = core.load()
         self.refresh_state()

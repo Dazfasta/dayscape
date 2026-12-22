@@ -1345,6 +1345,7 @@ namespace Dayscape
         public static WebClient Web()
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2 on older Windows 10
+            ServicePointManager.DefaultConnectionLimit = 8;                            // Windows' own limit is two downloads at a time
             var w = new WebClient();
             w.Headers[HttpRequestHeader.UserAgent] = "Dayscape/" + MyVer;
             return w;
@@ -2030,6 +2031,7 @@ namespace Dayscape
         public Gallery.Item Item;                  // not downloaded yet
         public Image Pic;
         public bool Selected, InUse, IsAdd;
+        public int Coming = -1;                    // percent, while its pictures are being downloaded
         public Gallery.Item Fresh;                 // you have it, but new pictures are waiting
         public Rectangle Pill { get; private set; }                     // …and this is the button that fetches them
         bool hover;
@@ -2073,7 +2075,25 @@ namespace Dayscape
                 if (Selected) using (var pen = new Pen(Fluent.Accent, 3)) using (var p = Fluent.Round(new RectangleF(r.X - 1.5f, r.Y - 1.5f, r.Width + 3, r.Height + 3), 9.5f)) g.DrawPath(pen, p);
                 else if (hover) using (var pen = new Pen(Fluent.Sub, 1)) using (var p = Fluent.Round(new RectangleF(r.X - 0.5f, r.Y - 0.5f, r.Width + 1, r.Height + 1), 8.5f)) g.DrawPath(pen, p);
             }
-            if (Fresh != null)
+            if (Coming >= 0)                       // the picture lights up from left to right until it is all there
+            {
+                float x = r.X + r.Width * Coming / 100f;
+                using (var path = Fluent.Round(r, 8))
+                using (var dark = new SolidBrush(Color.FromArgb(168, 0, 0, 0)))
+                using (var line = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
+                using (var f = Fluent.Strong(15f))
+                {
+                    var was = g.Save();
+                    g.SetClip(path);
+                    g.FillRectangle(dark, x, r.Y, r.Right - x, r.Height);
+                    g.FillRectangle(line, x - 1, r.Y, 2, r.Height);
+                    g.Restore(was);
+                    var tf = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+                    TextRenderer.DrawText(g, Coming + " %", f, new Rectangle(r.X + 1, r.Y + 2, r.Width, r.Height), Color.Black, tf);
+                    TextRenderer.DrawText(g, Coming + " %", f, r, Color.White, tf);
+                }
+            }
+            if (Fresh != null && Coming < 0)
                 using (var f = Fluent.UI(9f))
                 using (var fi = Fluent.Icons(9f))
                 {
@@ -2085,7 +2105,7 @@ namespace Dayscape
                     TextRenderer.DrawText(g, txt, f, new Rectangle(Pill.X + 32, Pill.Y, tw + 4, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
             string label = IsAdd ? T.R("Add theme") : Item != null ? Item.Name : Theme.Name;
-            if (Item != null)
+            if (Item != null && Coming < 0)
             {
                 // download mark on the picture and the size next to the name
                 var badge = new RectangleF(r.Right - 34, r.Bottom - 34, 26, 26);
@@ -2359,6 +2379,7 @@ namespace Dayscape
                 var th = t; var ca = card;
                 Load(card, () => Pics.Card(th));
                 if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Own != null && x.Name == th.Name);
+                if (card.Fresh != null && coming.ContainsKey(card.Fresh.Name)) card.Coming = coming[card.Fresh.Name];
                 Func<bool> pill = () => ca.Fresh != null && ca.Pill.Contains(ca.PointToClient(Cursor.Position));
                 card.Click += (s, a) => { if (pill()) Download(ca.Fresh); else Select(th); };
                 card.DoubleClick += (s, a) => { if (pill()) return; Select(th); UseSelected(); };
@@ -2388,7 +2409,7 @@ namespace Dayscape
             Put("My pictures", add);
             foreach (var g in groups.OrderBy(x => { int i = Array.IndexOf(Gallery.Order, x.Key); return i < 0 ? 99 : i; }).ThenBy(x => x.Key))
             {
-                var h = new Label { Text = T.R(g.Key), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
+                var h = new Label { Text = (g.Key == "Dayscape Originals" ? g.Key + " 2026" : T.R(g.Key)), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
                 cards.Controls.Add(h);
                 cards.Controls.AddRange(g.Value.ToArray());
             }
@@ -2559,35 +2580,49 @@ namespace Dayscape
         }
 
         /// <summary>Fetch a gallery theme with a progress bar, then show it.</summary>
+        readonly Dictionary<string, int> coming = new Dictionary<string, int>();     // downloads under way: name -> percent
+        string wanted;                                                               // the one to show when it's here
+
+        void ShowComing(string name)
+        {
+            int pc; if (!coming.TryGetValue(name, out pc)) pc = -1;
+            foreach (var c in cards.Controls.OfType<Card>())
+                if ((c.Item != null && c.Item.Name == name) || (c.Fresh != null && c.Fresh.Name == name)) { c.Coming = pc; c.Invalidate(); }
+        }
+
+        /// <summary>Fetch a theme. Several can come in at once: the one you clicked last is shown when it's here.</summary>
         void Download(Gallery.Item it)
         {
-            if (prog.Visible) return;
+            wanted = it.Name;
+            if (coming.ContainsKey(it.Name)) return;
+            coming[it.Name] = 0; ShowComing(it.Name);
             var ui = SynchronizationContext.Current;
-            string fmt = string.Format(T.R("Downloading {0}"), it.Name) + " – {0} %";
-            prog.Set(fmt, 0);
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Theme t = null; Exception err = null; int last = -1;
-                try { t = Gallery.Get(it, f => { int pc = (int)(f * 100); if (pc != last) { last = pc; ui.Post(__ => { if (!IsDisposed) prog.Set(fmt, pc); }, null); } }); }
+                try { t = Gallery.Get(it, f => { int pc = (int)(f * 100); if (pc != last) { last = pc; ui.Post(__ => { if (!IsDisposed && coming.ContainsKey(it.Name)) { coming[it.Name] = pc; ShowComing(it.Name); } }, null); } }); }
                 catch (Exception ex) { err = ex; }
                 ui.Post(__ =>
                 {
                     Engine.Trim();
                     if (IsDisposed) return;
-                    prog.Done();
-                    if (err != null) MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    else
+                    coming.Remove(it.Name);
+                    if (err != null)
                     {
-                        var cur = en.CurrentTheme();
-                        if (cur != null && cur.Id == t.Id)        // new pictures for the theme in use
-                        {
-                            if (Store.Str(en.C, "mode", "dynamic").StartsWith("pic:")) { en.C["mode"] = "dynamic"; Store.Save(en.C); }      // the numbers are new
-                            en.Refresh();
-                        }
-                        ClearSmalls(); stripKey = null;
-                        FillCards(); Select(t);
-                        Sync();
+                        ShowComing(it.Name);
+                        MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
                     }
+                    var cur = en.CurrentTheme();
+                    if (cur != null && cur.Id == t.Id)        // new pictures for the theme in use
+                    {
+                        if (Store.Str(en.C, "mode", "dynamic").StartsWith("pic:")) { en.C["mode"] = "dynamic"; Store.Save(en.C); }      // the numbers are new
+                        en.Refresh();
+                    }
+                    string on = wanted == it.Name || selected == null ? t.Id : selected.Id;       // picked something else since? stay there
+                    ClearSmalls(); stripKey = null;
+                    FillCards(); Select(Store.AllThemes().FirstOrDefault(x => x.Id == on) ?? t);
+                    Sync();
                 }, null);
             });
         }
