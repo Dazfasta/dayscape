@@ -358,7 +358,7 @@ struct DayLine: View {
                 Circle().fill(.white).frame(width: 22, height: 22).shadow(color: .black.opacity(0.4), radius: 4, y: 1).offset(x: min(max(0, x - 11), g.size.width - 22))
             }
             .frame(height: g.size.height).contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in m.stopPlay(); m.at = min(86340, max(0, v.location.x / g.size.width * 86400)) }.onEnded { _ in m.stopHere() })
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in m.stopPlay(); m.at = min(86340, max(0, Double(v.location.x / g.size.width) * 86400)) }.onEnded { _ in m.stopHere() })
         }
         .frame(height: 26).help(T.r("Drag to see the whole day. The wallpaper stays where you let go"))
         .accessibilityElement().accessibilityLabel(T.r("Time of day")).accessibilityValue(clock(m.at))
