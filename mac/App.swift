@@ -51,7 +51,7 @@ final class Model: ObservableObject {
     }
     func blend(_ t: Theme, _ sec: Double) -> (a: Int, b: Int, f: Double, long: Double) { t.blend(moments(t), sec, config.slow) }
     /// The moon as it is at that time of day, 0 when there is none to see.
-    func moon(_ t: Theme, _ sec: Double) -> Int { t.moon.count == 3 ? Moon.code(Calendar.current.startOfDay(for: Date()), sec, t.dark(blend(t, sec)), place.lat, place.lon) : 0 }
+    func moon(_ t: Theme, _ sec: Double) -> Int { t.moon.isEmpty ? 0 : Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon) }
     // MARK: your screens
     func theme(on key: String) -> Theme? {
         if config.same || key == screen || !config.on { return shown }
@@ -244,8 +244,11 @@ struct MoonView: View {
     let code: Int, place: [Double]
     var body: some View {
         GeometryReader { g in
-            if code > 0, let p = Moon.spot(place, g.size), let i = Moon.image(code) {
-                Image(decorative: i, scale: 1).resizable().interpolation(.high).frame(width: 12 * p.r, height: 12 * p.r).position(x: p.x, y: p.y).opacity(Double(code % 9) / 8)
+            if Moon.dark(code) > 0 { Color(red: 0.02, green: 0.03, blue: 0.09).opacity(0.0375 * Double(Moon.dark(code))) }
+            if code % 9 > 0, let p = Moon.spot(place, g.size), let i = Moon.image(code) {
+                let w = Moon.water(code, place, g.size)
+                Path { q in for s in w.shapes { q.addLines(s); q.closeSubpath() } }.fill(Color(red: 236 / 255, green: 238 / 255, blue: 232 / 255).opacity(w.strength))
+                Image(decorative: i, scale: 1).resizable().interpolation(.high).frame(width: 12 * p.r, height: 12 * p.r).position(x: p.x, y: p.y)
             }
         }
     }

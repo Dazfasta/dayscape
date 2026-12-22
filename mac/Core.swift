@@ -45,8 +45,9 @@ extension Sun {
 }
 
 // MARK: - tonight's moon, where you live
-/// A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up.
-/// The code says how it looks: strength 0–8 + 9 * (lit part 0–40 + 41 * (tilt / 5°)); 0 = nothing to see.
+/// A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up: bright at night,
+/// pale in the daytime. "water": [[x, y, half width], …] are the glints it makes, and a night without a moon is a little darker.
+/// The code says how it looks: strength 0–8 + 9 * (lit part 0–40 + 41 * (tilt / 5° + 72 * (how much darker 0–8, or 9 = in the daytime))).
 enum Moon {
     /// Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
     /// Good to about half a degree: plenty for a wallpaper.
@@ -70,33 +71,57 @@ enum Moon {
     }
     static func ease(_ a: Double, _ b: Double, _ x: Double) -> Double { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
-    private static var nights: [String: Int] = [:]
-    /// Lit part + 41 * tilt, the same all night so it never jumps. nil: nothing to see. (Main thread.)
-    private static func night(_ noon: Date, _ lat: Double, _ lon: Double) -> Int? {
-        let key = "\(noon.timeIntervalSince1970) \(lat) \(lon)"
-        if let n = nights[key] { return n < 0 ? nil : n }
-        var dark: [(lit: Double, tilt: Double)] = []
-        for m in stride(from: 0.0, to: 1440, by: 20) {
-            let w = noon.addingTimeInterval(m * 60), p = position(w, lat, lon)
-            if p.alt > 0, Sun.altitude(w, lat, lon) < -4 { dark.append((p.lit, p.tilt)) }
-        }
-        var n = -1
-        if !dark.isEmpty { let q = dark[dark.count / 2]; if q.lit > 0.02 { n = Int((q.lit * 40).rounded()) + 41 * (Int((q.tilt / 5).rounded()) % 72) } }
-        if nights.count > 30 { nights = [:] }
-        nights[key] = n; return n < 0 ? nil : n
+    private static var ups: [String: Double] = [:]
+    private static func up(_ k: Double, _ lat: Double, _ lon: Double) -> Double {
+        let key = "\(k) \(lat) \(lon)"; if let a = ups[key] { return a }
+        if ups.count > 4000 { ups = [:] }
+        let a = position(Date(timeIntervalSince1970: k * 1200), lat, lon).alt; ups[key] = a; return a
     }
-    /// How it looks 'sec' seconds into the day when the picture is this dark (0–1).
-    static func code(_ day0: Date, _ sec: Double, _ dark: Double, _ lat: Double, _ lon: Double) -> Int {
-        guard dark > 0 else { return 0 }
-        let q = Int((8 * dark * ease(-0.5, 7, position(day0.addingTimeInterval(sec), lat, lon).alt)).rounded())
-        guard q > 0, let n = night(day0.addingTimeInterval(sec < 43200 ? -43200 : 43200), lat, lon) else { return 0 }
-        return q + 9 * n
+    private static var tops: [String: Int] = [:]
+    /// Lit part + 41 * tilt when it stands highest: the same from moonrise to moonset, so it never jumps. (Main thread.)
+    private static func shape(_ t: Date, _ lat: Double, _ lon: Double) -> Int {
+        var k = (t.timeIntervalSince1970 / 1200).rounded(.down); let key = "\(k) \(lat) \(lon)"
+        if let n = tops[key] { return n }
+        while true { let h = up(k, lat, lon); if up(k + 1, lat, lon) > h { k += 1 } else if up(k - 1, lat, lon) > h { k -= 1 } else { break } }
+        let p = position(Date(timeIntervalSince1970: k * 1200), lat, lon), n = Int((p.lit * 40).rounded()) + 41 * (Int((p.tilt / 5).rounded()) % 72)
+        if tops.count > 1000 { tops = [:] }
+        tops[key] = n; return n
+    }
+    /// What it does to the picture 'sec' seconds into the day.
+    static func code(_ day0: Date, _ sec: Double, _ lat: Double, _ lon: Double) -> Int {
+        let t = day0.addingTimeInterval(sec), alt = position(t, lat, lon).alt, high = Sun.altitude(t, lat, lon), n = shape(t, lat, lon), lit = Double(n % 41) / 40
+        if high > -2 {                                       // pale in a light sky; a thin one can't be seen at all
+            let q = Int((8 * ease(2, 14, alt) * ease(0.1, 0.5, lit)).rounded())
+            return q > 0 ? q + 9 * (n + 41 * 72 * 9) : 0
+        }
+        let night = ease(2, 9, -high), q = lit > 0 ? Int((8 * ease(-0.5, 7, alt) * (0.55 + 0.45 * night)).rounded()) : 0
+        let dark = Int((8 * night * (1 - Double(q) / 8 * pow(lit, 0.6))).rounded())
+        return q + 9 * ((q > 0 ? n : 0) + 41 * 72 * dark)
+    }
+    static func isDay(_ code: Int) -> Bool { code / 9 / 41 / 72 == 9 }
+    /// How much darker the land is without moonlight, 0–8.
+    static func dark(_ code: Int) -> Int { isDay(code) ? 0 : code / 9 / 41 / 72 }
+    private static let glint: [(Double, Double)] = [(-1, 0), (-0.3, -1), (0.4, -1), (1, 0), (0.3, 1), (-0.4, 1)]
+    /// Its glints on the water, as corners with y from the top, and how strong they are.
+    static func water(_ code: Int, _ place: [Double], _ size: CGSize) -> (shapes: [[CGPoint]], strength: Double) {
+        guard place.count > 5, code % 9 > 0, !isDay(code) else { return ([], 0) }
+        let w = max(Double(size.width), Double(size.height) * 16 / 9), h = w * 9 / 16, x0 = (Double(size.width) - w) / 2, y0 = (Double(size.height) - h) / 2
+        var all: [[CGPoint]] = []
+        for i in stride(from: 3, to: place.count - 2, by: 3) {
+            let x = x0 + place[i] * w, y = y0 + place[i + 1] * h, a = place[i + 2] * w, t = max(0.0008 * w, a * 0.038)
+            all.append(glint.map { CGPoint(x: x + $0.0 * a, y: y + $0.1 * t) })
+        }
+        return (all, 0.74 * Double(code % 9) / 8 * (0.35 + 0.65 * Double(code / 9 % 41) / 40))
+    }
+    /// The curve that takes the moonlight away but leaves the lamps.
+    static func shade(_ dark: Int) -> [UInt8] {
+        let f = 1 - 0.0375 * Double(dark); return (0..<256).map { let v = Double($0) / 255; return UInt8((255 * v * (f + (1 - f) * v * v)).rounded()) }
     }
 
     private static let seas: [(Double, Double, Double)] = [(-0.32, -0.30, 0.27), (0.18, -0.52, 0.13), (0.36, 0.08, 0.21), (-0.12, 0.40, 0.17), (-0.58, 0.22, 0.12), (0.42, 0.52, 0.10), (0.02, -0.08, 0.09)]
     /// Where it goes when the whole picture (16:9) fills 'size' and what sticks out is cut away evenly. y from the top. nil: no room.
     static func spot(_ place: [Double], _ size: CGSize) -> (x: Double, y: Double, r: Double)? {
-        guard place.count == 3, size.width > 0, size.height > 0 else { return nil }
+        guard place.count >= 3, size.width > 0, size.height > 0 else { return nil }
         let w = max(Double(size.width), Double(size.height) * 16 / 9), h = w * 9 / 16, r = place[2] * w
         let x = (Double(size.width) - w) / 2 + place[0] * w, y = (Double(size.height) - h) / 2 + place[1] * h
         let low = max(0, 1.3 * r - y)                        // a very wide screen cuts the top away: a little lower then
@@ -104,32 +129,33 @@ enum Moon {
     }
     /// Draws it at full strength times 'q', with y counted from the bottom like everything in Core Graphics.
     static func draw(_ c: CGContext, _ code: Int, _ cx: Double, _ cy: Double, _ r: Double, _ q: Double) {
-        let n = code / 9, lit = Double(n % 41) / 40, tilt = Double(n / 41) * 5 * .pi / 180, space = CGColorSpaceCreateDeviceRGB()
+        let n = code / 9, lit = Double(n % 41) / 40, tilt = Double(n / 41 % 72) * 5 * .pi / 180, day = isDay(code), space = CGColorSpaceCreateDeviceRGB()
         let rgb = { (r: Double, g: Double, b: Double, a: Double) -> CGColor in CGColor(colorSpace: space, components: [r / 255, g / 255, b / 255, a].map { CGFloat($0) })! }
         let mid = CGPoint(x: cx, y: cy), k = 40, disc = { (x: Double, y: Double, r: Double) -> CGRect in CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r) }
         var colors: [CGColor] = [], at: [CGFloat] = []       // its light on the sky
         for i in 0...k {
-            let f = Double(i) / Double(k), a = 0.42 * (0.25 + 0.75 * lit) * q * pow(1 - ease(0.7, 5.8, f * 5.8), 2)
+            let f = Double(i) / Double(k), a = 0.42 * (0.25 + 0.75 * lit) * q * q * pow(1 - ease(0.7, 5.8, f * 5.8), 2)
             colors.append(rgb(150, 178, 235, a)); at.append(CGFloat(f))
         }
-        if let g = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: at) { c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: CGFloat(5.8 * r), options: []) }
-        c.setFillColor(rgb(58, 70, 104, 0.49 * q)); c.fillEllipse(in: disc(cx, cy, r))       // the dark part: just a hint
+        if !day, let g = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: at) { c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: CGFloat(5.8 * r), options: []) }
+        if !day { c.setFillColor(rgb(58, 70, 104, 0.49 * q * q)); c.fillEllipse(in: disc(cx, cy, r)) }     // the dark part: just a hint
         let rx = -sin(tilt), ry = cos(tilt)                   // towards the lit side
         let point = { (u: Double, v: Double) -> CGPoint in CGPoint(x: cx + r * (u * rx + v * ry), y: cy + r * (u * ry - v * rx)) }
         var edge: [CGPoint] = []                              // along the rim, then back where day meets night on it
         for d in stride(from: -90.0, through: 90, by: 3) { edge.append(point(cos(d * .pi / 180), sin(d * .pi / 180))) }
         for d in stride(from: 87.0, through: -87, by: -3) { edge.append(point((1 - 2 * lit) * cos(d * .pi / 180), sin(d * .pi / 180))) }
-        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q)); c.beginTransparencyLayer(auxiliaryInfo: nil)
-        c.setFillColor(rgb(244, 242, 228, 1)); c.fill(disc(cx, cy, r + 2))
-        c.setFillColor(rgb(222, 220, 210, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
+        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q * (day ? 0.62 : 1))); c.beginTransparencyLayer(auxiliaryInfo: nil)
+        if day { c.setBlendMode(.copy) }                      // the sky shines through its seas
+        c.setFillColor(day ? rgb(250, 251, 252, 1) : rgb(244, 242, 228, 1)); c.fill(disc(cx, cy, r + 2))
+        c.setFillColor(day ? rgb(250, 251, 252, 0.69) : rgb(222, 220, 210, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
         c.endTransparencyLayer(); c.restoreGState()
     }
     private static var art: [Int: CGImage] = [:]
     /// The moon alone, for the window: 12 × 12 of its radii, transparent around.
     static func image(_ code: Int) -> CGImage? {
-        let n = code / 9; if let i = art[n] { return i }
+        let n = code; if let i = art[n] { return i }
         guard let c = CGContext(data: nil, width: 480, height: 480, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        draw(c, code, 240, 240, 40, 1); if art.count > 8 { art = [:] }
+        draw(c, code, 240, 240, 40, Double(code % 9) / 8); if art.count > 16 { art = [:] }
         art[n] = c.makeImage(); return art[n]
     }
 }
@@ -167,7 +193,7 @@ struct Theme: Identifiable, Equatable {
         guard n > 0, n < 1000, (0..<n).allSatisfy({ FileManager.default.fileExists(atPath: dir.appendingPathComponent("img-\($0).jpg").path) }) else { return nil }
         let made = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
         return Theme(id: dir.lastPathComponent, name: name, entries: e, dir: dir, kind: kind, plan: plan, count: n, edition: j["edition"] as? Int ?? 1,
-                     source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" ? j["moon"] as? [Double] ?? [] : [])
+                     source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" && (j["moon"] as? [Double])?.count == 3 ? j["moon"] as! [Double] + (j["water"] as? [[Double]] ?? []).filter { $0.count == 3 }.flatMap { $0 } : [])
     }
     static func valid(_ s: String) -> Bool {
         if s.hasPrefix("d0:") || s.hasPrefix("d1:") { return Double(s.dropFirst(3)) != nil }
@@ -280,11 +306,6 @@ struct Theme: Identifiable, Equatable {
             if i != k || n == 2, until < T / 2 { return (p.pic, q.pic, 0.5 - until / T, T) }
         }
         return (a.pic, a.pic, 0, 0)
-    }
-    /// How dark it is in what is shown, 0–1: the moon comes and goes with it.
-    func dark(_ q: (a: Int, b: Int, f: Double, long: Double)) -> Double {
-        let one = { (i: Int) -> Double in let p = self.entries[i]; return p.hasPrefix("n") ? 1 : p.hasPrefix("d") ? 0 : Moon.ease(2, 9, -(Double(p.dropFirst()) ?? 0)) }
-        return (1 - q.f) * one(q.a) + q.f * one(q.b)
     }
     /// A few pictures that tell the whole day: [(second it is on, picture)]
     func keys(_ ms: [(at: Double, pic: Int)]) -> [(at: Double, pic: Int)] {
@@ -511,7 +532,16 @@ enum Fit {
                   let c = CGContext(data: nil, width: x.width, height: x.height, bitsPerComponent: 8, bytesPerRow: 0,
                                     space: x.colorSpace?.model == .rgb ? x.colorSpace! : CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
             let size = CGSize(width: x.width, height: x.height); c.draw(x, in: CGRect(origin: .zero, size: size))
-            if let p = Moon.spot(place, size) { Moon.draw(c, code, p.x, Double(x.height) - p.y, p.r, Double(code % 9) / 8) }
+            if Moon.dark(code) > 0, let d = c.data {
+                let p = d.assumingMemoryBound(to: UInt8.self), row = c.bytesPerRow, w = x.width
+                Moon.shade(Moon.dark(code)).withUnsafeBufferPointer { l in
+                    for y in 0..<x.height { var o = y * row; for _ in 0..<w { p[o] = l[Int(p[o])]; p[o + 1] = l[Int(p[o + 1])]; p[o + 2] = l[Int(p[o + 2])]; o += 4 } }
+                }
+            }
+            if code % 9 > 0, let p = Moon.spot(place, size) {
+                let w = Moon.water(code, place, size); c.setFillColor(CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: [236 / 255, 238 / 255, 232 / 255, CGFloat(w.strength)])!)
+                for s in w.shapes { c.addLines(between: s.map { CGPoint(x: $0.x, y: size.height - $0.y) }); c.closePath(); c.fillPath() }
+                Moon.draw(c, code, p.x, Double(x.height) - p.y, p.r, Double(code % 9) / 8) }
             return c.makeImage().map { jpg($0, dst, 0.93) } ?? false
         }
     }
@@ -586,9 +616,9 @@ final class Engine {
 
     /// What a landscape shows at a time: one picture, or some steps on the way to the next one.
     struct Look: Equatable { var a: Int, b: Int, step: Int, of: Int, moon = 0 }
-    /// 'sky' gives the moon's look for (seconds into the day, how dark the picture is).
-    static func look(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ at: Double, _ slow: Double, _ sky: ((Double, Double) -> Int)? = nil) -> Look {
-        let q = t.blend(ms, at.truncatingRemainder(dividingBy: 86400), slow), moon = t.moon.count == 3 ? sky?(at, t.dark(q)) ?? 0 : 0
+    /// 'sky' gives the moon's look so many seconds into the day.
+    static func look(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ at: Double, _ slow: Double, _ sky: ((Double) -> Int)? = nil) -> Look {
+        let q = t.blend(ms, at.truncatingRemainder(dividingBy: 86400), slow), moon = t.moon.isEmpty ? 0 : sky?(at) ?? 0
         var l = plain(t, q, slow); l.moon = moon; return l
     }
     private static func plain(_ t: Theme, _ q: (a: Int, b: Int, f: Double, long: Double), _ slow: Double) -> Look {
@@ -596,7 +626,7 @@ final class Engine {
         return k == 0 ? Look(a: q.a, b: q.a, step: 0, of: 1) : k >= n ? Look(a: q.b, b: q.b, step: 0, of: 1) : Look(a: q.a, b: q.b, step: k, of: n)
     }
     /// The look now, and how many seconds until it changes (an hour at most).
-    static func lookNow(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ sec: Double, _ slow: Double, _ sky: ((Double, Double) -> Int)? = nil) -> (look: Look, left: Double) {
+    static func lookNow(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ sec: Double, _ slow: Double, _ sky: ((Double) -> Int)? = nil) -> (look: Look, left: Double) {
         let now = look(t, ms, sec, slow, sky)
         for d in stride(from: 10.0, to: 3600, by: 10) where look(t, ms, sec + d, slow, sky) != now { return (now, d) }
         return (now, 3600)
@@ -620,7 +650,7 @@ final class Engine {
             guard let id = Self.themeID(c, s.key), let t = theme(id) else { continue }
             let hit: (look: Look, left: Double)
             if let h = (c.held ?? [:])[c.same ? "*" : s.key], h.theme == id, (0..<t.count).contains(h.pic) { hit = (Look(a: h.pic, b: h.pic, step: 0, of: 1), 3600) }
-            else { hit = cache[id] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { Moon.code(day0, $0, $1, place.lat, place.lon) }; cache[id] = hit }
+            else { hit = cache[id] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { Moon.code(day0, $0, place.lat, place.lon) }; cache[id] = hit }
             let have = NSWorkspace.shared.desktopImageURL(for: s)
             if let h = have, before[s.key] == nil, !h.path.hasPrefix(Store.dir.path) { before[s.key] = h.path }
             var px = s.convertRectToBacking(NSRect(origin: .zero, size: s.frame.size)).size

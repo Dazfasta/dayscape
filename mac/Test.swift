@@ -117,17 +117,21 @@ func proof() {
 func moonproof() {
     let day0 = Calendar.current.startOfDay(for: Date()), lat = 59.33, lon = 18.07, out = URL(fileURLWithPath: CommandLine.arguments[2])
     for (n, s) in [("fullmåne 24 dec 01:28", 1_798_075_680.0), ("förmörkelse 12 aug 17:46", 1_786_556_760), ("halvmåne 26 jan 04:47", 1_769_402_820)] { print(n, Moon.position(Date(timeIntervalSince1970: s), lat, lon)) }
-    for t in Store.allThemes() where t.moon.count == 3 {
-        let ms = t.moments(day0, lat, lon), sky = { (x: Double, d: Double) -> Int in Moon.code(day0, x, d, lat, lon) }
+    for l in (try? String(contentsOf: out.appendingPathComponent("in.txt")))?.split(separator: "\n") ?? [] {      // the same answers as on Linux: second, lat, lon
+        let f = l.split(separator: " ").map { Double($0)! }; print("kod", Moon.code(Date(timeIntervalSince1970: f[0]), 0, f[1], f[2]))
+    }
+    for t in Store.allThemes() where !t.moon.isEmpty {
+        let ms = t.moments(day0, lat, lon), sky = { (x: Double) -> Int in Moon.code(day0, x, lat, lon) }
         var sec = 0.0, n = 0, bad = 0, prev = Engine.look(t, ms, 0, 3600, sky)
-        while sec < 86400 { let r = Engine.lookNow(t, ms, sec, 3600, sky); if abs(r.look.moon % 9 - prev.moon % 9) > 1 || (r.look.moon > 0 && prev.moon > 0 && r.look.moon / 9 != prev.moon / 9) { bad += 1 }; prev = r.look; n += 1; sec += r.left }
+        while sec < 86400 { let r = Engine.lookNow(t, ms, sec, 3600, sky); if Moon.isDay(r.look.moon) == Moon.isDay(prev.moon), abs(r.look.moon % 9 - prev.moon % 9) > 1 { bad += 1 }; prev = r.look; n += 1; sec += r.left }
         print(bad == 0 ? "OK  " : "FEL ", t.id, "byten", n, "hopp", bad)
-        for (k, code) in [8 + 9 * 40, 8 + 9 * (11 + 41 * 48), 4 + 9 * (28 + 41 * 20)].enumerated() {
+        let pics = [t.noonAndNight.1, t.noonAndNight.1, t.noonAndNight.1, t.noonAndNight.0]
+        for (k, code) in [8 + 9 * 40, 8 + 9 * (11 + 41 * (48 + 72 * 4)), 9 * 41 * 72 * 8, 8 + 9 * (24 + 41 * (20 + 72 * 9))].enumerated() {
             let a = out.appendingPathComponent("\(t.id)-a.jpg"), b = out.appendingPathComponent("\(t.id)-\(k).jpg")
-            _ = Fit.make(t.image(t.noonAndNight.1), a, CGSize(width: 1440, height: k == 2 ? 932 : 810)); print(Fit.moon(a, code, t.moon, b)); try? FileManager.default.removeItem(at: a)
+            _ = Fit.make(t.image(pics[k]), a, CGSize(width: 1440, height: 810)); print(Fit.moon(a, code, t.moon, b)); try? FileManager.default.removeItem(at: a)
         }
     }
-    let t0 = Date(); if let t = Store.allThemes().first(where: { $0.moon.count == 3 }) { let ms = t.moments(day0, lat, lon); for _ in 0..<10 { _ = Engine.lookNow(t, ms, 80000, 3600) { Moon.code(day0, $0, $1, lat, lon) } } }
+    let t0 = Date(); if let t = Store.allThemes().first(where: { !$0.moon.isEmpty }) { let ms = t.moments(day0, lat, lon); for _ in 0..<10 { _ = Engine.lookNow(t, ms, 80000, 3600) { Moon.code(day0, $0, lat, lon) } } }
     print("räknetid", Int(Date().timeIntervalSince(t0) * 100), "ms")
 }
 /// The real thing: how long from a click until the new wallpaper starts to show, and until macOS has it. Puts the old one back.
