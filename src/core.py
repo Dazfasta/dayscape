@@ -1065,7 +1065,7 @@ def timeline(c, scr, day0):
         when = day0 + timedelta(minutes=m)
         # one and the same night on both sides of midnight: before noon the end is yesterday's, after noon the start is tomorrow's
         sky = when + timedelta(days=1 if late and m < 600 else -1 if not late and m >= 1320 else 0)
-        extra = MOON * moon_code(sky, loc["lat"], loc["lon"]) if any(t.get("moon") for t in ts) else 0
+        extra = MOON * moon_code(sky, loc["lat"], loc["lon"]) if c.get("moon", True) and any(t.get("moon") for t in ts) else 0
         key = tuple((t["id"], h[1] if h else pick(t, when, loc, times) + (extra if t.get("moon") else 0))
                     for t, h in zip(ts, held))
         if not segs or segs[-1][1] != key:

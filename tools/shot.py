@@ -60,5 +60,6 @@ def run(a):
 
 
 A = app.App()
+A.set_flags(A.get_flags() | app.Gio.ApplicationFlags.NON_UNIQUE)     # never talks to a Dayscape that is already open
 A.connect("activate", lambda a: GLib.idle_add(run, a))
 A.run([])

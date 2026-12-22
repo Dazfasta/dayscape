@@ -714,6 +714,8 @@ namespace Dayscape
     /// number + 1000 * (strength 0–4 + 5 * (lit part 0–40 + 41 * (tilt / 5° + 72 * (how much darker 0–4, or 5 = in the daytime)))).</summary>
     static class Moon
     {
+        /// <summary>The switch in Settings.</summary>
+        public static bool On = true;
         /// <summary>Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
         /// Good to about half a degree – plenty for a wallpaper.</summary>
         public static void Position(DateTime utc, double lat, double lon, out double alt, out double lit, out double tilt)
@@ -752,6 +754,7 @@ namespace Dayscape
         /// <summary>What the moon does to the picture just then, 0 = nothing. Its shape is taken when it stands highest: the same from moonrise to moonset, so it never jumps.</summary>
         public static int Code(DateTime when, double lat, double lon)
         {
+            if (!On) return 0;
             double alt, lit, tilt, x; var utc = when.ToUniversalTime();
             Position(utc, lat, lon, out alt, out lit, out tilt);
             long k = (long)Math.Floor((utc - Epoch).TotalSeconds / 1200);
@@ -1627,13 +1630,14 @@ namespace Dayscape
             if (scroll >= 0) win.BeginInvoke((Action)(() => win.OpenSettings(scroll)));
         }
 
-        public bool Opt(string k) { return Store.Str(C, k, k == "tray" ? "True" : "False") == "True"; }
+        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" ? "True" : "False") == "True"; }
 
         /// <summary>A setting was changed: save it and let it show at once.</summary>
         public void SetOpt(string k, object v)
         {
             C[k] = v is bool ? ((bool)v ? "True" : "False") : v;
             if (k == "tray") tray.Visible = Opt("tray");
+            if (k == "moon") Moon.On = Opt("moon");
             if (k == "dark_night" && !Opt(k)) GiveBackStyle();
             if (k == "accent") Accent(On && Opt(k));
             if (k == "lockscreen" && !Opt(k)) GiveBackLock();
@@ -2022,7 +2026,7 @@ namespace Dayscape
 
         public Plan PlanFor(Theme t, DateTime day0)
         {
-            var p = Place();
+            var p = Place(); Moon.On = Opt("moon");
             return Plan.Make(t, p.Lat, p.Lon, day0);
         }
 
@@ -2578,7 +2582,7 @@ namespace Dayscape
                     TextRenderer.DrawText(g, "\uE896", fi, new Rectangle(Pill.X + 12, Pill.Y, 16, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     TextRenderer.DrawText(g, txt, f, new Rectangle(Pill.X + 32, Pill.Y, tw + 4, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
-            string label = IsAdd ? T.R("Add theme") : Item != null ? Item.Name : Theme.Title;
+            string label = IsAdd ? "" : Item != null ? Item.Name : Theme.Title;
             if (Item != null && Coming < 0)
             {
                 // download mark on the picture and the size next to the name
@@ -2609,7 +2613,7 @@ namespace Dayscape
         public Image Pic;
         Bitmap fit, was; Glide glide;
         /// <summary>Takes over the picture that stood in this place, until its own is here and fades in.</summary>
-        public void Follow(Thumb t) { if (t == null || t.IsAdd || IsAdd) return; was = t.fit ?? t.was; if (t.fit != null) t.fit = null; else t.was = null; }
+        public void Follow(Thumb t) { if (t == null) return; was = t.fit ?? t.was; if (t.fit != null) t.fit = null; else t.was = null; }
         public void Come(Image im) { Pic = im; if (was != null) { glide = new Glide(this, () => { if (was != null) was.Dispose(); was = null; }); glide.Start(); } Invalidate(); }
         protected override void Dispose(bool disposing)
         {
@@ -2618,7 +2622,7 @@ namespace Dayscape
         }
         public string When = "";
         public int Index, Start;
-        public bool Current, Kept, IsAdd;
+        public bool Current, Kept;
         public Thumb() { DoubleBuffered = true; Size = new Size(124, 90); Cursor = Cursors.Hand; Margin = new Padding(3, 0, 3, 0); }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -2635,12 +2639,7 @@ namespace Dayscape
                     if (fit == null || fit.Width != r.Width) { if (fit != null) fit.Dispose(); fit = Pics.Cover(Pic, r.Width, r.Height); }
                     Pics.Paint(g, fit, r.Location, path, was != null && glide != null ? glide.F : 1);
                 }
-                else if (!IsAdd && was == null) using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
-                if (IsAdd)
-                {
-                    using (var pen = new Pen(Fluent.Sub) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, path);
-                    using (var f = Fluent.Icons(15f)) TextRenderer.DrawText(g, Fluent.Add, f, r, Fluent.Sub, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                }
+                else if (was == null) using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
                 if (Current) using (var pen = new Pen(Fluent.Accent, 3)) g.DrawPath(pen, path);
             }
             string label = When + (Kept ? "  ✓" : "");                 // ✓ = kept all day
@@ -2719,7 +2718,7 @@ namespace Dayscape
             title.Text = "Dayscape"; title.Font = Fluent.Strong(16f); title.AutoSize = true;
             settings.Size = new Size(36, 36);
             settings.Click += (s, a_) => OpenSettings();
-            tip.SetToolTip(settings, T.R("Settings"));
+            tip.SetToolTip(settings, T.R("Your city, the moon, transitions, lock screen, language and more"));
 
             donate.Text = T.R("Donate"); donate.Height = 36; donate.Fit(); donate.Visible = Engine.DonateUrl != "";
             donate.Click += (s, a_) => { try { Process.Start(Engine.DonateUrl); } catch { } };
@@ -2903,9 +2902,9 @@ namespace Dayscape
             add.Click += (s, a) => AddTheme();
             tip.SetToolTip(add, T.R("Add your own pictures, a wallpaper from a Mac (.heic) or a theme (.ddw, .zip)"));
             Put("My pictures", add);
-            foreach (var g in groups.OrderBy(x => { int i = Array.IndexOf(Gallery.Order, x.Key); return i < 0 ? 99 : i; }).ThenBy(x => x.Key))
+            foreach (var g in groups.OrderBy(x => { int i = Array.IndexOf(Gallery.Order, x.Key); return x.Key == "My pictures" ? 100 : i < 0 ? 99 : i; }).ThenBy(x => x.Key))
             {
-                var h = new Label { Text = (g.Key == "Dayscape Originals" ? g.Key + " 2026" : T.R(g.Key)), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
+                var h = new Label { Text = (g.Key == "Dayscape Originals" ? g.Key + " 2026" : T.R(g.Key == "My pictures" ? "Add Picture" : g.Key)), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
                 if (g.Key == "Dayscape Originals") tip.SetToolTip(h, T.R("Made by Dayscape with AI, for every time of day"));
                 cards.Controls.Add(h);
                 cards.Controls.AddRange(g.Value.ToArray());
@@ -2949,6 +2948,7 @@ namespace Dayscape
             if (!m.Alone) cm.Items.Add(T.R("Same on all screens"), null, (s, a) => { string mode; var t = en.On ? en.ThemeOn(m.Id, out mode) : selected; if (t == null) return; on = null; en.Use(t); following = true; Select(t); Sync(); });
             cm.Items.Add(new ToolStripSeparator());
             cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
+            cm.Items.Add(T.R(en.Opt("moon") ? "Hide the moon" : "Show the moon"), null, (s, a) => en.SetOpt("moon", !en.Opt("moon")));
             FMenu.Style(cm);
             cm.Closed += (s, a) => BeginInvoke((Action)cm.Dispose);
             cm.Show(preview, at);
@@ -3075,7 +3075,6 @@ namespace Dayscape
                 double best = 1e9; int k = 0;
                 foreach (Thumb th in strip.Controls)
                 {
-                    if (th.IsAdd) continue;
                     double away = Math.Abs(th.Start - sec); away = Math.Min(away, 86400 - away);
                     if (away < best) { best = away; curSeg = k; }
                     k++;
@@ -3084,7 +3083,6 @@ namespace Dayscape
             bool keptHere = en.On && cur != null && cur.Id == selected.Id && mode.StartsWith("pic:");
             foreach (Thumb th in strip.Controls)
             {
-                if (th.IsAdd) continue;
                 int keptPic = keptHere ? Engine.Fixed(selected, mode) : -1;
                 bool c = keptHere && live ? th.Index == keptPic : th.Tag is int && (int)th.Tag == curSeg;
                 bool k = keptHere && th.Index == keptPic;
@@ -3094,7 +3092,7 @@ namespace Dayscape
             preview.Change(() => PutAll(sec, a, b, f));
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
-            preview.SmallText = playing != null ? T.R("Playing your day") : following ? T.R("Now") : T.R("Preview");
+            preview.SmallText = playing != null ? T.R("Playing your day") : T.R(Light(sec));
             preview.Invalidate();
             if (!live) preview.Update();                        // right now, also while the slider is moving
             bool sun = selPlan.Rise >= 0 && selPlan.Set >= 0;
@@ -3103,7 +3101,14 @@ namespace Dayscape
             if (sunLbl.Visible == sun) { sunLbl.Visible = !sun; sunLbl.BringToFront(); }
         }
 
-        /// <summary>Thumbnails a little smaller when there are many, so the whole day and the + fit without scrolling.</summary>
+        /// <summary>What the light is like at that time of day, in plain words.</summary>
+        string Light(double sec)
+        {
+            var p = en.Place(); double alt = Sun.Altitude(DateTime.Today.AddSeconds(sec), p.Lat, p.Lon);
+            return alt > 6 ? "Daylight" : alt > -1 ? "Golden hour" : alt > -12 ? "Twilight" : "Night";
+        }
+
+        /// <summary>Thumbnails a little smaller when there are many, so the whole day fits without scrolling.</summary>
         void FitStrip()
         {
             int n = Math.Max(1, strip.Controls.Count), w = Math.Max(84, Math.Min(124, strip.ClientSize.Width / n - 6));
@@ -3141,14 +3146,10 @@ namespace Dayscape
                 if (i < gone.Count) th.Follow(gone[i] as Thumb);
                 strip.Controls.Add(th);
             }
-            var plus = new Thumb { IsAdd = true, When = T.R("Your own"), Index = -1, Tag = null };
-            plus.Click += (s_, a_) => { var f = PhotosForm.Choose(this); if (f != null) AddFiles(f); };
-            tip.SetToolTip(plus, T.R("Make a theme of your own pictures – click, or drop them here"));
-            strip.Controls.Add(plus);
             FitStrip();
             strip.ResumeLayout();
             foreach (var c in gone) c.Dispose();
-            var wait = strip.Controls.Cast<Thumb>().Where(x => !x.IsAdd).ToList();
+            var wait = strip.Controls.Cast<Thumb>().ToList();
             var of = selected; var ui = SynchronizationContext.Current;
             ThreadPool.QueueUserWorkItem(_ =>                        // the pictures come one by one, the window never waits
             {
@@ -3455,6 +3456,7 @@ namespace Dayscape
             var fades = new[] { "slow", "medium", "quick" };
             Choice(T.R("Transitions"), T.R("How long one picture takes to fade into the next"), T.R("How long the pictures blend into each other"),
                    new[] { T.R("Slow (1 hour)"), T.R("Medium (20 min)"), T.R("Quick") }, Array.IndexOf(fades, Store.Str(en.C, "fade", "slow")), i => en.SetOpt("fade", fades[i]));
+            Switch("moon", T.R("The real moon"), T.R("In your landscape when it is up where you live, with tonight's shape"));
             Switch("tray", T.R("Icon by the clock"), T.R("Right-click it for Day, Night or Dynamic"));
             var auto = new FToggle { Checked = Store.Autostart };
             string atext = T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun");
@@ -3489,14 +3491,14 @@ namespace Dayscape
 
             Head(T.R("Appearance"));
             var styles = new[] { "system", "light", "dark" };
-            Choice(T.R("Style"), "", "", new[] { T.R("Follow system"), T.R("Light"), T.R("Dark") }, Array.IndexOf(styles, Store.Str(en.C, "style", "system")), i =>
+            Choice(T.R("Style"), "", T.R("Light or dark look for this window"), new[] { T.R("Follow system"), T.R("Light"), T.R("Dark") }, Array.IndexOf(styles, Store.Str(en.C, "style", "system")), i =>
             {
                 en.C["style"] = Fluent.Style = styles[i]; Store.Save(en.C);
                 bool was = Fluent.Dark; Fluent.Load();
                 if (was != Fluent.Dark) Reload();
             });
             var codes = new[] { "system", "en", "de", "es", "fr", "pl", "pt", "ru", "sv" };
-            Choice(T.R("Language"), "", "", new[] { T.R("Follow system"), "English", "Deutsch", "Español", "Français", "Polski", "Português", "Русский", "Svenska" },
+            Choice(T.R("Language"), "", T.R("The language of this app and its icon by the clock"), new[] { T.R("Follow system"), "English", "Deutsch", "Español", "Français", "Polski", "Português", "Русский", "Svenska" },
                    Array.IndexOf(codes, Store.Str(en.C, "language", "system")), i => { en.C["language"] = codes[i]; Store.Save(en.C); T.Set(codes[i]); Reload(); });
             About();
             box.Controls.Add(new Label { Bounds = new Rectangle(0, y, 1, 16) });
@@ -3513,7 +3515,7 @@ namespace Dayscape
             both.Controls.Add(field); both.Controls.Add(find);
             var row = Row(T.R("Location"), "", both, T.R("Sunrise and sunset are worked out for this place"));
             tip.SetToolTip(field.Box, T.R("Type your city – the sun is calculated for that place"));
-            tip.SetToolTip(find, T.R("Find my location"));
+            tip.SetToolTip(find, T.R("Finds where you are, so the sun and moon rise at the right time"));
             var b = field.Box;
             b.AutoCompleteMode = AutoCompleteMode.SuggestAppend; b.AutoCompleteSource = AutoCompleteSource.CustomSource;
             var src = new AutoCompleteStringCollection(); src.AddRange(Cities.All.Select(c => c.ToString()).ToArray());

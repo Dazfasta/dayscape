@@ -37,6 +37,7 @@ extension Model {
         if pick == config.theme, ids.count > 1 { pick = ids[(d + 1) % ids.count] }
         var c = config; c.day = d; c.theme = pick; c.same = true; c.screens = [:]; c.held = nil; config = c; preview = pick
     }
+    func showMoon(_ on: Bool) { config.noMoon = on ? nil : true; engine.update() }
     func shuffle(_ on: Bool) { stopPlay(); config.day = nil; config.shuffle = on ? true : nil; engine.update(); if on { at = Model.nowSeconds() } }
 
     // dark at night, light by day
@@ -225,7 +226,7 @@ struct Gear: View {
     @ObservedObject var m: Model
     var body: some View {
         Button { m.message = ""; m.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.callout).foregroundColor(.white).frame(width: 30, height: 30).background(.black.opacity(0.4), in: Circle()) }
-            .buttonStyle(.plain).help(T.r("Settings")).accessibilityLabel(T.r("Settings"))
+            .buttonStyle(.plain).help(T.r("Your city, the moon, transitions, lock screen, language and more")).accessibilityLabel(T.r("Settings"))
     }
 }
 struct NewPictures: View {
@@ -246,11 +247,11 @@ struct AddCard: View {
                     if let a = m.adding { VStack(spacing: 8) { Text("\(Int(a.at * 100)) %").font(.title.bold()).monospacedDigit(); ProgressView(value: a.at).padding(.horizontal, 30) } }
                     else { Image(systemName: "plus").font(.system(size: 28, weight: .medium)).foregroundColor(.secondary) }
                 }
-            Text(m.adding?.name ?? T.r("Add your own")).lineLimit(1)
+            Text(m.adding?.name ?? " ").lineLimit(1)
         }
         .contentShape(Rectangle()).onTapGesture { if m.adding == nil { m.askForPictures() } }
         .help(T.r("A .heic from macOS, a .ddw theme, several photos of one place, or a single photo") + "\n" + T.r("You can also drop them on the window"))
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: .ignore).accessibilityLabel(T.r("Add Picture")).accessibilityAddTraits(.isButton)
     }
 }
 
@@ -311,6 +312,8 @@ struct Settings: View {
                     Line(T.r("Transitions"), T.r("How long one picture takes to fade into the next")) {
                         choice(m.config.fade ?? 3600, [(3600, T.r("Slow (1 hour)")), (1200, T.r("Medium (20 min)")), (0, T.r("Quick"))]) { m.config.fade = $0 == 3600 ? nil : $0; m.engine.update() }
                     }
+                    Line(T.r("The real moon"), T.r("In your landscape when it is up where you live, with tonight's shape")) { flag(m.config.noMoon != true) { m.showMoon($0) } }
+                        .help(T.r("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
                     Line(T.r("New landscape every day"), T.r("Picks one of yours each morning")) { flag(m.config.shuffle == true) { m.shuffle($0) } }
                     Line(T.r("Picture size"), T.r("Same as your screens is sharpest and lightest")) {
                         choice(m.config.size ?? 0, [(0, T.r("Same as my screens")), (1080, "1080p"), (1440, "1440p"), (2160, "4K"), (2880, "5K"), (-1, T.r("As big as they come"))]) { m.config.size = $0 == 0 ? nil : $0; m.engine.update() }
@@ -328,8 +331,8 @@ struct Settings: View {
                     Line(T.r("Icon in the menu bar"), T.r("Without it, open Dayscape from Applications")) { flag(m.config.hideIcon != true) { m.config.hideIcon = $0 ? nil : true; m.changed() } }
                 }
                 Section(T.r("Appearance")) {
-                    Line(T.r("Style")) { choice(m.config.style ?? "", [("", T.r("Follow system")), ("light", T.r("Light")), ("dark", T.r("Dark"))]) { m.config.style = $0.isEmpty ? nil : $0; m.look() } }
-                    Line(T.r("Language")) { choice(m.config.language ?? "", [("", T.r("Follow system"))] + T.names.map { ($0.0, $0.1) }) { l in T.set(l.isEmpty ? nil : l); m.config.language = l.isEmpty ? nil : l } }
+                    Line(T.r("Style"), T.r("Light or dark look for this window")) { choice(m.config.style ?? "", [("", T.r("Follow system")), ("light", T.r("Light")), ("dark", T.r("Dark"))]) { m.config.style = $0.isEmpty ? nil : $0; m.look() } }
+                    Line(T.r("Language"), T.r("The language of this app and its icon")) { choice(m.config.language ?? "", [("", T.r("Follow system"))] + T.names.map { ($0.0, $0.1) }) { l in T.set(l.isEmpty ? nil : l); m.config.language = l.isEmpty ? nil : l } }
                 }
                 Section {
                     Line(T.r("Space used"), T.r("Right-click a landscape to remove it")) { Text(n.used).foregroundColor(.secondary) }
@@ -407,7 +410,7 @@ struct OwnSheet: View {
                         Text(p.url.lastPathComponent).lineLimit(1).truncationMode(.middle); Spacer()
                         if n.times { TextField("07:30", text: $p.time).textFieldStyle(.roundedBorder).frame(width: 66).multilineTextAlignment(.center) }
                         else { Text([T.r("Sunrise"), T.r("Day"), T.r("Sunset"), T.r("Night")][Own.part(n.items.firstIndex { $0.id == p.id } ?? 0, n.items.count)]).foregroundColor(.secondary) }
-                        Button { n.items.removeAll { $0.id == p.id } } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary) }.buttonStyle(.plain).disabled(n.items.count < 3).help(T.r("Remove"))
+                        Button { n.items.removeAll { $0.id == p.id } } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary) }.buttonStyle(.plain).disabled(n.items.count < 3).help(T.r("Leave this picture out"))
                     }.padding(.vertical, 3)
                 }.onMove { n.items.move(fromOffsets: $0, toOffset: $1) }
             }.frame(height: 320)

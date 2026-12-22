@@ -297,7 +297,7 @@ class Window(Adw.ApplicationWindow):
                            tooltip_text=_("Dayscape is free – a small gift keeps it going"))
             top.append(d)
         hb.set_title_widget(top)
-        add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a dynamic wallpaper"))
+        add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a wallpaper file or your own photos"))
         m = Gio.Menu()
         m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
         m.append(_("Your own photos…"), "win.add-photos")
@@ -307,16 +307,18 @@ class Window(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(_("Feedback"), "win.report")
         menu.append(_("About Dayscape"), "win.about")
-        hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
+        hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Tell us what you think, or read about Dayscape")))
         self.use = Gtk.Button(label=_("Use as wallpaper"), css_classes=["suggested-action"],
                               tooltip_text=_("Make this your wallpaper. It keeps following the sun, even after a restart."))
         self.use.connect("clicked", lambda *_a: self.activate_dayscape())
         hb.pack_end(self.use)
         tv.add_top_bar(hb)
         self.banner = Adw.Banner(button_label=_("Add"))
+        self.banner.set_tooltip_text(_("Adds the dynamic wallpapers already on this computer"))
         self.banner.connect("button-clicked", lambda b: (b.set_revealed(False), self.import_paths(self._new)))
         tv.add_top_bar(self.banner)
         self.upd_banner = Adw.Banner(button_label=_("Update"))
+        self.upd_banner.set_tooltip_text(_("Downloads and installs the new version. Your themes and settings are kept."))
         self.upd_banner.connect("button-clicked", lambda *_a: self.start_update())
         tv.add_top_bar(self.upd_banner)
         threading.Thread(target=lambda: GLib.idle_add(self.show_update, updater.newer_version(core.VERSION)),
@@ -337,6 +339,11 @@ class Window(Adw.ApplicationWindow):
         tv.set_content(self.stack)
         self.stack.add_named(self.build_main(), "main")
         self.switcher.set_stack(self.view)
+        tabs, tips = self.switcher.get_first_child(), [_("Your landscapes, and how your day looks"), _("Your city, the moon, transitions, lock screen, language and more")]
+        for tip in tips:
+            if tabs:
+                tabs.set_tooltip_text(tip)
+                tabs = tabs.get_next_sibling()
         self.stack.add_named(self.build_empty(), "empty")
 
         self.refresh_all()
@@ -426,7 +433,7 @@ class Window(Adw.ApplicationWindow):
         self.loc_row = Adw.ActionRow(title="", subtitle="")
         self.loc_row.set_tooltip_text(_("Sunrise and sunset are worked out for this place"))
         find = Gtk.Button(icon_name="find-location-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
-                          tooltip_text=_("Find my location"))
+                          tooltip_text=_("Finds where you are, so the sun and moon rise at the right time"))
         find.connect("clicked", lambda *_a: self.find_me())
         change = Gtk.Button(label=_("Change"), valign=Gtk.Align.CENTER, tooltip_text=_("Search for your city"))
         change.connect("clicked", lambda *_a: self.pick_city())
@@ -436,7 +443,7 @@ class Window(Adw.ApplicationWindow):
         g.add(self.loc_row)
 
         def switch(key, title, sub, tip):
-            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen"))))
+            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen", "moon"))))
             r.set_tooltip_text(tip)
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
@@ -449,6 +456,8 @@ class Window(Adw.ApplicationWindow):
         frow.set_selected([k for k, _t in fades].index(cur) if cur in dict(fades) else 0)
         frow.connect("notify::selected", lambda r, _p: self.set_opt("fade", fades[r.get_selected()][0]))
         g.add(frow)
+        self.moon_row = switch("moon", _("The real moon"), _("In your landscape when it is up where you live, with tonight's shape"),
+                               _("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
         switch("tray", _("Icon in the top bar"), _("Right-click it for Day, Night or Dynamic"),
                _("A small icon to switch the wallpaper quickly. Quit there turns Dayscape off."))
         switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
@@ -704,10 +713,6 @@ class Window(Adw.ApplicationWindow):
             b.set_tooltip_text(b.get_tooltip_text() + "\n" + _("Double-click to keep this picture all day"))
             self.strip.append(b)
             self.strip_btns.append(b)
-        plus = Gtk.Button(icon_name="list-add-symbolic", css_classes=["ds-add", "flat"], height_request=63, margin_top=6, valign=Gtk.Align.START,
-                          tooltip_text=_("Make a theme of your own pictures – click, or drop them here"))
-        plus.connect("clicked", lambda *_a: self.on_add_photos())
-        self.strip.append(plus)
         for _i in range(9 - len(order)):                  # empty places: the pictures keep their size from theme to theme
             self.strip.append(Gtk.Box())
 
@@ -739,9 +744,10 @@ class Window(Adw.ApplicationWindow):
         for name, (mb, _key) in core.ORIGINALS.items():      # not downloaded yet: shown dimmed, fetched on click
             if name not in have:
                 groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": core.ORIGINAL_PICTURES})
+        groups.setdefault("My photos", []).append({"add": True})      # always last: your own, and the card that adds more
         self.gallery_pics = {}
         self.cards_of = {}
-        order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
+        order = sorted(groups, key=lambda c: (100 if c == "My photos" else self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
             if len(groups) > 1:
                 tips = {"Anime and games": _("Popular dynamic wallpapers by other people, from {}").format("GitHub"),
@@ -749,7 +755,7 @@ class Window(Adw.ApplicationWindow):
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
                         "My photos": _("Themes you made from your own photos"),
                         "Dayscape Originals": _("Made by Dayscape with AI, for every time of day")}
-                self.cats.append(Gtk.Label(label=core.HEADINGS.get(cat) or _(cat), xalign=0, css_classes=["title-4"], margin_top=6,
+                self.cats.append(Gtk.Label(label=core.HEADINGS.get(cat) or (_("Add Picture") if cat == "My photos" else _(cat)), xalign=0, css_classes=["title-4"], margin_top=6,
                                            tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=3,
                                max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
@@ -757,6 +763,9 @@ class Window(Adw.ApplicationWindow):
             self.flows.append(flow)
             self.cats.append(flow)
             for t in groups[cat]:
+                if "add" in t:
+                    flow.append(self.add_card())
+                    continue
                 if "gallery" in t:
                     flow.append(self.gallery_card(t))
                     continue
@@ -801,6 +810,18 @@ class Window(Adw.ApplicationWindow):
         self.on_its_way(child, child.update)
         b.connect("clicked", lambda *_a: self.download(child, child.update))
         return ov
+
+    def add_card(self):
+        """The dashed card at the very bottom: make a landscape of your own pictures."""
+        pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-add"], width_request=CARD_W, height_request=CARD_H,
+                          paintable=Gdk.Paintable.new_empty(640, 360))      # empty, but as big as the others
+        ov = Gtk.Overlay(child=pic)
+        ov.add_overlay(Gtk.Image(icon_name="list-add-symbolic", pixel_size=28, css_classes=["dim-label"],
+                                 halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER))
+        child = Gtk.FlowBoxChild(child=ov, css_classes=["ds-card"], valign=Gtk.Align.START)
+        child.tid = None
+        child.set_tooltip_text(_("Make a theme of your own pictures – click, or drop them here"))
+        return child
 
     def gallery_card(self, g):
         pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb", "ds-dim"],
@@ -1028,7 +1049,7 @@ class Window(Adw.ApplicationWindow):
             mood = {"day": _("Locked: day"), "night": _("Locked: night"), "at": _("Stopped here")}.get(mode, _("Locked picture"))
         if self.playing:
             mode, mood = "play", _("Playing your day")
-        self.when.set_label(mood + (" · " + _("now") if self.follow and mode == "dynamic" else ""))
+        self.when.set_label(mood)
         if a is None:
             return
         near = b if b is not None and f > 0.5 else a
@@ -1217,6 +1238,8 @@ class Window(Adw.ApplicationWindow):
             item(_("Same on all screens"), lambda: self.same_everywhere(name))
         box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         item(_("Follow the sun again") if alone else _("Leave this screen alone"), lambda: self.leave_alone(name, not alone))
+        moon = self.moon_row.get_active()
+        item(_("Hide the moon") if moon else _("Show the moon"), lambda: self.moon_row.set_active(not moon))
         if alone and core.desktop() != "kde":
             item(_("Choose picture…"), lambda: self.choose_own(name))
         pop.set_child(box)
@@ -1262,7 +1285,8 @@ class Window(Adw.ApplicationWindow):
             self.select_card()          # keep the ring on the theme you have until the new one is here
             return
         if child.tid is None:
-            self.on_add_file()
+            self.select_card()
+            self.on_add_photos()
             return
         self.wanted = None                                # your choice wins over a download that finishes later
         if self.c.get("same", True) or len(self.scr) < 2:

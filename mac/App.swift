@@ -51,7 +51,7 @@ final class Model: ObservableObject {
     }
     func blend(_ t: Theme, _ sec: Double) -> (a: Int, b: Int, f: Double, long: Double) { t.blend(moments(t), sec, config.slow) }
     /// The moon as it is at that time of day, 0 when there is none to see.
-    func moon(_ t: Theme, _ sec: Double) -> Int { t.moon.isEmpty ? 0 : Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon) }
+    func moon(_ t: Theme, _ sec: Double) -> Int { t.moon.isEmpty || config.noMoon == true ? 0 : Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon) }
     // MARK: your screens
     func theme(on key: String) -> Theme? {
         if config.same || key == screen || !config.on { return shown }
@@ -429,6 +429,7 @@ struct Stage: View {
                         Divider()
                     }
                     if m.mons.count > 1 || alone { Button(alone ? T.r("Follow the sun again") : T.r("Leave this screen alone")) { m.leaveAlone(s.key, !alone) } }
+                    Button(m.config.noMoon == true ? T.r("Show the moon") : T.r("Hide the moon")) { m.showMoon(m.config.noMoon == true) }
                 }
                 .help(m.mons.count > 1 ? T.r("Click to choose a landscape just for this screen · Right-click for more") : T.r("Your desktop at the time below – every screen, as it will look"))
                 .position(x: r.midX, y: r.midY)
@@ -568,7 +569,7 @@ struct Main: View {
                         ForEach(Landscape.all) { l in Card(m: m, id: l.id, name: m.themes.first { $0.id == l.id }?.title ?? l.name, land: l, theme: m.themes.first { $0.id == l.id }).id("\(l.id) \(m.themes.first { $0.id == l.id }?.stamp ?? 0)") }
                         ForEach(m.themes.filter { t in t.ours && !Landscape.all.contains { $0.id == t.id } }) { t in Card(m: m, id: t.id, name: t.title, land: nil, theme: t).id("\(t.id) \(t.stamp)") }
                     }
-                    Text(T.r("My pictures")).font(.title2.bold()).padding(.top, 8)
+                    Text(T.r("Add Picture")).font(.title2.bold()).padding(.top, 8)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 18) {
                         ForEach(m.themes.filter { !$0.ours }) { t in Card(m: m, id: t.id, name: t.name, land: nil, theme: t).id("\(t.id) \(t.stamp)") }
                         AddCard(m: m)

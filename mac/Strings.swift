@@ -154,6 +154,24 @@ let TEXTS = #"""
 "Не трогать этот экран",
 "Låt skärmen vara i fred"
 ],
+"Show the moon": [
+"Mond anzeigen",
+"Mostrar la luna",
+"Afficher la lune",
+"Pokaż księżyc",
+"Mostrar a lua",
+"Показать луну",
+"Visa månen"
+],
+"Hide the moon": [
+"Mond ausblenden",
+"Ocultar la luna",
+"Masquer la lune",
+"Ukryj księżyc",
+"Ocultar a lua",
+"Скрыть луну",
+"Dölj månen"
+],
 "Click to choose a landscape just for this screen · Right-click for more": [
 "Klicken, um nur für diesen Bildschirm eine Landschaft zu wählen · Rechtsklick für mehr",
 "Haz clic para elegir un paisaje solo para esta pantalla · Clic derecho para más",
@@ -343,14 +361,14 @@ let TEXTS = #"""
 "macOS сначала спросит. Место остаётся на вашем Mac",
 "macOS frågar dig först. Platsen stannar på din Mac"
 ],
-"My pictures": [
-"Meine Bilder",
-"Mis imágenes",
-"Mes images",
-"Moje zdjęcia",
-"Minhas imagens",
-"Мои изображения",
-"Mina bilder"
+"Add Picture": [
+"Bild hinzufügen",
+"Añadir imagen",
+"Ajouter une image",
+"Dodaj zdjęcie",
+"Adicionar imagem",
+"Добавить изображение",
+"Lägg till bild"
 ],
 "Change the city the sun follows": [
 "Stadt ändern, nach der sich die Sonne richtet",
@@ -640,6 +658,15 @@ let TEXTS = #"""
 "Загружает и устанавливает новую версию. Ваши темы и настройки сохранятся.",
 "Laddar ner och installerar den nya versionen. Dina teman och inställningar sparas."
 ],
+"Your city, the moon, transitions, lock screen, language and more": [
+"Deine Stadt, der Mond, Übergänge, Sperrbildschirm, Sprache und mehr",
+"Tu ciudad, la luna, las transiciones, la pantalla de bloqueo, el idioma y más",
+"Votre ville, la lune, les transitions, l'écran de verrouillage, la langue et plus",
+"Twoje miasto, księżyc, przejścia, ekran blokady, język i więcej",
+"Sua cidade, a lua, transições, tela de bloqueio, idioma e mais",
+"Ваш город, луна, переходы, экран блокировки, язык и другое",
+"Din stad, månen, övergångar, låsskärm, språk och mer"
+],
 "Settings": [
 "Einstellungen",
 "Ajustes",
@@ -666,15 +693,6 @@ let TEXTS = #"""
 "Clique para baixar",
 "Нажмите, чтобы загрузить",
 "Klicka för att ladda ner"
-],
-"Add your own": [
-"Eigene hinzufügen",
-"Añadir las tuyas",
-"Ajouter les vôtres",
-"Dodaj własne",
-"Adicionar as suas",
-"Добавить свои",
-"Lägg till egna"
 ],
 "You can also drop them on the window": [
 "Du kannst sie auch auf das Fenster ziehen",
@@ -801,6 +819,33 @@ let TEXTS = #"""
 "Rápido",
 "Быстро",
 "Snabbt"
+],
+"The real moon": [
+"Der echte Mond",
+"La luna real",
+"La vraie lune",
+"Prawdziwy księżyc",
+"A lua real",
+"Настоящая луна",
+"Riktig måne"
+],
+"In your landscape when it is up where you live, with tonight's shape": [
+"In deiner Landschaft, wenn er bei dir am Himmel steht, mit der Form von heute",
+"En tu paisaje cuando está en el cielo donde vives, con la forma de esta noche",
+"Dans votre paysage quand elle est levée chez vous, avec sa forme de ce soir",
+"W krajobrazie, gdy świeci tam, gdzie mieszkasz, w dzisiejszym kształcie",
+"Na sua paisagem quando está no céu onde você mora, com a forma desta noite",
+"В пейзаже, когда она взошла там, где вы живёте, в сегодняшней фазе",
+"Syns i landskapet när den är uppe där du bor, med kvällens form"
+],
+"Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": [
+"Aus: Die Landschaften werden ohne Mond gezeigt. Fjord und Winter Lake haben stattdessen Nordlichter.",
+"No: los paisajes se muestran sin luna. Fjord y Winter Lake tienen auroras en su lugar.",
+"Désactivé : les paysages sont montrés sans lune. Fjord et Winter Lake ont des aurores boréales à la place.",
+"Wył.: krajobrazy bez księżyca. Fjord i Winter Lake mają zamiast niego zorzę polarną.",
+"Desligado: as paisagens aparecem sem lua. Fjord e Winter Lake têm aurora boreal no lugar.",
+"Выкл.: пейзажи без луны. В Fjord и Winter Lake вместо неё северное сияние.",
+"Av: landskapen visas utan måne. Fjord och Winter Lake har norrsken i stället."
 ],
 "New landscape every day": [
 "Jeden Tag eine neue Landschaft",
@@ -946,6 +991,15 @@ let TEXTS = #"""
 "Стиль",
 "Stil"
 ],
+"Light or dark look for this window": [
+"Helles oder dunkles Aussehen für dieses Fenster",
+"Aspecto claro u oscuro de esta ventana",
+"Apparence claire ou sombre de cette fenêtre",
+"Jasny lub ciemny wygląd tego okna",
+"Aparência clara ou escura desta janela",
+"Светлый или тёмный вид этого окна",
+"Ljust eller mörkt utseende för fönstret"
+],
 "Follow system": [
 "Wie das System",
 "Seguir el sistema",
@@ -981,6 +1035,15 @@ let TEXTS = #"""
 "Idioma",
 "Язык",
 "Språk"
+],
+"The language of this app and its icon": [
+"Die Sprache der App und ihres Symbols",
+"El idioma de la app y de su icono",
+"La langue de l'app et de son icône",
+"Język aplikacji i jej ikony",
+"O idioma do app e do ícone",
+"Язык приложения и его значка",
+"Språket i appen och i dess ikon"
 ],
 "Space used": [
 "Belegter Speicher",
@@ -1162,14 +1225,14 @@ let TEXTS = #"""
 "Закат",
 "Solnedgång"
 ],
-"Remove": [
-"Entfernen",
-"Quitar",
-"Retirer",
-"Usuń",
-"Remover",
-"Убрать",
-"Ta bort"
+"Leave this picture out": [
+"Dieses Bild weglassen",
+"No incluir esta imagen",
+"Ne pas inclure cette image",
+"Pomiń ten obraz",
+"Não incluir esta imagem",
+"Не использовать это изображение",
+"Ta inte med den här bilden"
 ],
 "My own times": [
 "Eigene Zeiten",
@@ -1206,6 +1269,15 @@ let TEXTS = #"""
 "Criar tema",
 "Создать тему",
 "Skapa tema"
+],
+"My pictures": [
+"Meine Bilder",
+"Mis imágenes",
+"Mes images",
+"Moje zdjęcia",
+"Minhas imagens",
+"Мои изображения",
+"Mina bilder"
 ]
 }
 """#

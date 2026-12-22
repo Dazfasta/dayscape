@@ -42,7 +42,7 @@ class PhotoDialog(Adw.Dialog):
         tv.add_top_bar(hb)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=12, margin_bottom=18, margin_start=18, margin_end=18)
         top = Gtk.Box(spacing=12)
-        self.name = Gtk.Entry(text=_("My pictures"), max_length=40, hexpand=True, tooltip_text=_("Name"))
+        self.name = Gtk.Entry(text=_("My pictures"), max_length=40, hexpand=True, tooltip_text=_("What your landscape is called in the list"))
         top.append(self.name)
         seg = Gtk.Box(css_classes=["linked"])
         a = Gtk.ToggleButton(label=_("Automatic"), active=True,
@@ -103,7 +103,7 @@ class PhotoDialog(Adw.Dialog):
                             width_request=150, height_request=90, can_shrink=True)
         ov = Gtk.Overlay(child=c.pic)
         x = Gtk.Button(icon_name="window-close-symbolic", css_classes=["osd", "circular"], halign=Gtk.Align.END, valign=Gtk.Align.START,
-                       margin_top=6, margin_end=6, tooltip_text=_("Remove"))
+                       margin_top=6, margin_end=6, tooltip_text=_("Leave this picture out"))
         x.connect("clicked", lambda *_a: self.remove(c))
         ov.add_overlay(x)
         c.caption = Gtk.Label(css_classes=["dim-label"])
