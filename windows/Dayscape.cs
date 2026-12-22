@@ -800,7 +800,7 @@ namespace Dayscape
             int dark = n / 5 / 41 / 72; bool day = dark == 5;
             if (dark > 0 && !day) { g.Flush(FlushIntention.Sync); Darken(bm, dark); }
             if (q == 0) return;
-            double r = place[2] * box.Width, cx = box.X + place[0] * box.Width, cy = box.Y + place[1] * box.Height;
+            double r = place[2] * box.Width * (day ? .75 : 1), cx = box.X + place[0] * box.Width, cy = box.Y + place[1] * box.Height;
             double low = seen.Top + 1.3 * r - cy;                     // a very wide screen cuts the top away: a little lower then
             if (low > .045 * box.Height || cx < seen.Left + r || cx > seen.Right - r) return;
             cy += Math.Max(0, low);
@@ -841,7 +841,7 @@ namespace Dayscape
             using (var face = new Bitmap(S, S, PixelFormat.Format32bppPArgb))
             {
                 using (var f = Graphics.FromImage(face))
-                using (var sea = new SolidBrush(day ? Color.FromArgb(175, 250, 251, 252) : Color.FromArgb(222, 220, 210)))
+                using (var sea = new SolidBrush(day ? Color.FromArgb(215, 250, 251, 252) : Color.FromArgb(222, 220, 210)))
                 {
                     f.SmoothingMode = SmoothingMode.AntiAlias;
                     f.Clear(day ? Color.FromArgb(250, 251, 252) : Color.FromArgb(244, 242, 228));
@@ -850,7 +850,7 @@ namespace Dayscape
                 }
                 using (var ia = new ImageAttributes())
                 {
-                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)(q * (day ? .62 : 1)) });
+                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)(q * (day ? .17 : 1)) });
                     using (var b = new TextureBrush(face, new Rectangle(0, 0, S, S), ia)) { b.TranslateTransform(ox, oy); g.FillPolygon(b, edge.ToArray()); }
                 }
             }

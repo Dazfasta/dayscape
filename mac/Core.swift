@@ -128,7 +128,8 @@ enum Moon {
         return low > 0.045 * h || x < r || x > Double(size.width) - r ? nil : (x, y + low, r)
     }
     /// Draws it at full strength times 'q', with y counted from the bottom like everything in Core Graphics.
-    static func draw(_ c: CGContext, _ code: Int, _ cx: Double, _ cy: Double, _ r: Double, _ q: Double) {
+    static func draw(_ c: CGContext, _ code: Int, _ cx: Double, _ cy: Double, _ full: Double, _ q: Double) {
+        let r = full * (isDay(code) ? 0.75 : 1)              // in the daytime just a hint
         let n = code / 9, lit = Double(n % 41) / 40, tilt = Double(n / 41 % 72) * 5 * .pi / 180, day = isDay(code), space = CGColorSpaceCreateDeviceRGB()
         let rgb = { (r: Double, g: Double, b: Double, a: Double) -> CGColor in CGColor(colorSpace: space, components: [r / 255, g / 255, b / 255, a].map { CGFloat($0) })! }
         let mid = CGPoint(x: cx, y: cy), k = 40, disc = { (x: Double, y: Double, r: Double) -> CGRect in CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r) }
@@ -144,10 +145,10 @@ enum Moon {
         var edge: [CGPoint] = []                              // along the rim, then back where day meets night on it
         for d in stride(from: -90.0, through: 90, by: 3) { edge.append(point(cos(d * .pi / 180), sin(d * .pi / 180))) }
         for d in stride(from: 87.0, through: -87, by: -3) { edge.append(point((1 - 2 * lit) * cos(d * .pi / 180), sin(d * .pi / 180))) }
-        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q * (day ? 0.62 : 1))); c.beginTransparencyLayer(auxiliaryInfo: nil)
+        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q * (day ? 0.17 : 1))); c.beginTransparencyLayer(auxiliaryInfo: nil)
         if day { c.setBlendMode(.copy) }                      // the sky shines through its seas
         c.setFillColor(day ? rgb(250, 251, 252, 1) : rgb(244, 242, 228, 1)); c.fill(disc(cx, cy, r + 2))
-        c.setFillColor(day ? rgb(250, 251, 252, 0.69) : rgb(222, 220, 210, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
+        c.setFillColor(day ? rgb(250, 251, 252, 0.84) : rgb(222, 220, 210, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
         c.endTransparencyLayer(); c.restoreGState()
     }
     private static var art: [Int: CGImage] = [:]
