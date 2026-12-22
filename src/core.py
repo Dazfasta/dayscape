@@ -4,9 +4,10 @@ A theme is a folder with numbered pictures and a theme.json that says when each 
 Once a day we work out today's timeline from the sun, render every picture that's needed in the
 exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
 pictures on its own – nothing of ours keeps running in the background."""
-import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, tempfile, time, zipfile, threading
+import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, sys, tempfile, time, zipfile, threading
 from datetime import timedelta
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))      # the daily update starts this file on its own
 import sun
 from gi.repository import Gio
 
@@ -1028,8 +1029,8 @@ def timeline(c, scr, day0):
     late = (sun.now() - day0).total_seconds() >= 43200
     for m in range(0, 24 * 60, 2):
         when = day0 + timedelta(minutes=m)
-        # what's left of this night, or the coming one? After noon the early hours are tomorrow's – then the moon is the same across midnight
-        sky = when + timedelta(days=1) if late and m < 720 else when
+        # one and the same night on both sides of midnight: before noon the one that was, after noon the one to come
+        sky = when + timedelta(days=1 if late and m < 720 else -1 if not late and m >= 720 else 0)
         key = tuple((t["id"], h[1] if h else _moon_at(t, pick(t, when, loc, times), sky, loc) if t.get("moon") else pick(t, when, loc, times))
                     for t, h in zip(ts, held))
         if not segs or segs[-1][1] != key:

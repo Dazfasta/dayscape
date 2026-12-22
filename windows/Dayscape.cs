@@ -367,7 +367,7 @@ namespace Dayscape
         public List<Seg> Segs = new List<Seg>();
         public int Rise = -1, Set = -1;
         public DateTime Day0;
-        public bool Late = DateTime.Now.Hour >= 12;      // made after noon: then the early hours show the coming night's moon
+        public bool Late = DateTime.Now.Hour >= 12;      // the same night's moon on both sides of midnight: before noon the one that was, after noon the one to come
         /// <summary>For this day, and with the right moon?</summary>
         public bool Fits(DateTime day0) { return Day0 == day0 && Late == (DateTime.Now.Hour >= 12); }
         Theme theme;
@@ -380,7 +380,7 @@ namespace Dayscape
             for (int m = 0; m < 24 * 60; m += 2)
             {
                 int pic = t.Pick(day0.AddMinutes(m), lat, lon, p.Rise, p.Set);
-                if (t.Moon != null && t.IsLight) pic = Moon.Add(t, pic, day0.AddMinutes(p.Late && m < 720 ? m + 1440 : m), lat, lon);
+                if (t.Moon != null && t.IsLight) pic = Moon.Add(t, pic, day0.AddMinutes(p.Late && m < 720 ? m + 1440 : !p.Late && m >= 720 ? m - 1440 : m), lat, lon);
                 if (raw.Count == 0 || raw[raw.Count - 1].Pic != pic) raw.Add(new Seg { Start = m * 60, Pic = pic });
             }
             // a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
