@@ -2,8 +2,10 @@
 
 ## 0.1.8
 
-- **A new preview** (Linux). Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the
+- **A new preview.** Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the
   whole day in ten seconds. Click a screen to choose its landscape, right-click it for the rest.
+- **Windows: a landscape of its own for each screen**, like on Linux
+- Donate sits at the top of the window, and on Linux Dayscape is turned off in Settings
 - **Leave a screen alone.** Got several screens? Settings now has a switch for each one: switched on, it keeps its own wallpaper and Dayscape only changes the others. On GNOME you can also pick another picture for it.
 - **Choosing a landscape is instant.** The picture for right now is shown at once, the rest of the day is made quietly afterwards (Linux).
 - **Windows: a real installation.** Open the downloaded file and press Install. Dayscape is then in the Start menu under All apps and in

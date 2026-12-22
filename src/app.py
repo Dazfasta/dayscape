@@ -20,6 +20,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
 CSS = b"""
 .ds-clock { font-size: 21px; font-weight: 800; font-feature-settings: "tnum"; }
 .ds-pill { padding: 4px 16px; border-radius: 14px; }
+.ds-donate { font-weight: 700; padding: 0 14px; min-height: 34px; }
+.ds-donate image { color: #e8467c; }
 .ds-play { min-width: 44px; min-height: 44px; padding: 0; }
 .ds-thumb { border-radius: 12px; }
 flowboxchild.ds-card { padding: 6px; border-radius: 16px; background: none; }
@@ -234,7 +236,16 @@ class Window(Adw.ApplicationWindow):
         hb = Adw.HeaderBar()
         self.wtitle = Adw.WindowTitle(title="Dayscape")
         self.switcher = Adw.ViewSwitcher(policy=Adw.ViewSwitcherPolicy.WIDE)
-        hb.set_title_widget(self.switcher)
+        top = Gtk.Box(spacing=6)
+        top.append(self.switcher)
+        if updater.DONATE_URL:
+            heart = Gtk.Box(spacing=6)
+            heart.append(Gtk.Image(icon_name="emote-love-symbolic"))
+            heart.append(Gtk.Label(label=_("Donate")))
+            d = Gtk.Button(child=heart, css_classes=["flat", "ds-donate"], valign=Gtk.Align.CENTER, action_name="win.donate",
+                           tooltip_text=_("Dayscape is free – a small gift keeps it going"))
+            top.append(d)
+        hb.set_title_widget(top)
         add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a dynamic wallpaper"))
         m = Gio.Menu()
         m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
@@ -244,8 +255,6 @@ class Window(Adw.ApplicationWindow):
         hb.pack_start(add)
         menu = Gio.Menu()
         menu.append(_("Feedback"), "win.report")
-        if updater.DONATE_URL:
-            menu.append(_("Donate"), "win.donate")
         menu.append(_("About Dayscape"), "win.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
         self.use = Gtk.Button(label=_("Use as wallpaper"), css_classes=["suggested-action"],

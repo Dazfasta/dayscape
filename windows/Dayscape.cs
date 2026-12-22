@@ -484,8 +484,8 @@ namespace Dayscape
             try { return (IDesktopWallpaper)new DesktopWallpaperClass(); } catch { return null; }
         }
 
-        /// <summary>The picture on every screen, except those left alone.</summary>
-        public static void Set(string path, ICollection<string> alone)
+        /// <summary>The picture on these screens (null = every one), except those left alone.</summary>
+        public static void Set(string path, ICollection<string> alone, ICollection<string> on = null)
         {
             var w = Com();
             if (w != null)
@@ -493,14 +493,14 @@ namespace Dayscape
                 try
                 {
                     if (w.GetPosition() != 4) w.SetPosition(4);          // fill: covers every screen, nothing stretched
-                    if (alone.Count == 0) w.SetWallpaper(null, path);
-                    else foreach (var s in Screens()) if (!alone.Contains(s.Key)) w.SetWallpaper(s.Key, path);
+                    if (alone.Count == 0 && on == null) w.SetWallpaper(null, path);
+                    else foreach (var s in Screens()) if (!alone.Contains(s.Key) && (on == null || on.Contains(s.Key))) w.SetWallpaper(s.Key, path);
                     Marshal.ReleaseComObject(w);
                     return;
                 }
                 catch { }
             }
-            if (alone.Count > 0) return;                    // the old way below can't tell screens apart
+            if (alone.Count > 0 || on != null) return;      // the old way below can't tell screens apart
             SystemParametersInfo(0x14, 0, path, 3);        // SPI_SETDESKWALLPAPER, save + tell everyone
         }
 
@@ -526,6 +526,9 @@ namespace Dayscape
             Marshal.ReleaseComObject(w);
             return list.OrderBy(x => x.Value.X).ThenBy(x => x.Value.Y).ToList();
         }
+
+        /// <summary>The picture on one screen now.</summary>
+        public static string Shown(string id) { var x = Current().FirstOrDefault(y => y[0] == id); return x == null ? "" : x[1]; }
 
         /// <summary>The wallpaper you had, per screen, so Quit can give it back.</summary>
         public static List<string[]> Current()
@@ -1694,8 +1697,9 @@ namespace Dayscape
         }
 
         /// <summary>Keep one picture of a theme all day (turns Dayscape on with that theme if needed).</summary>
-        public void Keep(Theme t, int pic)
+        public void Keep(Theme t, int pic, string on = null)
         {
+            if (on != null) { UseOn(on, t, "|pic:" + pic); return; }
             if (!On || CurrentTheme() == null || CurrentTheme().Id != t.Id) Use(t);
             SetMode("pic:" + pic);
         }
@@ -1711,6 +1715,12 @@ namespace Dayscape
 
         // ---------- turning on and off ----------
         public void Use(Theme t)
+        {
+            C.Remove("screens");                                             // the same on every screen
+            Activate(t);
+        }
+
+        void Activate(Theme t)
         {
             off = false;
             if (!On)
@@ -1729,6 +1739,59 @@ namespace Dayscape
             Store.Save(C);
             plan = null; shownKey = null;
             Refresh();
+        }
+
+        // ---------- a landscape of its own for a screen ----------
+        /// <summary>Screens with their own: Windows' name for the screen -> theme, or "theme|pic:N" when one picture is kept.</summary>
+        public Dictionary<string, object> Own()
+        {
+            object o;
+            return C.TryGetValue("screens", out o) && o is Dictionary<string, object> ? (Dictionary<string, object>)o : new Dictionary<string, object>();
+        }
+
+        public void UseOn(string id, Theme t, string kept = "")
+        {
+            var own = new Dictionary<string, object>(Own());
+            if (Alone().Contains(id)) LeaveAlone(id, false);
+            if (CurrentTheme() == null || !On) { Activate(CurrentTheme() ?? t); }
+            own[id] = t.Id + kept;
+            C["screens"] = own;
+            Store.Save(C);
+            shownKey = null;
+            Refresh();
+        }
+
+        /// <summary>What a screen shows: its theme and how ("dynamic", "day", "night" or "pic:N").</summary>
+        public Theme ThemeOn(string id, out string mode)
+        {
+            mode = Store.Str(C, "mode", "dynamic");
+            object v;
+            if (id == null || !Own().TryGetValue(id, out v)) return CurrentTheme();
+            var part = Convert.ToString(v).Split('|');
+            Theme t;
+            if (!known.TryGetValue(part[0], out t)) known[part[0]] = t = Store.AllThemes().FirstOrDefault(x => x.Id == part[0]);
+            if (t == null) return CurrentTheme();                             // removed since: the same as the others
+            if (mode == "dynamic" || mode.StartsWith("pic:")) mode = part.Length > 1 ? part[1] : "dynamic";
+            return t;
+        }
+        readonly Dictionary<string, Theme> known = new Dictionary<string, Theme>();
+        readonly Dictionary<string, Plan> plans = new Dictionary<string, Plan>();
+
+        /// <summary>A kept picture on this screen (or on all of them) is let go: it follows the sun again.</summary>
+        public void Release(string id)
+        {
+            object v;
+            if (id == null || !Own().TryGetValue(id, out v)) { SetMode("dynamic"); return; }
+            Own()[id] = Convert.ToString(v).Split('|')[0];
+            Store.Save(C); shownKey = null; Refresh();
+        }
+
+        /// <summary>A theme is about to be removed: no screen may keep pointing at it.</summary>
+        public void Forget(string themeId)
+        {
+            var own = Own();
+            foreach (var k in own.Where(x => Convert.ToString(x.Value).Split('|')[0] == themeId).Select(x => x.Key).ToList()) own.Remove(k);
+            Store.Save(C); shownKey = null; Refresh();
         }
 
         // ---------- screens left alone ----------
@@ -1850,6 +1913,7 @@ namespace Dayscape
         public void Refresh()
         {
             theme = null; plan = null; daily = null;
+            known.Clear(); plans.Clear();
             Tick();
         }
 
@@ -1861,44 +1925,58 @@ namespace Dayscape
             var t = CurrentTheme();
             if (t == null) return;
             var now = DateTime.Now;
-            if (plan == null || plan.Day0 != now.Date) plan = PlanFor(t, now.Date);
+            if (plan == null || plan.Day0 != now.Date) { plan = PlanFor(t, now.Date); plans.Clear(); }
             double sec = (now - now.Date).TotalSeconds;
-            string mode = Store.Str(C, "mode", "dynamic");
-            int a, b; double f, fs, fl;
-            double wait;
             Sky(now);
-            if (mode != "dynamic")
-            {
-                a = Fixed(t, mode); b = -1; f = 0;
-                wait = 86400 - sec + 5;
-            }
+            var jobs = new List<Job>();
+            string mode;
+            if (Own().Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode });
             else
+                foreach (var sc in Wall.Screens().OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
+                {
+                    if (alone.Contains(sc.Key)) continue;
+                    var th = ThemeOn(sc.Key, out mode);
+                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode);
+                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, On = new List<string>() });
+                    same.On.Add(sc.Key);
+                }
+            double wait = 86400 - sec + 5;                            // midnight: a new day, new times
+            foreach (var x in jobs)
             {
-                plan.At(sec, Cap(), out a, out b, out f, out fs, out fl);
-                if (b >= 0 && fl > 30)
-                {
-                    int steps = Math.Max(2, Math.Min(24, (int)(fl / (t.IsLight ? 180 : 90))));
-                    int k = Math.Min(steps - 1, (int)(f * steps));
-                    f = (k + 1) / (double)(steps + 1);
-                    wait = fs + (k + 1) * fl / steps - sec;
-                }
-                else
-                {
-                    if (b >= 0) { a = b; b = -1; }
-                    wait = plan.NextFade(sec, Cap()) - sec;
-                }
-                double toMidnight = 86400 - sec + 5;
-                if (wait > toMidnight) wait = toMidnight;
+                Plan p;
+                if (x.T.Id == t.Id) p = plan;
+                else if (!plans.TryGetValue(x.T.Id, out p)) plans[x.T.Id] = p = PlanFor(x.T, now.Date);
+                wait = Math.Min(wait, Moment(x, p, sec));
             }
             if (Opt("dark_night")) foreach (int e in new[] { plan.Rise, plan.Set }) if (e > sec - 60 && e + 90 - sec < wait) wait = Math.Max(5, e + 90 - sec);
-            Show(t, a, b, f);
+            if (jobs.Count > 0) Show(jobs);
             timer.Interval = (int)Math.Max(1000, Math.Min(int.MaxValue, wait * 1000));
             timer.Start();
         }
 
-        void Show(Theme t, int a, int b, double f)
+        /// <summary>One wallpaper to make, and the screens it is for (null = all).</summary>
+        class Job { public Theme T; public string Mode; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
+
+        /// <summary>Works out the picture for right now. Returns the seconds until the next change.</summary>
+        double Moment(Job x, Plan p, double sec)
         {
-            string key = t.Id + ":" + a + ":" + b + ":" + f.ToString("0.000", CultureInfo.InvariantCulture);
+            if (x.Mode != "dynamic") { x.A = Fixed(x.T, x.Mode); return 86400; }
+            double fs, fl;
+            p.At(sec, Cap(), out x.A, out x.B, out x.F, out fs, out fl);
+            if (x.B >= 0 && fl > 30)
+            {
+                int steps = Math.Max(2, Math.Min(24, (int)(fl / (x.T.IsLight ? 180 : 90))));
+                int k = Math.Min(steps - 1, (int)(x.F * steps));
+                x.F = (k + 1) / (double)(steps + 1);
+                return fs + (k + 1) * fl / steps - sec;
+            }
+            if (x.B >= 0) { x.A = x.B; x.B = -1; }
+            return p.NextFade(sec, Cap()) - sec;
+        }
+
+        void Show(List<Job> jobs)
+        {
+            string key = string.Join(";", jobs.Select(x => x.T.Id + ":" + x.A + ":" + x.B + ":" + x.F.ToString("0.000", CultureInfo.InvariantCulture) + ":" + (x.On == null ? "" : string.Join(",", x.On))));
             if (key == shownKey) return;
             if (busy) { pending = true; return; }
             shownKey = key;
@@ -1908,33 +1986,40 @@ namespace Dayscape
             // opening big pictures takes a moment – do it quietly in the background
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string path = null, pa = null, pb = null, oldLock = null;
+                string oldLock = null; bool ok = true;
+                frameFlip ^= 1;
                 try
                 {
                     Directory.CreateDirectory(Store.Cache);
-                    path = pa = Fit(t, a, q);
-                    if (b >= 0)
+                    for (int n = 0; n < jobs.Count; n++)
                     {
-                        pb = Fit(t, b, q);
-                        using (var A = Pics.Open(pa))
-                        using (var B = Pics.Open(pb))
-                        using (var m = Pics.Mix(A, B, f, A.Width, A.Height))
+                        var x = jobs[n];
+                        x.Path = x.Pa = Fit(x.T, x.A, q);
+                        if (x.B >= 0)
                         {
-                            frameFlip ^= 1;
-                            path = Path.Combine(Store.Cache, "frame-" + frameFlip + ".jpg");
-                            Pics.SaveJpg(m, path, 92);
+                            x.Pb = Fit(x.T, x.B, q);
+                            using (var A = Pics.Open(x.Pa))
+                            using (var B = Pics.Open(x.Pb))
+                            using (var m = Pics.Mix(A, B, x.F, A.Width, A.Height))
+                            {
+                                x.Path = Path.Combine(Store.Cache, "frame-" + frameFlip + (n == 0 ? "" : "-" + n) + ".jpg");
+                                Pics.SaveJpg(m, x.Path, 92);
+                            }
                         }
+                        lock (gate) if (!off) Wall.Set(x.Path, alone, x.On);
                     }
-                    lock (gate) if (!off) Wall.Set(path, alone);
-                    if (lockToo) try { if (first) oldLock = LockPic.Get(); LockPic.Set(path); } catch { }
+                    if (lockToo) try { if (first) oldLock = LockPic.Get(); LockPic.Set(jobs[0].Path); } catch { }
                 }
-                catch { path = null; }
+                catch { ok = false; }
                 ui.Post(__ =>
                 {
                     busy = false;
                     if (!On) { pending = false; return; }          // turned off meanwhile: your old wallpaper stays
-                    if (path != null)
-                        foreach (var old in Directory.GetFiles(Store.Cache, "fit-*.jpg")) if (old != pa && old != pb) try { File.Delete(old); } catch { }
+                    if (ok)
+                    {
+                        foreach (var old in Directory.GetFiles(Store.Cache, "fit-*.jpg")) if (!jobs.Any(x => x.Pa == old || x.Pb == old)) try { File.Delete(old); } catch { }
+                        if (jobs.Count == 1) foreach (var old in Directory.GetFiles(Store.Cache, "frame-?-*.jpg")) try { File.Delete(old); } catch { }
+                    }
                     else shownKey = null;
                     if (oldLock != null) { C["previous_lock"] = oldLock; Store.Save(C); }
                     if (win == null) Trim();                       // with the window open, speed matters more
@@ -2035,51 +2120,136 @@ namespace Dayscape
 
     class Preview : Control
     {
-        public Image Pic, Over;                    // belong to the window's cache
-        public double Alpha;
-        public string Big = "", SmallText = "";
-        /// <summary>Where the picture is: 16:9, as big as fits, centred.</summary>
-        public Rectangle Area
+        /// <summary>One of your screens: where it stands, and the pictures on it (they belong to the window's cache).</summary>
+        public class Mon { public string Id, Name = ""; public Rectangle Real, At; public Image Pic, Over, Soft, SoftOver; public double Alpha; public bool Alone; public string Own; }
+        public List<Mon> Mons = new List<Mon>();
+        public string Big = "", SmallText = "", Chosen;          // Chosen: the screen you are choosing for (null = all)
+        public event Action<Mon, MouseEventArgs> Hit;
+        Mon hover; bool row;
+        const int Edge = 5, Gap = 26, Top0 = 16, Foot = 54;
+        public Preview() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); }
+
+        /// <summary>Side by side on their stands; above each other just as they are on your desk.</summary>
+        public void Place()
         {
-            get
+            if (Mons.Count == 0) return;
+            var by = Mons.OrderBy(x => x.Real.X).ToList();
+            row = by.Zip(by.Skip(1), (a, b) => a.Real.Right <= b.Real.Left + 8).All(x => x);
+            double w = Math.Max(60, Width - 48), h = Math.Max(40, Height - Top0 - Foot);
+            if (row)
             {
-                int w = Width, h = (int)(Width * 9 / 16.0);
-                if (h > Height) { h = Height; w = (int)(h * 16 / 9.0); }
-                return new Rectangle((Width - w) / 2, (Height - h) / 2, Math.Max(1, w), Math.Max(1, h));
+                double sum = by.Sum(x => (double)x.Real.Width), gaps = Gap * (by.Count - 1), f = Math.Min((w - gaps) / sum, h / by.Max(x => x.Real.Height)), left = (Width - gaps - f * sum) / 2;
+                foreach (var m in by)
+                {
+                    int mw = (int)(m.Real.Width * f), mh = (int)(m.Real.Height * f);
+                    m.At = new Rectangle((int)left, Top0 + (int)h - mh, mw, mh);
+                    left += m.Real.Width * f + Gap;
+                }
+            }
+            else
+            {
+                var all = Mons.Select(x => x.Real).Aggregate(Rectangle.Union);
+                double f = Math.Min(w / all.Width, h / all.Height), ox = (Width - all.Width * f) / 2, oy = Top0 + (h - all.Height * f) / 2;
+                foreach (var m in Mons) m.At = new Rectangle((int)(ox + (m.Real.X - all.X) * f) + 3, (int)(oy + (m.Real.Y - all.Y) * f) + 3, (int)(m.Real.Width * f) - 6, (int)(m.Real.Height * f) - 6);
             }
         }
-        public Preview() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); }
+        public static Rectangle Glass(Mon m) { var r = Rectangle.Inflate(m.At, -Edge, -Edge); r.Width = Math.Max(1, r.Width); r.Height = Math.Max(1, r.Height); return r; }
+
+        Mon Under(Point p) { return Mons.Count < 2 ? null : Mons.FirstOrDefault(x => x.At.Contains(p)); }
+        protected override void OnMouseMove(MouseEventArgs e) { var m = Under(e.Location); if (m != hover) { hover = m; Cursor = m == null ? Cursors.Default : Cursors.Hand; Invalidate(); } base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { if (hover != null) { hover = null; Invalidate(); } base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { var m = Under(e.Location); if (m != null && Hit != null) Hit(m, e); base.OnMouseClick(e); }
+
+        /// <summary>The light of the screens, softly blurred, behind them: put together tiny and stretched.</summary>
+        void Backdrop(Graphics g)
+        {
+            var by = Mons.OrderBy(x => x.Real.X).ToList();
+            using (var tiny = new Bitmap(64, 24, PixelFormat.Format32bppPArgb))
+            {
+                using (var t = Graphics.FromImage(tiny))
+                {
+                    t.Clear(Color.FromArgb(22, 23, 27));
+                    t.InterpolationMode = InterpolationMode.HighQualityBilinear; t.PixelOffsetMode = PixelOffsetMode.Half;
+                    int n = by.Count;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var to = Rectangle.FromLTRB(64 * i / n, 0, 64 * (i + 1) / n, 24);
+                        if (by[i].Soft != null) t.DrawImage(by[i].Soft, to);
+                        if (by[i].SoftOver != null && by[i].Alpha > 0)
+                            using (var ia = new ImageAttributes()) { ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)by[i].Alpha }); t.DrawImage(by[i].SoftOver, to, 0, 0, by[i].SoftOver.Width, by[i].SoftOver.Height, GraphicsUnit.Pixel, ia); }
+                    }
+                }
+                using (var mid = new Bitmap(Math.Max(1, Width / 4), Math.Max(1, Height / 4), PixelFormat.Format32bppPArgb))
+                {
+                    using (var t = Graphics.FromImage(mid)) { t.InterpolationMode = InterpolationMode.HighQualityBicubic; t.DrawImage(tiny, new Rectangle(-mid.Width / 12, -mid.Height / 10, mid.Width * 7 / 6, mid.Height * 6 / 5)); }
+                    var old = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
+                    g.DrawImage(mid, new Rectangle(-4, -4, Width + 8, Height + 8));
+                    g.InterpolationMode = old;
+                }
+            }
+            using (var b = new SolidBrush(Color.FromArgb(100, 0, 0, 0))) g.FillRectangle(b, ClientRectangle);
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            var r = Area;
-            using (var path = Round(r, 14))
+            var full = new Rectangle(0, 0, Width - 1, Height - 1);
+            if (Mons.Count == 0 || Mons.All(x => x.Pic == null))
             {
-                if (Pic != null) { Pics.Paint(g, Pic, r.Location, path); if (Over != null && Alpha > 0) Pics.Paint(g, Over, r.Location, path, Alpha); }
-                else
+                using (var path = Round(full, 14)) using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);      // no theme yet: say what to do
+                TextRenderer.DrawText(g, T.R("Click a theme below to download it"), Font, Rectangle.Inflate(full, -12, -12), Fluent.Sub,
+                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                return;
+            }
+            Backdrop(g);
+            foreach (var m in Mons)
+            {
+                var r = m.At;
+                if (row)
                 {
-                    using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);      // no theme yet: say what to do
-                    TextRenderer.DrawText(g, T.R("Click a theme below to download it"), Font, Rectangle.Inflate(r, -12, -12), Fluent.Sub,
-                                          TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                    using (var b = new SolidBrush(Color.FromArgb(38, 40, 46))) g.FillRectangle(b, r.Left + r.Width / 2 - 13, r.Bottom - 1, 26, 13);
+                    Fluent.Fill(g, new RectangleF(r.Left + r.Width / 2 - 40, r.Bottom + 11, 80, 5), 2.5f, Color.FromArgb(52, 55, 62), Color.Empty);
+                }
+                for (int i = 4; i >= 1; i--) Fluent.Fill(g, new RectangleF(r.Left - i * 2, r.Top - i * 2 + 6, r.Width + i * 4, r.Height + i * 4), 10 + i * 2, Color.FromArgb(20, 0, 0, 0), Color.Empty);
+                Fluent.Fill(g, r, 9, Color.FromArgb(23, 24, 28), Color.Empty);
+                var gl = Glass(m);
+                using (var path = Round(gl, 5))
+                {
+                    if (m.Pic != null) Pics.Paint(g, m.Pic, gl.Location, path);
+                    if (m.Over != null && m.Alpha > 0) Pics.Paint(g, m.Over, gl.Location, path, m.Alpha);
+                }
+                if (Mons.Count < 2) continue;
+                bool on = m.Id == Chosen;
+                if (on || m == hover) using (var p = Fluent.Round(new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), 9)) using (var pen = new Pen(on ? Fluent.Accent : Color.FromArgb(200, 255, 255, 255), 3)) g.DrawPath(pen, p);
+                using (var f = Fluent.Strong(9f))
+                {
+                    string name = m.Name + (m.Alone ? " · " + T.R("left alone") : "");
+                    var ts = TextRenderer.MeasureText(g, name, f, Size.Empty, TextFormatFlags.NoPadding);
+                    var tag = new Rectangle(gl.Right - ts.Width - 28, gl.Top + 8, ts.Width + 20, ts.Height + 8);
+                    Fluent.Fill(g, tag, tag.Height / 2f, on ? Fluent.Accent : Color.FromArgb(170, 0, 0, 0), Color.Empty);
+                    using (var b = new SolidBrush(on ? Fluent.AccentText : Color.White)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap }) g.DrawString(name, f, b, tag, sf);
                 }
             }
             if (Big != "")
-            {
-                using (var fb = new Font("Segoe UI Semibold", 22f))
-                using (var fs = new Font("Segoe UI", 9f))
+                using (var fb = Fluent.Strong(15f))
+                using (var fs = Fluent.UI(9f))
                 {
                     var s1 = g.MeasureString(Big, fb); var s2 = g.MeasureString(SmallText, fs);
-                    var box = new RectangleF(r.Left + 16, r.Bottom - 16 - s1.Height - s2.Height - 12, Math.Max(s1.Width, s2.Width) + 20, s1.Height + s2.Height + 12);
-                    using (var p2 = Round(Rectangle.Round(box), 10))
-                    using (var br = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillPath(br, p2);
-                    g.DrawString(Big, fb, Brushes.White, box.Left + 10, box.Top + 4);
-                    using (var br = new SolidBrush(Color.FromArgb(220, 255, 255, 255)))
-                        g.DrawString(SmallText, fs, br, box.Left + 11, box.Top + 4 + s1.Height);
+                    var box = new RectangleF((Width - s1.Width - s2.Width - 22) / 2, Height - s1.Height - 13, s1.Width + s2.Width + 22, s1.Height + 6);
+                    Fluent.Fill(g, box, 12, Color.FromArgb(170, 0, 0, 0), Color.Empty);
+                    g.DrawString(Big, fb, Brushes.White, box.Left + 9, box.Top + 3);
+                    using (var br = new SolidBrush(Color.FromArgb(220, 255, 255, 255))) g.DrawString(SmallText, fs, br, box.Left + 11 + s1.Width, box.Top + 3 + (s1.Height - s2.Height) / 2);
                 }
+            // rounded corners: the window's colour around them
+            using (var path = Round(full, 14)) using (var out_ = new Region(new Rectangle(-1, -1, Width + 2, Height + 2)))
+            {
+                out_.Exclude(path);
+                using (var b = new SolidBrush(BackColor)) g.FillRegion(b, out_);
+                using (var pen = new Pen(BackColor, 1.5f)) g.DrawPath(pen, path);
             }
+            base.OnPaint(e);
         }
 
         public static GraphicsPath Round(Rectangle r, int rad)
@@ -2274,6 +2444,10 @@ namespace Dayscape
         Preview preview = new Preview();
         FSlider slider = new FSlider();
         FButton now = new FButton(), use = new FButton { Kind = FButton.K.Accent }, settings = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Gear };
+        FButton play = new FButton { Kind = FButton.K.Accent, Glyph = "\uE768" }, donate = new FButton { Kind = FButton.K.Subtle, Glyph = "\uEB52", Tint = Color.FromArgb(232, 70, 124) };
+        string on;                                                   // the screen you are choosing for (null = all of them)
+        System.Diagnostics.Stopwatch playing; double playFrom; bool playFollowed;
+        System.Windows.Forms.Timer reel = new System.Windows.Forms.Timer { Interval = 15 };
         Label sunLbl = new Label(), status = new Label(), title = new Label();
         FProgress prog = new FProgress();
         int footY;
@@ -2300,7 +2474,7 @@ namespace Dayscape
             BackColor = Fluent.Bg; ForeColor = Fluent.Text;
             Fluent.Window(this);
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size = new Size(Math.Min(1000, area.Width - 40), Math.Min(800, area.Height - 30));
+            Size = new Size(Math.Min(1000, area.Width - 40), Math.Min(900, area.Height - 30));
             MinimumSize = new Size(640, 560);
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -2308,6 +2482,16 @@ namespace Dayscape
             settings.Size = new Size(36, 36);
             settings.Click += (s, a_) => OpenSettings();
             tip.SetToolTip(settings, T.R("Settings"));
+
+            donate.Text = T.R("Donate"); donate.Height = 36; donate.Fit(); donate.Visible = Engine.DonateUrl != "";
+            donate.Click += (s, a_) => { try { Process.Start(Engine.DonateUrl); } catch { } };
+            tip.SetToolTip(donate, T.R("Dayscape is free – a small gift keeps it going"));
+
+            play.Size = new Size(40, 36);
+            play.Click += (s, a_) => { if (playing != null) StopPlay(true); else Play(); };
+            tip.SetToolTip(play, T.R("Play the whole day in ten seconds"));
+            reel.Tick += (s, a_) => { if (playing == null) return; if (playing.Elapsed.TotalSeconds >= 10 || WindowState == FormWindowState.Minimized) StopPlay(true); else UpdatePreview(); };
+            preview.Hit += (m, a_) => { if (a_.Button == MouseButtons.Right) ScreenMenu(m, a_.Location); else if (a_.Button == MouseButtons.Left) ChooseScreen(m.Id); };
 
             upd.Visible = false; upd.Tint = Fluent.Accent; upd.Font = Fluent.Strong(9.75f);
             tip.SetToolTip(upd, T.R("Downloads the new version and restarts Dayscape – your themes and settings stay"));
@@ -2321,13 +2505,13 @@ namespace Dayscape
             };
 
             preview.BackColor = BackColor;
-            tip.SetToolTip(preview, T.R("Your desktop at the time below"));
+            tip.SetToolTip(preview, T.R("Your desktop at the time below") + (Screen.AllScreens.Length > 1 ? "\n" + T.R("Click to choose a landscape just for this screen · Right-click for more") : ""));
 
             now.Text = T.R("Automatic"); now.Fit();
-            now.Click += (s, a_) => { following = true; UpdatePreview(); };
+            now.Click += (s, a_) => { StopPlay(false); following = true; UpdatePreview(); };
             tip.SetToolTip(now, T.R("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."));
             slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.SmallChange = 15; slider.LargeChange = 60;
-            slider.Scroll += (s, a_) => { following = false; UpdatePreview(); };
+            slider.Scroll += (s, a_) => { StopPlay(false); following = false; UpdatePreview(); };
             tip.SetToolTip(slider, T.R("Drag to see the day – your wallpaper isn't changed"));
             sunLbl.AutoSize = true; sunLbl.ForeColor = Fluent.Sub;
             tip.SetToolTip(sunLbl, T.R("Sunrise and sunset where you are"));
@@ -2348,11 +2532,12 @@ namespace Dayscape
             use.Click += (s, a_) => UseSelected();
             tip.SetToolTip(use, T.R("Your wallpaper follows the sun with this theme – on every screen"));
 
-            Controls.AddRange(new Control[] { title, upd, settings, preview, now, slider, sunLbl, strip, prog, cardsBox, status, use });
+            Controls.AddRange(new Control[] { title, upd, donate, settings, preview, play, now, slider, sunLbl, strip, prog, cardsBox, status, use });
             Resize += (s, a_) => Arrange();
 
-            clock.Tick += (s, a_) => { if (following) UpdatePreview(); };
+            clock.Tick += (s, a_) => { if (following && playing == null) UpdatePreview(); };
             clock.Start();
+            FillScreens();
             SetUpDrop();
             FillCards();
             ready = true;
@@ -2366,6 +2551,7 @@ namespace Dayscape
             title.Location = new Point(m - 2, 14);
             upd.Location = new Point(title.Right + 14, 16);
             settings.Location = new Point(W - m - settings.Width + 8, 14);
+            donate.Location = new Point(settings.Left - donate.Width - 4, 14);
             int bottomH = 68;
             footY = H - bottomH;
             use.Location = new Point(W - m - use.Width, footY + (bottomH - use.Height) / 2);
@@ -2374,13 +2560,15 @@ namespace Dayscape
             int top = 62;
             int cardsMin = 200;                                  // room for one row of themes
             bool any = selected != null;                         // no theme yet: no slider and no strip, just the themes
-            now.Visible = slider.Visible = strip.Visible = any;
-            int stripH = any ? 112 : 0;                          // the day's pictures (+ room for a scrollbar)
+            play.Visible = now.Visible = slider.Visible = strip.Visible = any;
+            int stripH = !any ? 0 : strip.Controls.Count * 90 > W - 2 * m ? 118 : 98;      // the day's pictures (+ room for a scrollbar)
             int pvH = any ? Math.Max(110, Math.Min(440, H - top - 70 - stripH - cardsMin - bottomH)) : 130;
             preview.SetBounds(m, top, W - 2 * m, pvH);
+            preview.Place();
             int y = top + pvH + 12;
-            now.Location = new Point(m, y);
-            slider.SetBounds(m + now.Width + 12, y, W - 2 * m - now.Width - 12, 54);
+            play.Location = new Point(m, y);
+            now.Location = new Point(play.Right + 8, y); now.Height = play.Height;
+            slider.SetBounds(now.Right + 12, y, W - m - now.Right - 12, 54);
             sunLbl.Location = new Point(slider.Left + 8, y + 36);
             y += any ? 58 : 4;
             strip.SetBounds(m - 3, y, W - 2 * m + 6, stripH - 2);
@@ -2389,7 +2577,7 @@ namespace Dayscape
             if (prog.Visible) { prog.SetBounds(m, y, W - 2 * m, 22); y += 30; }         // only takes room while something is downloading
             cardsBox.SetBounds(m - 6, y, W - 2 * m + 12, Math.Max(60, footY - y));
             Invalidate(new Rectangle(0, footY - 2, W, 4));
-            if (any && ready && smallSize != preview.Area.Size && smalls.Count > 0) UpdatePreview();
+            if (any && ready && smallSize != Shape() && smalls.Count > 0) UpdatePreview();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -2416,10 +2604,11 @@ namespace Dayscape
         public void Sync()
         {
             if (en.NewVer != null && upd.Enabled) { upd.Text = string.Format(T.R("New version {0} – update"), en.NewVer); upd.Fit(); upd.Visible = true; }
+            FillScreens();
             Arrange();
-            var t = en.CurrentTheme();
-            status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Name) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
-            foreach (Card c in cards.Controls.OfType<Card>()) { bool on = en.On && t != null && c.Theme != null && c.Theme.Id == t.Id; if (on != c.InUse) { c.InUse = on; c.Invalidate(); } }
+            string mode; var t = en.ThemeOn(on, out mode);
+            status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Name + (on != null ? " · " + ScreenName(on) : "")) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
+            foreach (Card c in cards.Controls.OfType<Card>()) { bool lit = en.On && t != null && c.Theme != null && c.Theme.Id == t.Id; if (lit != c.InUse) { c.InUse = lit; c.Invalidate(); } }
             selPlan = null;
             UpdatePreview();
         }
@@ -2432,7 +2621,7 @@ namespace Dayscape
             foreach (var c in old) c.Dispose();
             var groups = new Dictionary<string, List<Card>>();
             Action<string, Card> Put = (g, c) => { if (!groups.ContainsKey(g)) groups[g] = new List<Card>(); groups[g].Add(c); };
-            var cur = en.CurrentTheme();
+            string how; var cur = en.ThemeOn(on, out how);
             var all = Store.AllThemes();
             var ui = SynchronizationContext.Current;
             Action<Card, Func<string>> Load = (c, file) => ThreadPool.QueueUserWorkItem(_ =>      // never on the window's own time
@@ -2489,44 +2678,153 @@ namespace Dayscape
             if (first != null) Select(first); else { selected = null; stripKey = null; }
         }
 
+        // ---------- your screens ----------
+        /// <summary>The screens as they are plugged in now.</summary>
+        void FillScreens()
+        {
+            var alone = en.Alone();
+            var now_ = Wall.Screens();
+            if (now_.Count == 0) now_ = Screen.AllScreens.Select(x => new KeyValuePair<string, Rectangle>(x.DeviceName, x.Bounds)).ToList();
+            if (on != null && now_.All(x => x.Key != on)) on = null;
+            if (now_.Count < 2) on = null;
+            else if (on == null && en.On && en.Own().Count > 0) on = (now_.Where(x => x.Value.X == 0 && x.Value.Y == 0).Concat(now_)).First().Key;      // they differ: you see one of them
+            var had = preview.Mons;
+            preview.Mons = now_.Select((x, i) => { var old = had.FirstOrDefault(m => m.Id == x.Key) ?? new Preview.Mon { Id = x.Key }; old.Real = x.Value; old.Name = string.Format(T.R("Screen {0}"), i + 1); old.Alone = alone.Contains(x.Key); return old; }).ToList();
+            preview.Chosen = on;
+            preview.Place();
+        }
+        string ScreenName(string id) { var m = preview.Mons.FirstOrDefault(x => x.Id == id); return m == null ? "" : m.Name; }
+
+        void ChooseScreen(string id)
+        {
+            StopPlay(false);
+            on = id == on && en.Own().Count == 0 ? null : id;             // once more: all of them again
+            string mode; var t = en.ThemeOn(on, out mode);
+            Sync();
+            if (t != null && en.On) Select(t);
+        }
+
+        void ScreenMenu(Preview.Mon m, Point at)
+        {
+            var cm = new ContextMenuStrip();
+            cm.Items.Add(string.Format(T.R("Choose a landscape for {0}"), m.Name), null, (s, a) => { if (on != m.Id) ChooseScreen(m.Id); });
+            if (!m.Alone) cm.Items.Add(T.R("Same on all screens"), null, (s, a) => { string mode; var t = en.On ? en.ThemeOn(m.Id, out mode) : selected; if (t == null) return; on = null; en.Use(t); following = true; Select(t); Sync(); });
+            cm.Items.Add(new ToolStripSeparator());
+            cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
+            FMenu.Style(cm);
+            cm.Closed += (s, a) => BeginInvoke((Action)cm.Dispose);
+            cm.Show(preview, at);
+        }
+
+        // ---------- the whole day in ten seconds – only here in the window, the wallpaper stays as it is ----------
+        void Play()
+        {
+            if (selected == null) return;
+            playFollowed = following; playFrom = following ? DateTime.Now.TimeOfDay.TotalSeconds : slider.Value * 60;
+            playing = Stopwatch.StartNew();
+            play.Glyph = "\uE71A"; play.Invalidate();
+            reel.Start();
+        }
+
+        void StopPlay(bool back)
+        {
+            if (playing == null) return;
+            playing = null; reel.Stop();
+            play.Glyph = "\uE768"; play.Invalidate();
+            if (!back) return;
+            following = playFollowed;
+            if (!following) slider.Jump((int)(playFrom / 60));
+            UpdatePreview();
+        }
+
         void Select(Theme t)
         {
             bool first = selected == null;
             selected = t; selPlan = null;
-            foreach (Card c in cards.Controls.OfType<Card>()) { bool on = c.Theme != null && c.Theme.Id == t.Id; if (on != c.Selected) { c.Selected = on; c.Invalidate(); } }
+            foreach (Card c in cards.Controls.OfType<Card>()) { bool lit = c.Theme != null && c.Theme.Id == t.Id; if (lit != c.Selected) { c.Selected = lit; c.Invalidate(); } }
             if (first) Arrange();
             UpdatePreview();
         }
 
-        /// <summary>The preview's pictures, ready in its own size. A day can have eighty: only the latest ones are kept.</summary>
-        Image SmallPic(Theme t, int i)
+        /// <summary>The preview's pictures, ready in each screen's size, with a tiny one for the light behind. Only the latest ones are kept.</summary>
+        Image SmallPic(string file, Size sz, bool soft)
         {
             Image im;
-            string k = t.Id + "/" + i;
-            if (smalls.TryGetValue(k, out im)) return im;
-            if (smalls.Count >= 24)
-                foreach (var old in smalls.Where(x => x.Value != preview.Pic && x.Value != preview.Over).OrderBy(x => x.Key.StartsWith(t.Id + "/") ? 1 : 0).Take(8).ToList()) { smalls.Remove(old.Key); old.Value.Dispose(); }
-            var a = preview.Area;
-            smallSize = a.Size;
-            return smalls[k] = Pics.Cover(t.Small(i), a.Width, a.Height);
+            string k = file + (soft ? "|soft" : "|" + sz.Width + "x" + sz.Height);
+            if (smalls.TryGetValue(k, out im)) { recent.Remove(k); recent.AddLast(k); return im; }
+            smallSize = Shape();
+            int max = 16 * Math.Max(1, preview.Mons.Count);
+            while (recent.Count >= max)
+            {
+                var old = recent.First.Value; recent.RemoveFirst();
+                var gone = smalls[old];
+                if (preview.Mons.Any(m => m.Pic == gone || m.Over == gone || m.Soft == gone || m.SoftOver == gone)) { recent.AddLast(old); if (++spared > 8) break; continue; }
+                smalls.Remove(old); gone.Dispose();
+            }
+            spared = 0;
+            recent.AddLast(k);
+            return smalls[k] = soft ? Pics.Cover(SmallPic(file, sz, false), 16, 9) : Pics.Cover(file, sz.Width, sz.Height);
         }
-        Size smallSize;
+        readonly LinkedList<string> recent = new LinkedList<string>(); int spared;
+        /// <summary>The size of everything in the preview: when it changes, the pictures are made again.</summary>
+        string Shape() { return string.Join(";", preview.Mons.Select(m => m.At.Width + "x" + m.At.Height)); }
+        string smallSize;
         bool ready;
+
+        void Put(Preview.Mon m, string a, string b, double f)
+        {
+            try
+            {
+                var sz = Preview.Glass(m).Size;
+                m.Pic = SmallPic(a, sz, false); m.Soft = SmallPic(a, sz, true);
+                m.Over = b == null || b == a ? null : SmallPic(b, sz, false); m.SoftOver = m.Over == null ? null : SmallPic(b, sz, true);
+                m.Alpha = f;
+            }
+            catch { m.Pic = m.Over = m.Soft = m.SoftOver = null; }
+        }
+
+        readonly Dictionary<string, Plan> others = new Dictionary<string, Plan>();     // the days of the other screens' themes
+        /// <summary>Every screen as it will look at this time.</summary>
+        void PutAll(double sec, int a, int b, double f)
+        {
+            foreach (var m in preview.Mons)
+            {
+                if (m.Alone)
+                {
+                    string own = m.Own ?? (m.Own = Wall.Shown(m.Id));
+                    if (own != "" && File.Exists(own)) Put(m, own, null, 0); else m.Pic = m.Over = m.Soft = m.SoftOver = null;
+                    continue;
+                }
+                m.Own = null;
+                string mode = "dynamic"; var t = on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out mode) ?? selected;
+                if (on == null || on == m.Id || t == selected) { Put(m, selected.Small(a), b >= 0 ? selected.Small(b) : null, f); continue; }
+                int a2, b2 = -1; double f2 = 0, x, y;
+                if (mode != "dynamic" && following && playing == null) a2 = Engine.Fixed(t, mode);
+                else
+                {
+                    Plan p;
+                    if (!others.TryGetValue(t.Id, out p) || p.Day0 != DateTime.Today) others[t.Id] = p = en.PlanFor(t, DateTime.Today);
+                    p.At(sec, en.Cap(), out a2, out b2, out f2, out x, out y);
+                }
+                Put(m, t.Small(a2), b2 >= 0 ? t.Small(b2) : null, f2);
+            }
+        }
 
         void UpdatePreview()
         {
             if (!ready) return;
-            if (selected == null) { preview.Pic = preview.Over = null; preview.Big = ""; preview.Invalidate(); return; }
-            if (smalls.Count > 0 && smallSize != preview.Area.Size) ClearSmalls();
+            if (selected == null) { foreach (var m in preview.Mons) m.Pic = m.Over = null; preview.Big = ""; preview.Invalidate(); return; }
+            if (smalls.Count > 0 && smallSize != Shape()) ClearSmalls();
             var nowT = DateTime.Now;
-            if (following) slider.Value = (int)nowT.TimeOfDay.TotalMinutes;
+            if (following && playing == null) slider.Value = (int)nowT.TimeOfDay.TotalMinutes;
             var day0 = nowT.Date;
             if (selPlan == null || selPlan.Day0 != day0) selPlan = en.PlanFor(selected, day0);
             double sec = following ? nowT.TimeOfDay.TotalSeconds : slider.Value * 60;
+            if (playing != null) { sec = (playFrom + playing.Elapsed.TotalSeconds * 8640) % 86400; slider.Jump((int)(sec / 60)); }
             int a, b; double f, fs, fl;
-            string mode = Store.Str(en.C, "mode", "dynamic");
-            var cur = en.CurrentTheme();
-            if (following && en.On && cur != null && cur.Id == selected.Id && mode != "dynamic")
+            string mode; var cur = en.ThemeOn(on, out mode);
+            bool live = following && playing == null;
+            if (live && en.On && cur != null && cur.Id == selected.Id && mode != "dynamic")
             {
                 a = Engine.Fixed(selected, mode); b = -1; f = 0;
             }
@@ -2550,23 +2848,17 @@ namespace Dayscape
             {
                 if (th.IsAdd) continue;
                 int keptPic = keptHere ? Engine.Fixed(selected, mode) : -1;
-                bool c = keptHere && following ? th.Index == keptPic : th.Tag is int && (int)th.Tag == curSeg;
+                bool c = keptHere && live ? th.Index == keptPic : th.Tag is int && (int)th.Tag == curSeg;
                 bool k = keptHere && th.Index == keptPic;
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
-                if (c && following) strip.ScrollControlIntoView(th);
+                if (c && live) strip.ScrollControlIntoView(th);
             }
-            try
-            {
-                preview.Pic = SmallPic(selected, a);
-                preview.Over = b >= 0 && b != a ? SmallPic(selected, b) : null;
-                preview.Alpha = f;
-            }
-            catch { preview.Pic = preview.Over = null; }
+            PutAll(sec, a, b, f);
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
-            preview.SmallText = following ? T.R("Now") : T.R("Preview");
+            preview.SmallText = playing != null ? T.R("Playing your day") : following ? T.R("Now") : T.R("Preview");
             preview.Invalidate();
-            if (!following) preview.Update();                        // right now, also while the slider is moving
+            if (!live) preview.Update();                        // right now, also while the slider is moving
             bool sun = selPlan.Rise >= 0 && selPlan.Set >= 0;
             slider.Sun(sun ? (int)(selPlan.Rise / 60) : -1, sun ? (int)(selPlan.Set / 60) : -1);      // the slider shows the times itself
             sunLbl.Text = sun ? "" : T.R("The sun doesn't rise or set here today");
@@ -2601,11 +2893,11 @@ namespace Dayscape
                 var ts = TimeSpan.FromSeconds(sg.Start);
                 th.When = i == 0 && sg.Start == 0 ? "00:00" : string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
                 int mid = (sg.Start + end) / 2;                  // middle of its time: the picture on its own, no fade
-                th.Click += (s, a_) => { following = false; slider.Value = Math.Min(slider.Maximum, mid / 60); UpdatePreview(); };
+                th.Click += (s, a_) => { StopPlay(false); following = false; slider.Value = Math.Min(slider.Maximum, mid / 60); UpdatePreview(); };
                 th.DoubleClick += (s, a_) =>
                 {
                     var t2 = (Thumb)s;
-                    if (t2.Kept) en.SetMode("dynamic"); else en.Keep(selected, t2.Index);
+                    if (t2.Kept) en.Release(on); else en.Keep(selected, t2.Index, on);
                     following = true; Sync();
                 };
                 tip.SetToolTip(th, T.R("Click to see this picture, double-click to keep it all day"));
@@ -2634,7 +2926,8 @@ namespace Dayscape
         void UseSelected()
         {
             if (selected == null) return;
-            en.Use(selected);
+            StopPlay(false);
+            if (on == null) en.Use(selected); else en.UseOn(on, selected);
             following = true;
             Sync();
         }
@@ -2644,6 +2937,7 @@ namespace Dayscape
             if (MessageBox.Show(this, string.Format(T.R("Remove the theme \"{0}\"?"), t.Name), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             var cur = en.CurrentTheme();
             if (cur != null && cur.Id == t.Id && en.On) en.TurnOff();
+            en.Forget(t.Id);
             ClearSmalls();
             Import.TryDelete(t.Dir);
             FillCards(); Sync();
@@ -2683,15 +2977,17 @@ namespace Dayscape
                         MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
+                    others.Clear();
                     var cur = en.CurrentTheme();
+                    if (en.Own().Values.Any(v => Convert.ToString(v).Split('|')[0] == t.Id)) en.Refresh();
                     if (cur != null && cur.Id == t.Id)        // new pictures for the theme in use
                     {
                         if (Store.Str(en.C, "mode", "dynamic").StartsWith("pic:")) { en.C["mode"] = "dynamic"; Store.Save(en.C); }      // the numbers are new
                         en.Refresh();
                     }
-                    string on = wanted == it.Name || selected == null ? t.Id : selected.Id;       // picked something else since? stay there
+                    string show = wanted == it.Name || selected == null ? t.Id : selected.Id;       // picked something else since? stay there
                     ClearSmalls(); stripKey = null;
-                    FillCards(); Select(Store.AllThemes().FirstOrDefault(x => x.Id == on) ?? t);
+                    FillCards(); Select(Store.AllThemes().FirstOrDefault(x => x.Id == show) ?? t);
                     Sync();
                 }, null);
             });
@@ -2790,14 +3086,14 @@ namespace Dayscape
 
         void ClearSmalls()
         {
-            preview.Pic = preview.Over = null;
+            foreach (var m in preview.Mons) m.Pic = m.Over = m.Soft = m.SoftOver = null;
             foreach (var im in smalls.Values) im.Dispose();
-            smalls.Clear();
+            smalls.Clear(); recent.Clear();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            clock.Stop(); clock.Dispose();
+            clock.Stop(); clock.Dispose(); playing = null; reel.Dispose();
             ClearSmalls();
             if (en.On && !en.Reopening && en.Opt("tray") && Store.Str(en.C, "told", "") == "")
             {
@@ -3092,9 +3388,6 @@ namespace Dayscape
             var fb = new FButton { Text = T.R("Feedback"), Location = new Point(Pad, y) }.Fit();
             tip.SetToolTip(fb, T.R("What is good, what is wrong, or what do you miss?"));
             fb.Click += (s, a) => { using (var f = new FeedbackForm()) f.ShowDialog(this); };
-            var don = new FButton { Text = T.R("Donate"), Location = new Point(fb.Right + 8, y) }.Fit();
-            tip.SetToolTip(don, T.R("Dayscape is free – a small gift keeps it going"));
-            don.Click += (s, a) => { try { Process.Start(Engine.DonateUrl); } catch { } };
             var un = new FButton { Text = T.R("Uninstall Dayscape…") }.Fit();
             un.Location = new Point(Pad + In - un.Width, y);
             tip.SetToolTip(un, T.R("Removes Dayscape, its themes and settings, and gives you your old wallpaper back"));
@@ -3106,7 +3399,7 @@ namespace Dayscape
                 Close();
                 en.Uninstall();
             };
-            foreach (var b in new[] { fb, don, un }) { b.BackColor = Fluent.Bg; box.Controls.Add(b); }
+            foreach (var b in new[] { fb, un }) { b.BackColor = Fluent.Bg; box.Controls.Add(b); }
             y += 40;
         }
     }

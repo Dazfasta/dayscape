@@ -156,6 +156,7 @@ namespace Dayscape
         public enum K { Standard, Accent, Subtle }
         public K Kind = K.Standard;
         public string Glyph = "";
+        const string HeartGlyph = "\uEB52";       // the heart alone has the colour, not the word beside it
         public Color Tint = Color.Empty;          // text colour for Subtle buttons (e.g. accent for a link-like button)
         protected bool hover, down;
         public DialogResult DialogResult { get; set; }
@@ -213,7 +214,7 @@ namespace Dayscape
             else
             {
                 fill = down ? Fluent.SubtlePressed : hover ? Fluent.SubtleHover : Color.Empty;
-                if (Tint != Color.Empty) fg = Tint;
+                if (Tint != Color.Empty && Glyph != HeartGlyph) fg = Tint;
                 if (!Enabled) fg = Fluent.Sub;
             }
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
@@ -225,7 +226,7 @@ namespace Dayscape
             int gw = Glyph != "" ? 16 : 0, gap = gw > 0 && tw > 0 ? 8 : 0;
             int x = (Width - (gw + gap + tw)) / 2;
             if (gw > 0) using (var fi = Fluent.Icons(10.5f))
-                TextRenderer.DrawText(g, Glyph, fi, new Rectangle(x, 0, 16, Height), fg, flags | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, Glyph, fi, new Rectangle(x, 0, 16, Height), Glyph == HeartGlyph ? Tint : fg, flags | TextFormatFlags.HorizontalCenter);
             if (tw > 0) TextRenderer.DrawText(g, Text, Font, new Rectangle(x + gw + gap, 0, tw + 2, Height), fg, flags);
         }
     }
@@ -294,6 +295,9 @@ namespace Dayscape
             get { return val; }
             set { int v = Math.Max(Minimum, Math.Min(Maximum, value)); if (v != val) { val = v; if (drag) { shown = v; Invalidate(); } else Glide(); } }
         }
+
+        /// <summary>There at once, without gliding.</summary>
+        public void Jump(int v) { val = Math.Max(Minimum, Math.Min(Maximum, v)); shown = val; Invalidate(); }
 
         float X(float v) { return 13 + (Width - 26) * (v - Minimum) / Math.Max(1, Maximum - Minimum); }
 
