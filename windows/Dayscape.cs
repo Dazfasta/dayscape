@@ -762,7 +762,7 @@ namespace Dayscape
             Position(Epoch.AddSeconds(k * 1200), lat, lon, out x, out lit, out tilt);
             int l = Near(lit * 40), t = Near(tilt / 5) % 72;
             double high = Sun.Altitude(when, lat, lon);
-            if (high > -2)                                            // pale in a light sky; a thin one can't be seen at all
+            if (high > -4)                                            // pale in a light sky; a thin one can't be seen at all
             {
                 int d = Near(4 * Ease(2, 14, alt) * Ease(.1, .5, l / 40.0));
                 return d > 0 ? d + 5 * (l + 41 * (t + 72 * 5)) : 0;
@@ -802,7 +802,7 @@ namespace Dayscape
             int dark = n / 5 / 41 / 72; bool day = dark == 5;
             if (dark > 0 && !day) { g.Flush(FlushIntention.Sync); Darken(bm, dark); }
             if (q == 0) return;
-            double r = place[2] * box.Width * (day ? .75 : 1), cx = box.X + place[0] * box.Width, cy = box.Y + place[1] * box.Height;
+            double r = place[2] * box.Width * (day ? .5 : 1), cx = box.X + place[0] * box.Width, cy = box.Y + place[1] * box.Height;
             double low = seen.Top + 1.3 * r - cy;                     // a very wide screen cuts the top away: a little lower then
             if (low > .045 * box.Height || cx < seen.Left + r || cx > seen.Right - r) return;
             cy += Math.Max(0, low);
@@ -852,7 +852,7 @@ namespace Dayscape
                 }
                 using (var ia = new ImageAttributes())
                 {
-                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)(q * (day ? .17 : 1)) });
+                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)(q * (day ? .12 : 1)) });
                     using (var b = new TextureBrush(face, new Rectangle(0, 0, S, S), ia)) { b.TranslateTransform(ox, oy); g.FillPolygon(b, edge.ToArray()); }
                 }
             }

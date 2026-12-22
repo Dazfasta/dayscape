@@ -128,7 +128,7 @@ def moon_code(when, lat, lon):
     alt = sun.moon(when, lat, lon)[0]
     high = sun.position(when, lat, lon)[0]
     lit, tilt = _moon_look(math.floor(when.timestamp() / PASS), lat, lon)
-    if high > -2:                                            # pale in a light sky; a thin one can't be seen at all
+    if high > -4:                                            # pale in a light sky; a thin one can't be seen at all
         q = math.floor(4 * _ease(2, 14, alt) * _ease(.1, .5, lit / 40) + .5)
         return q + 5 * (lit + 41 * (tilt + 72 * 5)) if q else 0
     night = _ease(2, 9, -high)
@@ -156,7 +156,7 @@ def draw_moon(im, i, place, box):
     if dark and not day:                                     # no moonlight: darker, but not the lamps
         f = 1 - .075 * dark
         im.paste(im.point([round(v * (f + (1 - f) * (v / 255) ** 2)) for v in range(256)] * 3))
-    r = place[2] * box[2] * (.75 if day else 1)              # in the daytime just a hint
+    r = place[2] * box[2] * (.5 if day else 1)               # in the daytime just a hint
     cx, cy = box[0] + place[0] * box[2], box[1] + place[1] * box[3]
     low = 1.3 * r - cy                                       # a very wide screen cuts the top away: a little lower then
     if not q or low > .045 * box[3] or not r < cx < im.width - r:
@@ -187,7 +187,7 @@ def draw_moon(im, i, place, box):
     for d in range(90, -91, -3):
         edge.append(((1 - 2 * lit) * math.cos(math.radians(d)), math.sin(math.radians(d))))
     shape = Image.new("L", (S, S))
-    ImageDraw.Draw(shape).polygon([(c + ox + R * (u * rx - v * ry), c + oy + R * (u * ry + v * rx)) for u, v in edge], fill=round(255 * q * (.17 if day else 1)))
+    ImageDraw.Draw(shape).polygon([(c + ox + R * (u * rx - v * ry), c + oy + R * (u * ry + v * rx)) for u, v in edge], fill=round(255 * q * (.12 if day else 1)))
     face = Image.new("L" if day else "RGB", (S, S), 255 if day else (244, 242, 228))
     fd = ImageDraw.Draw(face)
     for x, y, w in ((-.32, -.30, .27), (.18, -.52, .13), (.36, .08, .21), (-.12, .40, .17), (-.58, .22, .12), (.42, .52, .10), (.02, -.08, .09)):
