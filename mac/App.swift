@@ -68,6 +68,11 @@ final class Model: ObservableObject {
         config.same = true; config.screens = [:]; preview = config.theme; engine.update(); lookThere()
     }
     /// The slider where this screen is: now, or where it was stopped.
+    /// Every landscape's picture for right now, made ready before you click: then browsing never waits.
+    func ready() {
+        let sec = Model.nowSeconds(), us = themes.flatMap { t -> [URL] in let q = blend(t, sec); return [t.small(q.a), t.small(q.b)] }
+        DispatchQueue.global(qos: .utility).async { _ = us.first.map { Pics.load($0, 48) }; for u in us { for side in [960, 48] { _ = Pics.load(u, side) } } }
+    }
     func lookThere() {
         at = Model.nowSeconds()
         if let h = config.held?[spot], let t = shown, h.theme == t.id, let k = moments(t).first(where: { $0.pic == h.pic }) { at = k.at }
@@ -148,8 +153,8 @@ final class Model: ObservableObject {
 
 // MARK: - small pictures, kept only while the window is open
 final class Pics {
-    static let cache: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 40; return c }()
-    static let queue = DispatchQueue(label: "dayscape.pics", qos: .userInitiated)
+    static let cache: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 120; c.totalCostLimit = 90_000_000; return c }()
+    static let queue = DispatchQueue(label: "dayscape.pics", qos: .userInitiated), light = CIContext(options: [.cacheIntermediates: false])
     static func ready(_ u: URL, _ side: Int) -> NSImage? { cache.object(forKey: "\(side) \(u.absoluteString)" as NSString) }
     static func load(_ u: URL, _ side: Int) -> NSImage? {
         let k = "\(side) \(u.absoluteString)" as NSString
@@ -157,7 +162,7 @@ final class Pics {
         guard let d = u.isFileURL ? CGImageSourceCreateWithURL(u as CFURL, nil) : (try? Data(contentsOf: u)).flatMap({ CGImageSourceCreateWithData($0 as CFData, nil) }),
               let im = CGImageSourceCreateThumbnailAtIndex(d, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side] as CFDictionary)
         else { return nil }
-        let n = side <= 48 ? soft(im) : NSImage(cgImage: im, size: .zero); cache.setObject(n, forKey: k); return n
+        let n = side <= 48 ? soft(im) : NSImage(cgImage: im, size: .zero); cache.setObject(n, forKey: k, cost: im.width * im.height * 4); return n
     }
 }
 /// Only the light of a picture, for behind the screens: blurred once, so nothing has to be blurred while it moves.
@@ -165,53 +170,90 @@ func soft(_ im: CGImage) -> NSImage {
     let small = CIImage(cgImage: im), big = small.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: ["inputRadius": 3.2]).cropped(to: small.extent)
         .transformed(by: CGAffineTransform(scaleX: 6, y: 6)).clampedToExtent().applyingFilter("CIGaussianBlur", parameters: ["inputRadius": 7])
     let r = CGRect(x: 0, y: 0, width: im.width * 6, height: im.height * 6)
-    guard let out = CIContext(options: [.cacheIntermediates: false]).createCGImage(big, from: r) else { return NSImage(cgImage: im, size: .zero) }
+    guard let out = Pics.light.createCGImage(big, from: r) else { return NSImage(cgImage: im, size: .zero) }
     return NSImage(cgImage: out, size: .zero)
 }
 final class PicLoader: ObservableObject {
-    @Published var image: NSImage?
-    private var want: URL?
+    @Published var pics: [(n: Int, image: NSImage)] = []
+    private var want: URL?, n = 0
     func load(_ u: URL, _ side: Int) {
         if want == u { return }; want = u
+        if let i = Pics.ready(u, side) { return show(i) }
         Pics.queue.async { [weak self] in
             guard self?.want == u else { return }                 // the slider has moved on already
-            let i = Pics.load(u, side); DispatchQueue.main.async { if let s = self, s.want == u, let i = i { s.image = i } }
+            let i = Pics.load(u, side); DispatchQueue.main.async { if let s = self, s.want == u, let i = i { s.show(i) } }
         }
     }
+    private func show(_ i: NSImage) {
+        if pics.last?.image === i { return }
+        n += 1; let me = n
+        withAnimation(.easeInOut(duration: 0.3)) { pics.append((me, i)) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.pics.removeAll { $0.n < me } }
+    }
 }
+/// A new picture lies on top and fades in; the one below goes when it can't be seen any more. So nothing ever blinks or jumps.
+let softly = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
 struct Pic: View {
     let url: URL, side: Int
     @StateObject private var l = PicLoader()
     var body: some View {
         Color.gray.opacity(0.15).overlay {                 // the picture never pushes on what is around it
-            if let i = l.image { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill) }
+            ZStack {
+                if l.pics.isEmpty, let i = Pics.ready(url, side) { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill) }
+                ForEach(l.pics, id: \.n) { Image(nsImage: $0.image).resizable().aspectRatio(contentMode: .fill).transition(softly) }
+            }
         }.clipped()
         .onAppear { l.load(url, side) }
         .onChange(of: url) { l.load($0, side) }
     }
 }
-/// Two pictures, one turning into the other. Those coming next are fetched ahead, so nothing blinks.
-final class Ahead: ObservableObject {
-    var last: NSImage?
-    private var asked = Set<URL>()
-    func want(_ us: [URL], _ side: Int) {
-        for u in us where !asked.contains(u) && Pics.ready(u, side) == nil {
-            asked.insert(u)
-            Pics.queue.async { [weak self] in _ = Pics.load(u, side); DispatchQueue.main.async { self?.asked.remove(u); self?.objectWillChange.send() } }
+/// What the preview shows: the picture now and the one it is turning into. Going on to the next one is seamless;
+/// another landscape, or another time of day, fades in over the one before.
+final class Reel: ObservableObject {
+    struct Frame { let n: Int; var key: String, theme: String, a: Int, b: Int, x: NSImage, y: NSImage?, f: Double }
+    @Published var frames: [Frame] = []
+    static let time = 0.4
+    private var want = "", n = 0, jumped = Date.distantPast, asked = Set<URL>()
+    func go(_ t: Theme, _ a: Int, _ b: Int, _ f: Double, _ side: Int) {
+        let key = "\(t.id) \(t.stamp) \(a) \(b)"; want = key
+        if frames.last?.key != key { take(key, t, a, b, f, side) }
+        let c = t.count                                     // the ones coming next are fetched ahead
+        for (i, u) in [a, b, (b + 1) % c, (b + 2) % c].map({ t.small($0) }).enumerated() where Pics.ready(u, side) == nil && !asked.contains(u) {
+            asked.insert(u)                                 // the one you are waiting for goes ahead of everything else
+            DispatchQueue.global(qos: i < 2 ? .userInteractive : .utility).async { [weak self] in _ = Pics.load(u, side); DispatchQueue.main.async { guard let s = self else { return }; s.asked.remove(u); if s.want == key, s.frames.last?.key != key || s.frames.last?.y == nil { s.take(key, t, a, b, f, side) } } }
         }
+    }
+    private func take(_ key: String, _ t: Theme, _ a: Int, _ b: Int, _ f: Double, _ side: Int) {
+        guard let x = Pics.ready(t.small(a), side) else { return }          // until it is here, the one before stays
+        let y = a == b ? nil : Pics.ready(t.small(b), side)
+        if let o = frames.last {
+            let next = o.theme == t.id && !Set([a, b]).isDisjoint(with: [o.a, o.b]), quick = Date().timeIntervalSince(jumped) < 0.12      // dragging fast
+            if !next { jumped = Date() }
+            if next || quick { frames[frames.count - 1] = Frame(n: o.n, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f); return }
+        }
+        n += 1; let me = n, new = Frame(n: me, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f)
+        if frames.isEmpty { frames = [new]; return }
+        withAnimation(.easeInOut(duration: Self.time)) { frames.append(new) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.time + 0.1) { [weak self] in self?.frames.removeAll { $0.n < me } }
     }
 }
 struct Fade: View {
     let t: Theme, a: Int, b: Int, f: Double, side: Int
-    @StateObject private var h = Ahead()
+    @StateObject private var r = Reel()
     var body: some View {
-        let n = t.entries.count, ia = Pics.ready(t.small(a), side) ?? h.last, ib = a == b || f <= 0 ? nil : Pics.ready(t.small(b), side)
+        let key = "\(t.id) \(t.stamp) \(a) \(b)"
         Color(white: 0.09).overlay {
-            if let i = ia { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill) }
-            if let i = ib { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).opacity(f) }
+            ZStack {
+                ForEach(r.frames, id: \.n) { q in
+                    ZStack {
+                        Image(nsImage: q.x).resizable().aspectRatio(contentMode: .fill)
+                        if let y = q.y { Image(nsImage: y).resizable().aspectRatio(contentMode: .fill).opacity(q.key == key ? f : q.f) }
+                    }.transition(softly)
+                }
+            }
         }.clipped()
-        .onAppear { h.want([t.small(a), t.small(b)], side) }
-        .onChange(of: "\(t.id) \(a) \(b)") { _ in h.last = Pics.ready(t.small(a), side) ?? h.last; h.want([a, b, (b + 1) % n, (b + 2) % n].map { t.small($0) }, side) }
+        .onAppear { r.go(t, a, b, f, side) }
+        .onChange(of: key) { _ in r.go(t, a, b, f, side) }
     }
 }
 struct NightHalf: Shape {
@@ -471,7 +513,7 @@ struct Strip: View {
         let gap = { (a: Double) -> Double in let d = abs(a - m.at); return min(d, 86400 - d) }
         let now = ks.min { gap($0.at) < gap($1.at) }?.pic
         HStack(spacing: 8) {
-            ForEach(ks, id: \.pic) { k in
+            ForEach(Array(ks.enumerated()), id: \.offset) { _, k in
                 VStack(spacing: 4) {
                     Color.clear.aspectRatio(16 / 9, contentMode: .fit).overlay(Pic(url: theme.small(k.pic), side: 320)).clipShape(RoundedRectangle(cornerRadius: 7))
                         .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(k.pic == now ? Color.accentColor : .primary.opacity(0.1), lineWidth: k.pic == now ? 2.5 : 1))
@@ -567,7 +609,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
             m.mons = Mon.now(); m.screen = NSScreen.main?.key ?? ""
             m.preview = Engine.themeID(m.config, m.screen) ?? m.themes.first?.id; m.lookThere()
             let w = makeWindow(m)
-            w.delegate = self; w.center(); win = w; m.look(); m.checkUpdate(false)
+            w.delegate = self; w.center(); win = w; m.ready(); m.look(); m.checkUpdate(false)
         }
         NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true); win?.makeKeyAndOrderFront(nil)
     }
@@ -613,6 +655,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--selftest") { selftest(); return }
         if a.contains("--proof") { proof(); return }
         if a.contains("--swap") { swap(); return }
+        if a.contains("--browse") { browse(); return }
+        if a.contains("--veil") { veil(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }
         #endif
         let app = NSApplication.shared, d = Delegate()

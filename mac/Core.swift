@@ -448,7 +448,7 @@ enum Veil {
             old?.orderOut(nil)
             guard on[key]?.win === w else { return }      // you have chosen another one meanwhile
             change()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if on[key]?.win === w { off(key) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if on[key]?.win === w { off(key) } }      // macOS needs a moment to open it
         }
         let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0; a.toValue = 1; a.duration = time; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         l.opacity = 1; l.add(a, forKey: "in")

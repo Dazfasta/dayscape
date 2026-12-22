@@ -39,6 +39,45 @@ func selftest() {
     }
     sheet(0); app.run()
 }
+/// Browse between the landscapes in the window and photograph the preview all the way: does it fade, and how soon does it start?
+func browse() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    let m = Model(); m.preview = m.themes.first?.id; m.at = 12 * 3600; m.ready(); let w = makeWindow(m); w.setContentSize(NSSize(width: 820, height: 860)); w.setFrameOrigin(NSPoint(x: -700, y: 40)); w.orderBack(nil)
+    let v = w.contentView!; var k = 0
+    func col(_ x: Double, _ y: Double) -> Int { x > 400 ? one(x, y) + one(300, 210) + one(480, 90) : one(x, y) }
+    func one(_ x: Double, _ y: Double) -> Int {
+        let r = NSRect(x: x, y: v.isFlipped ? y : v.bounds.height - y, width: 4, height: 4), b = v.bitmapImageRepForCachingDisplay(in: r)!; v.cacheDisplay(in: r, to: b)
+        let c = b.colorAt(x: 1, y: 1)!.usingColorSpace(.sRGB)!; return Int((c.redComponent + c.greenComponent + c.blueComponent) * 255)
+    }
+    let acts: [(String, () -> Void)] = m.themes.dropFirst().map { t in ("landskap " + t.name, { m.preview = t.id }) } + [("tid 21:00", { m.at = 21 * 3600 }), ("tid 09:30", { m.at = 9.5 * 3600 }), ("första landskapet", { m.preview = m.themes.first?.id })]
+    func go() {
+        guard k < acts.count else { exit(0) }
+        let (n, a) = acts[k]; k += 1; var big = [col(410, 150)], strip = [col(80, 520)], first = 0.0, hitch = 0.0, last = Date(); let t0 = Date(); a()
+        Timer.scheduledTimer(withTimeInterval: 0.012, repeats: true) { t in
+            hitch = max(hitch, Date().timeIntervalSince(last)); let x = col(410, 150), y = col(80, 520); last = Date()
+            if x != big.last { if first == 0 { first = Date().timeIntervalSince(t0) }; big.append(x) }; if y != strip.last { strip.append(y) }
+            if Date().timeIntervalSince(t0) > 1.1 { t.invalidate(); print(String(format: "%@: börjar %.0f ms, hack %.0f ms", n, first * 1000, hitch * 1000), "stor", big, "remsa", strip, memory(), "MB"); go() }
+        }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { go() }; app.run()
+}
+/// What the veil really looks like on the screen, moment by moment (only our own window is photographed).
+func veil() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    typealias F = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    let f = unsafeBitCast(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage"), to: F.self), s = NSScreen.main!, before = NSWorkspace.shared.desktopImageURL(for: s)!, im = Veil.open(before)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        let t0 = Date(); Veil.show(before, im, s) { print("bytet sker", Int(Date().timeIntervalSince(t0) * 1000), "ms") }
+        let w = Veil.on[s.key]!.win
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
+            var a = -1; if let i = f(CGRect(x: 700, y: 400, width: 8, height: 8), 8, UInt32(w.windowNumber), 0)?.takeRetainedValue() {
+                var px = [UInt8](repeating: 0, count: 4); CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(i, in: CGRect(x: 0, y: 0, width: 1, height: 1)); a = Int(px[3]) }
+            print(Int(Date().timeIntervalSince(t0) * 1000), "ms täckning", a, "lager", w.contentView?.layer?.presentation()?.opacity ?? -1, w.isVisible)
+            if Date().timeIntervalSince(t0) > 2.4 { exit(0) }
+        }
+    }
+    app.run()
+}
 /// Everything that needs no window: files in, times out.  --proof HEIC PHOTO PHOTO PHOTO DDW
 func proof() {
     func ok(_ n: String, _ v: Bool) { print(v ? "OK  " : "FEL ", n) }
