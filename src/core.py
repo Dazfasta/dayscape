@@ -531,7 +531,7 @@ ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.8/"
 ORIGINAL_PICTURES = 95
 EDITION = 2               # a higher number: those with older pictures are offered the new ones
 ORIGINALS = {   # name: (MB, key)
-    "Chichén Itzá": (415, "chichen-itza"),
+    "Maja": (415, "maja"),
     "Victoria Falls": (471, "victoria-falls"),
     "Everbay": (315, "everbay"),
     "Great Wall": (389, "great-wall"),
@@ -668,6 +668,11 @@ def original_dir(name):
 def is_old(t):
     """One of Dayscape's own landscapes with older pictures: new ones are waiting."""
     return t.get("source") == "originals" and t.get("edition", 1) < EDITION and t["name"] in ORIGINALS
+
+
+def title(t):
+    """The name to show: a landscape that still has its older pictures says so."""
+    return t["name"] + (" (old)" if is_old(t) else "")
 
 
 def gallery_get(name, progress=None):

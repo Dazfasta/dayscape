@@ -769,7 +769,7 @@ class Window(Adw.ApplicationWindow):
                 v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                 child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
                 v.append(self.new_pictures(t, pic, child) if core.is_old(t) else pic)
-                v.append(Gtk.Label(label=t["name"], xalign=0, ellipsize=3, css_classes=["heading"]))
+                v.append(Gtk.Label(label=core.title(t), xalign=0, ellipsize=3, css_classes=["heading"]))
                 child.tid = t["id"]
                 child.set_tooltip_text(_("{} pictures · {}").format(t["count"], kinds.get(t["kind"], "")) + "\n"
                                    + _("Double-click to set as wallpaper · Right-click to remove"))
@@ -1686,7 +1686,7 @@ class Window(Adw.ApplicationWindow):
 
     def card_menu(self, child, t, x, y):
         pop = Gtk.Popover(has_arrow=True)
-        b = Gtk.Button(label=_("Remove “{}”").format(t["name"]), css_classes=["flat", "destructive-action"])
+        b = Gtk.Button(label=_("Remove “{}”").format(core.title(t)), css_classes=["flat", "destructive-action"])
         pop.set_child(b)
         pop.set_parent(child)
         r = Gdk.Rectangle()

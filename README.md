@@ -9,7 +9,7 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 
 ## Ten landscapes of its own, in 8K
 
-![Chichén Itzá, Everbay, Great Wall, Victoria Falls, Fuji, Oasis, Fjord, Canyon, Winter Lake and Pyramids](docs/originals.jpg)
+![Maja, Everbay, Great Wall, Victoria Falls, Fuji, Oasis, Fjord, Canyon, Winter Lake and Pyramids](docs/originals.jpg)
 
 Made by Dayscape with AI, 95 pictures each. The light follows the real sun, from the first red on the tops to the last glow. When and how high depends on where you live. Click one in the app and it downloads.
 

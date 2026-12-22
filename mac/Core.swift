@@ -170,6 +170,10 @@ struct Theme: Identifiable, Equatable {
     /// "phases" [sunrise, day, sunset, night] with the pictures of each
     var kind = "light", plan: [[Double]] = [], count = 0, edition = 1, source = "", print = "", stamp = 0, moon: [Double] = []
     var light: Bool { kind == "light" }
+    /// Made by Dayscape, also when it isn't in the list of this version.
+    var ours: Bool { source == "originals" }
+    /// The name to show: a landscape that still has its older pictures says so.
+    var title: String { ours && edition < Landscape.edition ? name + " (old)" : name }
     func image(_ i: Int) -> URL { dir.appendingPathComponent("img-\(i).jpg") }
     func small(_ i: Int) -> URL { dir.appendingPathComponent("small-\(i).jpg") }
 
@@ -367,7 +371,7 @@ struct Landscape: Identifiable {
     let name: String, mb: Int, key: String
     var id: String { "dayscape-" + key }
     static let from = "v0.1.8", edition = 2              // a higher number: those with older pictures are offered the new ones
-    static let all = [Landscape(name: "Chichén Itzá", mb: 415, key: "chichen-itza"),
+    static let all = [Landscape(name: "Maja", mb: 415, key: "maja"),
                       Landscape(name: "Victoria Falls", mb: 471, key: "victoria-falls"),
                       Landscape(name: "Everbay", mb: 315, key: "everbay"),
                       Landscape(name: "Great Wall", mb: 389, key: "great-wall"),

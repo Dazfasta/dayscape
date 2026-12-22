@@ -478,7 +478,7 @@ struct Hero: View {
                     Stage(m: m).padding(.top, 10).padding(.bottom, 32)
                     HStack(spacing: 9) {
                         Text(clock(m.at)).font(.title2.bold()).monospacedDigit()
-                        Text(m.playing ? T.r("Playing your day") : !m.config.on ? t.name : m.stopped ? T.r("Stopped here") : t.name + " · " + T.r("follows the sun")).font(.callout).opacity(0.85)
+                        Text(m.playing ? T.r("Playing your day") : !m.config.on ? t.title : m.stopped ? T.r("Stopped here") : t.title + " · " + T.r("follows the sun")).font(.callout).opacity(0.85)
                     }.foregroundColor(.white).padding(.horizontal, 15).padding(.vertical, 4).background(.black.opacity(0.5), in: Capsule()).padding(.bottom, 12)
                 }
                 .frame(height: 410).frame(maxWidth: .infinity)
@@ -565,11 +565,12 @@ struct Main: View {
                     if let t = m.shown { Strip(m: m, theme: t).padding(.bottom, 6) }
                     Text("Dayscape Originals 2026").font(.title2.bold()).help(T.r("Made by Dayscape with AI, for every time of day"))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 18) {
-                        ForEach(Landscape.all) { l in Card(m: m, id: l.id, name: l.name, land: l, theme: m.themes.first { $0.id == l.id }).id("\(l.id) \(m.themes.first { $0.id == l.id }?.stamp ?? 0)") }
+                        ForEach(Landscape.all) { l in Card(m: m, id: l.id, name: m.themes.first { $0.id == l.id }?.title ?? l.name, land: l, theme: m.themes.first { $0.id == l.id }).id("\(l.id) \(m.themes.first { $0.id == l.id }?.stamp ?? 0)") }
+                        ForEach(m.themes.filter { t in t.ours && !Landscape.all.contains { $0.id == t.id } }) { t in Card(m: m, id: t.id, name: t.title, land: nil, theme: t).id("\(t.id) \(t.stamp)") }
                     }
                     Text(T.r("My pictures")).font(.title2.bold()).padding(.top, 8)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 18) {
-                        ForEach(m.themes.filter { t in !Landscape.all.contains { $0.id == t.id } }) { t in Card(m: m, id: t.id, name: t.name, land: nil, theme: t).id("\(t.id) \(t.stamp)") }
+                        ForEach(m.themes.filter { !$0.ours }) { t in Card(m: m, id: t.id, name: t.name, land: nil, theme: t).id("\(t.id) \(t.stamp)") }
                         AddCard(m: m)
                     }
                 }.padding(22)

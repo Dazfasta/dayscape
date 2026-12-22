@@ -90,6 +90,8 @@ namespace Dayscape
         /// <summary>One of Dayscape's own landscapes with older pictures: new ones are waiting.</summary>
         public bool IsOld { get { return Category == "Dayscape Originals" && Edition < Gallery.Edition; } }
         public int Edition = 1;
+        /// <summary>The name to show: a landscape that still has its older pictures says so.</summary>
+        public string Title { get { return IsOld ? Name + " (old)" : Name; } }
 
         /// <summary>Where the moon is in a landscape of ours: x, y, radius (parts of the width, height, width). Null = none here.</summary>
         public double[] Moon;
@@ -1008,7 +1010,7 @@ namespace Dayscape
         }
         public static readonly Item[] All =
         {
-            Mine("Chichén Itzá", 415, "chichen-itza"),
+            Mine("Maja", 415, "maja"),
             Mine("Victoria Falls", 471, "victoria-falls"),
             Mine("Everbay", 315, "everbay"),
             Mine("Great Wall", 389, "great-wall"),
@@ -2576,7 +2578,7 @@ namespace Dayscape
                     TextRenderer.DrawText(g, "\uE896", fi, new Rectangle(Pill.X + 12, Pill.Y, 16, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     TextRenderer.DrawText(g, txt, f, new Rectangle(Pill.X + 32, Pill.Y, tw + 4, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
-            string label = IsAdd ? T.R("Add theme") : Item != null ? Item.Name : Theme.Name;
+            string label = IsAdd ? T.R("Add theme") : Item != null ? Item.Name : Theme.Title;
             if (Item != null && Coming < 0)
             {
                 // download mark on the picture and the size next to the name
@@ -2843,7 +2845,7 @@ namespace Dayscape
             FillScreens();
             Arrange();
             string mode; var t = en.ThemeOn(on, out mode);
-            status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Name + (on != null ? " · " + ScreenName(on) : "")) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
+            status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Title + (on != null ? " · " + ScreenName(on) : "")) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
             foreach (Card c in cards.Controls.OfType<Card>()) { bool lit = en.On && t != null && c.Theme != null && c.Theme.Id == t.Id; if (lit != c.InUse) { c.InUse = lit; c.Invalidate(); } }
             selPlan = null;
             UpdatePreview();
@@ -3171,7 +3173,7 @@ namespace Dayscape
 
         void Remove(Theme t)
         {
-            if (MessageBox.Show(this, string.Format(T.R("Remove the theme \"{0}\"?"), t.Name), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (MessageBox.Show(this, string.Format(T.R("Remove the theme \"{0}\"?"), t.Title), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             var cur = en.CurrentTheme();
             if (cur != null && cur.Id == t.Id && en.On) en.TurnOff();
             en.Forget(t.Id);
