@@ -44,6 +44,96 @@ extension Sun {
     }
 }
 
+// MARK: - tonight's moon, where you live
+/// A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up.
+/// The code says how it looks: strength 0–8 + 9 * (lit part 0–40 + 41 * (tilt / 5°)); 0 = nothing to see.
+enum Moon {
+    /// Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
+    /// Good to about half a degree: plenty for a wallpaper.
+    static func position(_ t: Date, _ lat: Double, _ lon: Double) -> (alt: Double, lit: Double, tilt: Double) {
+        let r = Double.pi / 180, d = (t.timeIntervalSince1970 - 946_728_000) / 86400
+        let turn = { (a: Double, b: Double) -> Double in (a + b * d).truncatingRemainder(dividingBy: 360) }
+        let m = turn(134.963, 13.064993) * r, f = turn(93.272, 13.229350) * r, e = turn(297.850, 12.190749) * r, s = turn(357.529, 0.98560028) * r
+        let l1 = 6.289 * sin(m) + 1.274 * sin(2 * e - m) + 0.658 * sin(2 * e)
+        let l2 = 0.214 * sin(2 * m) - 0.186 * sin(s) - 0.114 * sin(2 * f)
+        let lo = (turn(218.316, 13.176396) + l1 + l2) * r
+        let b1 = 5.128 * sin(f) + 0.281 * sin(m + f), b2 = 0.278 * sin(m - f) + 0.173 * sin(2 * e - f), la = (b1 + b2) * r
+        let so = (turn(280.460, 0.9856474) + 1.915 * sin(s) + 0.020 * sin(2 * s)) * r, o = 23.439 * r
+        let ra = atan2(sin(lo) * cos(o) - tan(la) * sin(o), cos(lo)), de = asin(sin(la) * cos(o) + cos(la) * sin(o) * sin(lo))
+        let ra0 = atan2(sin(so) * cos(o), cos(so)), de0 = asin(sin(o) * sin(so))
+        let h = turn(280.46062 + lon, 360.98564737) * r - ra, p = lat * r
+        let a = asin(sin(p) * sin(de) + cos(p) * cos(de) * cos(h)), lit = (1 - cos(la) * cos(lo - so)) / 2
+        let bright = atan2(cos(de0) * sin(ra0 - ra), sin(de0) * cos(de) - cos(de0) * sin(de) * cos(ra0 - ra))
+        let lean = abs(lat) < 89.9 ? atan2(sin(h), tan(p) * cos(de) - sin(de) * cos(h)) : 0
+        let tilt = ((bright - lean) / r).truncatingRemainder(dividingBy: 360)
+        return (a / r - 0.95 * cos(a), lit, tilt < 0 ? tilt + 360 : tilt)
+    }
+    static func ease(_ a: Double, _ b: Double, _ x: Double) -> Double { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+    private static var nights: [String: Int] = [:]
+    /// Lit part + 41 * tilt, the same all night so it never jumps. nil: nothing to see. (Main thread.)
+    private static func night(_ noon: Date, _ lat: Double, _ lon: Double) -> Int? {
+        let key = "\(noon.timeIntervalSince1970) \(lat) \(lon)"
+        if let n = nights[key] { return n < 0 ? nil : n }
+        var dark: [(lit: Double, tilt: Double)] = []
+        for m in stride(from: 0.0, to: 1440, by: 20) {
+            let w = noon.addingTimeInterval(m * 60), p = position(w, lat, lon)
+            if p.alt > 0, Sun.altitude(w, lat, lon) < -4 { dark.append((p.lit, p.tilt)) }
+        }
+        var n = -1
+        if !dark.isEmpty { let q = dark[dark.count / 2]; if q.lit > 0.02 { n = Int((q.lit * 40).rounded()) + 41 * (Int((q.tilt / 5).rounded()) % 72) } }
+        if nights.count > 30 { nights = [:] }
+        nights[key] = n; return n < 0 ? nil : n
+    }
+    /// How it looks 'sec' seconds into the day when the picture is this dark (0–1).
+    static func code(_ day0: Date, _ sec: Double, _ dark: Double, _ lat: Double, _ lon: Double) -> Int {
+        guard dark > 0 else { return 0 }
+        let q = Int((8 * dark * ease(-0.5, 7, position(day0.addingTimeInterval(sec), lat, lon).alt)).rounded())
+        guard q > 0, let n = night(day0.addingTimeInterval(sec < 43200 ? -43200 : 43200), lat, lon) else { return 0 }
+        return q + 9 * n
+    }
+
+    private static let seas: [(Double, Double, Double)] = [(-0.32, -0.30, 0.27), (0.18, -0.52, 0.13), (0.36, 0.08, 0.21), (-0.12, 0.40, 0.17), (-0.58, 0.22, 0.12), (0.42, 0.52, 0.10), (0.02, -0.08, 0.09)]
+    /// Where it goes when the whole picture (16:9) fills 'size' and what sticks out is cut away evenly. y from the top. nil: no room.
+    static func spot(_ place: [Double], _ size: CGSize) -> (x: Double, y: Double, r: Double)? {
+        guard place.count == 3, size.width > 0, size.height > 0 else { return nil }
+        let w = max(Double(size.width), Double(size.height) * 16 / 9), h = w * 9 / 16, r = place[2] * w
+        let x = (Double(size.width) - w) / 2 + place[0] * w, y = (Double(size.height) - h) / 2 + place[1] * h
+        let low = max(0, 1.3 * r - y)                        // a very wide screen cuts the top away: a little lower then
+        return low > 0.045 * h || x < r || x > Double(size.width) - r ? nil : (x, y + low, r)
+    }
+    /// Draws it at full strength times 'q', with y counted from the bottom like everything in Core Graphics.
+    static func draw(_ c: CGContext, _ code: Int, _ cx: Double, _ cy: Double, _ r: Double, _ q: Double) {
+        let n = code / 9, lit = Double(n % 41) / 40, tilt = Double(n / 41) * 5 * .pi / 180, space = CGColorSpaceCreateDeviceRGB()
+        let rgb = { (r: Double, g: Double, b: Double, a: Double) -> CGColor in CGColor(colorSpace: space, components: [r / 255, g / 255, b / 255, a].map { CGFloat($0) })! }
+        let mid = CGPoint(x: cx, y: cy), k = 40, disc = { (x: Double, y: Double, r: Double) -> CGRect in CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r) }
+        var colors: [CGColor] = [], at: [CGFloat] = []       // its light on the sky
+        for i in 0...k {
+            let f = Double(i) / Double(k), a = 0.42 * (0.25 + 0.75 * lit) * q * pow(1 - ease(0.7, 5.8, f * 5.8), 2)
+            colors.append(rgb(150, 178, 235, a)); at.append(CGFloat(f))
+        }
+        if let g = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: at) { c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: CGFloat(5.8 * r), options: []) }
+        c.setFillColor(rgb(58, 70, 104, 0.49 * q)); c.fillEllipse(in: disc(cx, cy, r))       // the dark part: just a hint
+        let rx = -sin(tilt), ry = cos(tilt)                   // towards the lit side
+        let point = { (u: Double, v: Double) -> CGPoint in CGPoint(x: cx + r * (u * rx + v * ry), y: cy + r * (u * ry - v * rx)) }
+        var edge: [CGPoint] = []                              // along the rim, then back where day meets night on it
+        for d in stride(from: -90.0, through: 90, by: 3) { edge.append(point(cos(d * .pi / 180), sin(d * .pi / 180))) }
+        for d in stride(from: 87.0, through: -87, by: -3) { edge.append(point((1 - 2 * lit) * cos(d * .pi / 180), sin(d * .pi / 180))) }
+        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q)); c.beginTransparencyLayer(auxiliaryInfo: nil)
+        c.setFillColor(rgb(244, 242, 228, 1)); c.fill(disc(cx, cy, r + 2))
+        c.setFillColor(rgb(222, 220, 210, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
+        c.endTransparencyLayer(); c.restoreGState()
+    }
+    private static var art: [Int: CGImage] = [:]
+    /// The moon alone, for the window: 12 × 12 of its radii, transparent around.
+    static func image(_ code: Int) -> CGImage? {
+        let n = code / 9; if let i = art[n] { return i }
+        guard let c = CGContext(data: nil, width: 480, height: 480, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        draw(c, code, 240, 240, 40, 1); if art.count > 8 { art = [:] }
+        art[n] = c.makeImage(); return art[n]
+    }
+}
+
 // MARK: - a theme
 /// The entries say where in the day each picture belongs: n0–n1 the night, a-14…a0 dawn by the sun's height,
 /// p0…p-14 dusk, d0:-1…1 / d1:-1…1 sunrise to sunset on a low winter sun or an ordinary one.
@@ -51,7 +141,7 @@ struct Theme: Identifiable, Equatable {
     let id: String, name: String, entries: [String], dir: URL
     /// Not Dayscape's own: "solar" [[the sun's height, its direction, picture]], "time" [[part of the day, picture]],
     /// "phases" [sunrise, day, sunset, night] with the pictures of each
-    var kind = "light", plan: [[Double]] = [], count = 0, edition = 1, source = "", print = "", stamp = 0
+    var kind = "light", plan: [[Double]] = [], count = 0, edition = 1, source = "", print = "", stamp = 0, moon: [Double] = []
     var light: Bool { kind == "light" }
     func image(_ i: Int) -> URL { dir.appendingPathComponent("img-\(i).jpg") }
     func small(_ i: Int) -> URL { dir.appendingPathComponent("small-\(i).jpg") }
@@ -77,7 +167,7 @@ struct Theme: Identifiable, Equatable {
         guard n > 0, n < 1000, (0..<n).allSatisfy({ FileManager.default.fileExists(atPath: dir.appendingPathComponent("img-\($0).jpg").path) }) else { return nil }
         let made = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
         return Theme(id: dir.lastPathComponent, name: name, entries: e, dir: dir, kind: kind, plan: plan, count: n, edition: j["edition"] as? Int ?? 1,
-                     source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970))
+                     source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" ? j["moon"] as? [Double] ?? [] : [])
     }
     static func valid(_ s: String) -> Bool {
         if s.hasPrefix("d0:") || s.hasPrefix("d1:") { return Double(s.dropFirst(3)) != nil }
@@ -190,6 +280,11 @@ struct Theme: Identifiable, Equatable {
             if i != k || n == 2, until < T / 2 { return (p.pic, q.pic, 0.5 - until / T, T) }
         }
         return (a.pic, a.pic, 0, 0)
+    }
+    /// How dark it is in what is shown, 0–1: the moon comes and goes with it.
+    func dark(_ q: (a: Int, b: Int, f: Double, long: Double)) -> Double {
+        let one = { (i: Int) -> Double in let p = self.entries[i]; return p.hasPrefix("n") ? 1 : p.hasPrefix("d") ? 0 : Moon.ease(2, 9, -(Double(p.dropFirst()) ?? 0)) }
+        return (1 - q.f) * one(q.a) + q.f * one(q.b)
     }
     /// A few pictures that tell the whole day: [(second it is on, picture)]
     func keys(_ ms: [(at: Double, pic: Int)]) -> [(at: Double, pic: Int)] {
@@ -408,6 +503,18 @@ enum Fit {
             return c.makeImage().map { jpg($0, dst, 0.93) } ?? false
         }
     }
+    /// A finished picture with the moon in it.
+    static func moon(_ a: URL, _ code: Int, _ place: [Double], _ dst: URL) -> Bool {
+        if FileManager.default.fileExists(atPath: dst.path) { return true }
+        return autoreleasepool {
+            guard let s = CGImageSourceCreateWithURL(a as CFURL, nil), let x = CGImageSourceCreateImageAtIndex(s, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
+                  let c = CGContext(data: nil, width: x.width, height: x.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: x.colorSpace?.model == .rgb ? x.colorSpace! : CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            let size = CGSize(width: x.width, height: x.height); c.draw(x, in: CGRect(origin: .zero, size: size))
+            if let p = Moon.spot(place, size) { Moon.draw(c, code, p.x, Double(x.height) - p.y, p.r, Double(code % 9) / 8) }
+            return c.makeImage().map { jpg($0, dst, 0.93) } ?? false
+        }
+    }
     static func clean(_ keep: Set<String>) {
         for f in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where !keep.contains(f) {
             try? FileManager.default.removeItem(at: dir.appendingPathComponent(f))
@@ -478,15 +585,20 @@ final class Engine {
     static func themeID(_ c: Config, _ screen: String) -> String? { c.same ? c.theme : c.screens[screen] ?? c.theme }
 
     /// What a landscape shows at a time: one picture, or some steps on the way to the next one.
-    struct Look: Equatable { var a: Int, b: Int, step: Int, of: Int }
-    static func look(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ sec: Double, _ slow: Double) -> Look {
-        let q = t.blend(ms, sec, slow), n = q.long <= 0 ? 1 : t.light ? 4 : max(4, Int(q.long / (slow >= 3600 ? 120 : 60))), k = Int((q.f * Double(n)).rounded())
+    struct Look: Equatable { var a: Int, b: Int, step: Int, of: Int, moon = 0 }
+    /// 'sky' gives the moon's look for (seconds into the day, how dark the picture is).
+    static func look(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ at: Double, _ slow: Double, _ sky: ((Double, Double) -> Int)? = nil) -> Look {
+        let q = t.blend(ms, at.truncatingRemainder(dividingBy: 86400), slow), moon = t.moon.count == 3 ? sky?(at, t.dark(q)) ?? 0 : 0
+        var l = plain(t, q, slow); l.moon = moon; return l
+    }
+    private static func plain(_ t: Theme, _ q: (a: Int, b: Int, f: Double, long: Double), _ slow: Double) -> Look {
+        let n = q.long <= 0 ? 1 : t.light ? 4 : max(4, Int(q.long / (slow >= 3600 ? 120 : 60))), k = Int((q.f * Double(n)).rounded())
         return k == 0 ? Look(a: q.a, b: q.a, step: 0, of: 1) : k >= n ? Look(a: q.b, b: q.b, step: 0, of: 1) : Look(a: q.a, b: q.b, step: k, of: n)
     }
     /// The look now, and how many seconds until it changes (an hour at most).
-    static func lookNow(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ sec: Double, _ slow: Double) -> (look: Look, left: Double) {
-        let now = look(t, ms, sec, slow)
-        for d in stride(from: 10.0, to: 3600, by: 10) where look(t, ms, (sec + d).truncatingRemainder(dividingBy: 86400), slow) != now { return (now, d) }
+    static func lookNow(_ t: Theme, _ ms: [(at: Double, pic: Int)], _ sec: Double, _ slow: Double, _ sky: ((Double, Double) -> Int)? = nil) -> (look: Look, left: Double) {
+        let now = look(t, ms, sec, slow, sky)
+        for d in stride(from: 10.0, to: 3600, by: 10) where look(t, ms, sec + d, slow, sky) != now { return (now, d) }
         return (now, 3600)
     }
 
@@ -508,18 +620,19 @@ final class Engine {
             guard let id = Self.themeID(c, s.key), let t = theme(id) else { continue }
             let hit: (look: Look, left: Double)
             if let h = (c.held ?? [:])[c.same ? "*" : s.key], h.theme == id, (0..<t.count).contains(h.pic) { hit = (Look(a: h.pic, b: h.pic, step: 0, of: 1), 3600) }
-            else { hit = cache[id] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow); cache[id] = hit }
+            else { hit = cache[id] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { Moon.code(day0, $0, $1, place.lat, place.lon) }; cache[id] = hit }
             let have = NSWorkspace.shared.desktopImageURL(for: s)
             if let h = have, before[s.key] == nil, !h.path.hasPrefix(Store.dir.path) { before[s.key] = h.path }
             var px = s.convertRectToBacking(NSRect(origin: .zero, size: s.frame.size)).size
             if let h = c.size, h != 0, px.height > 0 { let k = h < 0 ? 8 : CGFloat(h) / px.height; px = CGSize(width: (px.width * k).rounded(), height: (px.height * k).rounded()) }
             let l = hit.look, tail = "\(Int(px.width))x\(Int(px.height)).jpg", name = { (p: Int) in "\(t.id)-\(t.stamp)-\(p)-\(tail)" }
             let a = Fit.dir.appendingPathComponent(name(l.a)), b = Fit.dir.appendingPathComponent(name(l.b))
-            let url = l.step == 0 ? a : Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(l.a)-\(l.b)-\(l.step)of\(l.of)-\(tail)"), key = s.key
-            shown[key] = url; parts[key] = [a, b, url]
+            let bare = l.step == 0 ? a : Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(l.a)-\(l.b)-\(l.step)of\(l.of)-\(tail)"), key = s.key
+            let url = l.moon == 0 ? bare : bare.deletingPathExtension().appendingPathExtension("m\(l.moon).jpg")
+            shown[key] = url; parts[key] = [a, b, bare, url]
             if have != url, Veil.on[key]?.url != url {
                 work.async { [weak self] in
-                    guard Fit.make(t.image(l.a), a, px), l.step == 0 || (Fit.make(t.image(l.b), b, px) && Fit.mix(a, b, Double(l.step) / Double(l.of), url)) else { return }
+                    guard Fit.make(t.image(l.a), a, px), l.step == 0 || (Fit.make(t.image(l.b), b, px) && Fit.mix(a, b, Double(l.step) / Double(l.of), bare)), l.moon == 0 || Fit.moon(bare, l.moon, t.moon, url) else { return }
                     let im = Veil.open(url)
                     DispatchQueue.main.async {
                         let ok = { [weak self] () -> NSScreen? in

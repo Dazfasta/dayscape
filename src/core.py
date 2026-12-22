@@ -98,10 +98,94 @@ def theme(tid):
     return next((t for t in themes() if t["id"] == tid), None)
 
 
+# A landscape with "moon": [x, y, radius] in its theme.json gets tonight's real moon there while it is up where you live.
+# The moon rides along in the picture's number: number + MOON * (strength 1–4 + 5 * (lit part 0–40 + 41 * (tilt / 5°)))
+MOON = 1000
+
+
+@functools.lru_cache(maxsize=16)
+def _night_moon(noon, lat, lon):
+    """-> (how much of it is lit in 40ths, tilt in 5° steps), the same all night so it never jumps. None: nothing to see."""
+    up = []
+    for m in range(0, 1440, 20):
+        w = noon + timedelta(minutes=m)
+        a, lit, tilt = sun.moon(w, lat, lon)
+        if a > 0:
+            up.append((sun.position(w, lat, lon)[0], lit, tilt))
+    dark = [x for x in up if x[0] < -4]
+    if not dark:
+        return None
+    _s, lit, tilt = dark[len(dark) // 2]
+    return (round(lit * 40), round(tilt / 5) % 72) if lit > .02 else None
+
+
+def _moon_at(t, i, when, loc):
+    """The picture's number with the moon in it, if there is one to see just then."""
+    p = t["entries"][i]
+    night = 1 if p[0] == "n" else 0 if p[0] == "d" else _ease(2, 9, -float(p[1:]))
+    if not night:
+        return i
+    up = _ease(-.5, 7, sun.moon(when, loc["lat"], loc["lon"])[0])
+    q = round(night * up * 4)
+    noon = when.replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=when.hour < 12)
+    look = _night_moon(noon, loc["lat"], loc["lon"]) if q else None
+    return i + MOON * (q + 5 * (look[0] + 41 * look[1])) if look else i
+
+
+def _ease(a, b, x):
+    x = max(0, min(1, (x - a) / (b - a)))
+    return x * x * (3 - 2 * x)
+
+
+def draw_moon(im, i, place, box):
+    """The moon of picture number i, drawn where 'place' is when the whole picture fills 'box' (x, y, w, h)."""
+    from PIL import Image, ImageChops, ImageDraw
+    n = i // MOON
+    if not n:
+        return
+    n, q = divmod(n, 5)
+    tilt, lit = divmod(n, 41)
+    lit, tilt, q = lit / 40, math.radians(tilt * 5), q / 4
+    r = place[2] * box[2]
+    cx, cy = box[0] + place[0] * box[2], box[1] + place[1] * box[3]
+    low = 1.3 * r - cy                                       # a very wide screen cuts the top away: a little lower then
+    if low > .045 * box[3] or not r < cx < im.width - r:
+        return
+    cy += max(0, low)
+    g = round(5.8 * r)                                       # its light on the sky
+    glow = Image.radial_gradient("L").point([round(255 * .42 * (.25 + .75 * lit) * q * (1 - _ease(.7 / 5.8, 1, v / 180)) ** 2) for v in range(256)])
+    glow = glow.resize((2 * g, 2 * g), Image.BICUBIC)
+    at = (round(cx) - g, round(cy) - g)
+    part = im.crop((at[0], at[1], at[0] + 2 * g, at[1] + 2 * g))
+    im.paste(Image.composite(ImageChops.screen(part, Image.new("RGB", part.size, (150, 178, 235))), part, glow), at)
+    k = 4                                                    # the disc: drawn four times too big, for soft edges
+    a = math.ceil(r) + 2
+    S, R, c = 2 * a * k, r * k, a * k
+    ox, oy = (cx - round(cx)) * k, (cy - round(cy)) * k
+    rx, ry = -math.sin(tilt), -math.cos(tilt)                # towards the lit side
+    edge = []
+    for d in range(-90, 91, 3):                              # along the rim, then back where day meets night on it
+        edge.append((math.cos(math.radians(d)), math.sin(math.radians(d))))
+    for d in range(90, -91, -3):
+        edge.append(((1 - 2 * lit) * math.cos(math.radians(d)), math.sin(math.radians(d))))
+    shape = Image.new("L", (S, S))
+    ImageDraw.Draw(shape).polygon([(c + ox + R * (u * rx - v * ry), c + oy + R * (u * ry + v * rx)) for u, v in edge], fill=round(255 * q))
+    dim = Image.new("L", (S, S))                             # the dark part: just a hint
+    ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(125 * q))
+    face = Image.new("RGB", (S, S), (244, 242, 228))
+    fd = ImageDraw.Draw(face)
+    for x, y, w in ((-.32, -.30, .27), (.18, -.52, .13), (.36, .08, .21), (-.12, .40, .17), (-.58, .22, .12), (.42, .52, .10), (.02, -.08, .09)):
+        fd.ellipse((c + ox + (x - w) * R, c + oy + (y - w) * R, c + ox + (x + w) * R, c + oy + (y + w) * R), fill=(222, 220, 210))
+    small = (2 * a, 2 * a)
+    at = (round(cx) - a, round(cy) - a)
+    im.paste((58, 70, 104), (at[0], at[1], at[0] + small[0], at[1] + small[1]), dim.resize(small, Image.BOX))
+    im.paste(face.resize(small, Image.BOX), at, shape.resize(small, Image.BOX))
+
+
 def image(t, i, small=False):
     if t.get("kind") == "own":
         return _small_own(t["file"]) if small else t["file"]
-    return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i}.jpg")
+    return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i % MOON}.jpg")
 
 
 # decoding an Apple wallpaper is heavy (8 × 36 megapixels): low priority and few threads keep the PC cool
@@ -941,9 +1025,13 @@ def timeline(c, scr, day0):
     locks = c.get("locks") or {}                 # screen -> [theme, picture]: that screen keeps one picture
     held = [locks.get(s["name"]) if (locks.get(s["name"]) or [None])[0] == t["id"] else None for s, t in zip(scr, ts)]
     segs = []
+    late = (sun.now() - day0).total_seconds() >= 43200
     for m in range(0, 24 * 60, 2):
         when = day0 + timedelta(minutes=m)
-        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times)) for t, h in zip(ts, held))
+        # what's left of this night, or the coming one? After noon the early hours are tomorrow's – then the moon is the same across midnight
+        sky = when + timedelta(days=1) if late and m < 720 else when
+        key = tuple((t["id"], h[1] if h else _moon_at(t, pick(t, when, loc, times), sky, loc) if t.get("moon") else pick(t, when, loc, times))
+                    for t, h in zip(ts, held))
         if not segs or segs[-1][1] != key:
             segs.append((m * 60, key))
     # a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
@@ -1124,7 +1212,12 @@ def render(key, scr, small=False, size=None, scale=1.0):
             im.draft("RGB", (math.ceil(W0 * k), math.ceil(H0 * k)))
             cache[(src, w, h)] = im.convert("RGB")
         src = (src, w, h)
-        canvas.paste(ImageOps.fit(cache[src], (w, h), Image.LANCZOS), (round((s["x"] - x0) * f), round((s["y"] - y0) * f)))
+        pic = ImageOps.fit(cache[src], (w, h), Image.LANCZOS)
+        if i >= MOON and t.get("moon"):
+            W0, H0 = cache[src].size
+            k = max(w / W0, h / H0)
+            draw_moon(pic, i, t["moon"], ((w - W0 * k) / 2, (h - H0 * k) / 2, W0 * k, H0 * k))
+        canvas.paste(pic, (round((s["x"] - x0) * f), round((s["y"] - y0) * f)))
     return canvas
 
 
@@ -1442,7 +1535,7 @@ UNIT = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.
 
 
 def _timer(on):
-    """Once after login and just after midnight: the sun's times move a little every day."""
+    """Once after login, just after midnight and at noon: the sun and the moon move a little every day."""
     svc, tmr = os.path.join(UNIT, "dayscape-update.service"), os.path.join(UNIT, "dayscape-update.timer")
     if not on:
         subprocess.run(["systemctl", "--user", "disable", "--now", "dayscape-update.timer"], capture_output=True)
@@ -1457,7 +1550,7 @@ def _timer(on):
     os.makedirs(UNIT, exist_ok=True)
     s = (f"[Unit]\nDescription=Dayscape: today's wallpaper timeline\n\n[Service]\nType=oneshot\nNice=10\n"
          f"ExecStart=/usr/bin/python3 -I {me} --update\n")
-    t = ("[Unit]\nDescription=Dayscape daily update\n\n[Timer]\nOnStartupSec=20\nOnCalendar=*-*-* 00:01:00\n"
+    t = ("[Unit]\nDescription=Dayscape daily update\n\n[Timer]\nOnStartupSec=20\nOnCalendar=*-*-* 00:01:00\nOnCalendar=*-*-* 12:01:00\n"
          "Persistent=true\n\n[Install]\nWantedBy=timers.target\n")
     old = [open(p).read() if os.path.exists(p) else "" for p in (svc, tmr)]
     if old != [s, t]:

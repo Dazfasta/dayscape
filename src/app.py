@@ -716,7 +716,7 @@ class Window(Adw.ApplicationWindow):
         if not key or not getattr(self, "strip_btns", None):
             return
         tid = self.current_for_target()
-        cur = next((i for t_, i in key if t_ == tid), None)
+        cur = next((i % core.MOON for t_, i in key if t_ == tid), None)
         if cur is not None and core.is_light(tid):            # ring the nearest of the few that are shown
             loc, day0 = self.c["location"], sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
             at = {i: s for s, i in core.moments(tuple(core.theme(tid)["entries"]), day0, loc["lat"], loc["lon"])}

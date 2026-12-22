@@ -90,10 +90,14 @@ namespace Dayscape
         /// <summary>One of Dayscape's own landscapes from before the light could wander: new pictures are waiting.</summary>
         public bool IsOld { get { return Category == "Dayscape Originals" && !IsLight; } }
 
-        public string Img(int i) { return Path.Combine(Dir, "img-" + i + ".jpg"); }
+        /// <summary>Where the moon is in a landscape of ours: x, y, radius (parts of the width, height, width). Null = none here.</summary>
+        public double[] Moon;
+        /// <summary>The small picture; the moon that belongs in it is written after a * (Pics.Cover draws it).</summary>
+        public string SmallAt(int i) { return Small(i) + (i < 1000 || Moon == null ? "" : "*" + i + "*" + string.Join("*", Moon.Select(x => x.ToString(CultureInfo.InvariantCulture)))); }
+        public string Img(int i) { return Path.Combine(Dir, "img-" + i % 1000 + ".jpg"); }
         public string Small(int i)
         {
-            string s = Path.Combine(Dir, "small-" + i + ".jpg");
+            string s = Path.Combine(Dir, "small-" + i % 1000 + ".jpg");
             return File.Exists(s) ? s : Img(i);
         }
 
@@ -168,6 +172,7 @@ namespace Dayscape
                 t.Kind = d.ContainsKey("kind") ? Convert.ToString(d["kind"]) : "solar";
                 t.Count = Convert.ToInt32(d["count"]);
                 t.Category = d.ContainsKey("category") && d["category"] != null ? Convert.ToString(d["category"]) : "";
+                if (d.ContainsKey("moon")) { t.Moon = ((object[])d["moon"]).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(); if (t.Moon.Length != 3) t.Moon = null; }
                 if (d.ContainsKey("source")) t.Source = Convert.ToString(d["source"]);
                 if (d.ContainsKey("file") && d["file"] != null) t.FileName = Path.GetFileName(Convert.ToString(d["file"]));
                 if (t.Kind == "phases")
@@ -362,6 +367,9 @@ namespace Dayscape
         public List<Seg> Segs = new List<Seg>();
         public int Rise = -1, Set = -1;
         public DateTime Day0;
+        public bool Late = DateTime.Now.Hour >= 12;      // made after noon: then the early hours show the coming night's moon
+        /// <summary>For this day, and with the right moon?</summary>
+        public bool Fits(DateTime day0) { return Day0 == day0 && Late == (DateTime.Now.Hour >= 12); }
         Theme theme;
 
         public static Plan Make(Theme t, double lat, double lon, DateTime day0)
@@ -372,6 +380,7 @@ namespace Dayscape
             for (int m = 0; m < 24 * 60; m += 2)
             {
                 int pic = t.Pick(day0.AddMinutes(m), lat, lon, p.Rise, p.Set);
+                if (t.Moon != null && t.IsLight) pic = Moon.Add(t, pic, day0.AddMinutes(p.Late && m < 720 ? m + 1440 : m), lat, lon);
                 if (raw.Count == 0 || raw[raw.Count - 1].Pic != pic) raw.Add(new Seg { Start = m * 60, Pic = pic });
             }
             // a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
@@ -694,6 +703,126 @@ namespace Dayscape
         }
     }
 
+    // ---------------------------------------------------------------- tonight's moon, where you live
+    /// <summary>A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up.
+    /// It rides along in the picture's number: number + 1000 * (strength 1–4 + 5 * (lit part 0–40 + 41 * (tilt / 5°))).</summary>
+    static class Moon
+    {
+        /// <summary>Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
+        /// Good to about half a degree – plenty for a wallpaper.</summary>
+        public static void Position(DateTime utc, double lat, double lon, out double alt, out double lit, out double tilt)
+        {
+            double r = Math.PI / 180, d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
+            double m = (134.963 + 13.064993 * d) % 360 * r, f = (93.272 + 13.229350 * d) % 360 * r, e = (297.850 + 12.190749 * d) % 360 * r, s = (357.529 + 0.98560028 * d) % 360 * r;
+            double lo = ((218.316 + 13.176396 * d) % 360 + 6.289 * Math.Sin(m) + 1.274 * Math.Sin(2 * e - m) + 0.658 * Math.Sin(2 * e)
+                         + 0.214 * Math.Sin(2 * m) - 0.186 * Math.Sin(s) - 0.114 * Math.Sin(2 * f)) * r;
+            double la = (5.128 * Math.Sin(f) + 0.281 * Math.Sin(m + f) + 0.278 * Math.Sin(m - f) + 0.173 * Math.Sin(2 * e - f)) * r;
+            double so = ((280.460 + 0.9856474 * d) % 360 + 1.915 * Math.Sin(s) + 0.020 * Math.Sin(2 * s)) * r, o = 23.439 * r;
+            double ra = Math.Atan2(Math.Sin(lo) * Math.Cos(o) - Math.Tan(la) * Math.Sin(o), Math.Cos(lo)), de = Math.Asin(Math.Sin(la) * Math.Cos(o) + Math.Cos(la) * Math.Sin(o) * Math.Sin(lo));
+            double ra0 = Math.Atan2(Math.Sin(so) * Math.Cos(o), Math.Cos(so)), de0 = Math.Asin(Math.Sin(o) * Math.Sin(so));
+            double h = (280.46062 + 360.98564737 * d + lon) % 360 * r - ra, p = lat * r;
+            double a = Math.Asin(Math.Sin(p) * Math.Sin(de) + Math.Cos(p) * Math.Cos(de) * Math.Cos(h));
+            lit = (1 - Math.Cos(la) * Math.Cos(lo - so)) / 2;
+            double bright = Math.Atan2(Math.Cos(de0) * Math.Sin(ra0 - ra), Math.Sin(de0) * Math.Cos(de) - Math.Cos(de0) * Math.Sin(de) * Math.Cos(ra0 - ra));
+            double lean = Math.Abs(lat) < 89.9 ? Math.Atan2(Math.Sin(h), Math.Tan(p) * Math.Cos(de) - Math.Sin(de) * Math.Cos(h)) : 0;
+            alt = a / r - 0.95 * Math.Cos(a);
+            tilt = (((bright - lean) / r) % 360 + 360) % 360;
+        }
+
+        static double Ease(double a, double b, double x) { x = Math.Max(0, Math.Min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+
+        static readonly Dictionary<string, int> nights = new Dictionary<string, int>();
+        /// <summary>Lit part + 41 * tilt, the same all night so it never jumps. -1: nothing to see.</summary>
+        static int Night(DateTime noon, double lat, double lon)
+        {
+            string key = noon.Ticks + "|" + lat + "|" + lon;
+            int n;
+            lock (nights)
+            {
+                if (nights.TryGetValue(key, out n)) return n;
+                var dark = new List<double[]>();
+                for (int m = 0; m < 1440; m += 20)
+                {
+                    double alt, lit, tilt; var w = noon.AddMinutes(m);
+                    Position(w.ToUniversalTime(), lat, lon, out alt, out lit, out tilt);
+                    if (alt > 0 && Sun.Altitude(w, lat, lon) < -4) dark.Add(new[] { lit, tilt });
+                }
+                var q = dark.Count > 0 ? dark[dark.Count / 2] : null;
+                if (nights.Count > 30) nights.Clear();
+                return nights[key] = q == null || q[0] <= .02 ? -1 : (int)Math.Round(q[0] * 40) + 41 * ((int)Math.Round(q[1] / 5) % 72);
+            }
+        }
+
+        /// <summary>The picture's number with the moon in it, if there is one to see just then.</summary>
+        public static int Add(Theme t, int pic, DateTime when, double lat, double lon)
+        {
+            string p = t.Light[pic];
+            double night = p[0] == 'n' ? 1 : p[0] == 'd' ? 0 : Ease(2, 9, -double.Parse(p.Substring(1), CultureInfo.InvariantCulture));
+            if (night <= 0) return pic;
+            double alt, lit, tilt;
+            Position(when.ToUniversalTime(), lat, lon, out alt, out lit, out tilt);
+            int q = (int)Math.Round(night * Ease(-.5, 7, alt) * 4), look = q > 0 ? Night(when.Date.AddHours(when.Hour < 12 ? -12 : 12), lat, lon) : -1;
+            return look < 0 ? pic : pic + 1000 * (q + 5 * look);
+        }
+
+        static readonly double[][] Seas = { new[] { -.32, -.30, .27 }, new[] { .18, -.52, .13 }, new[] { .36, .08, .21 }, new[] { -.12, .40, .17 }, new[] { -.58, .22, .12 }, new[] { .42, .52, .10 }, new[] { .02, -.08, .09 } };
+
+        /// <summary>Draws it where 'place' is when the whole picture fills 'box'; 'seen' is the part that shows.</summary>
+        public static void Draw(Graphics g, int number, double[] place, RectangleF box, RectangleF seen)
+        {
+            int n = number / 1000;
+            if (n == 0) return;
+            double q = n % 5 / 4.0, lit = n / 5 % 41 / 40.0, tilt = n / 5 / 41 * 5 * Math.PI / 180;
+            double r = place[2] * box.Width, cx = box.X + place[0] * box.Width, cy = box.Y + place[1] * box.Height;
+            double low = seen.Top + 1.3 * r - cy;                     // a very wide screen cuts the top away: a little lower then
+            if (low > .045 * box.Height || cx < seen.Left + r || cx > seen.Right - r) return;
+            cy += Math.Max(0, low);
+            var was = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            double R = 5.8 * r;                                       // its light on the sky
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse((float)(cx - R), (float)(cy - R), (float)(2 * R), (float)(2 * R));
+                using (var b = new PathGradientBrush(path))
+                {
+                    const int k = 40;
+                    var mix = new ColorBlend(k + 1);
+                    for (int i = 0; i <= k; i++)                      // 0 is the rim, 1 the middle
+                    {
+                        mix.Positions[i] = i / (float)k;
+                        mix.Colors[i] = Color.FromArgb((int)Math.Round(255 * .42 * (.25 + .75 * lit) * q * Math.Pow(1 - Ease(.7, 5.8, (1 - i / (double)k) * 5.8), 2)), 150, 178, 235);
+                    }
+                    b.InterpolationColors = mix;
+                    g.FillPath(b, path);
+                }
+            }
+            using (var b = new SolidBrush(Color.FromArgb((int)(125 * q), 58, 70, 104))) g.FillEllipse(b, (float)(cx - r), (float)(cy - r), (float)(2 * r), (float)(2 * r));     // the dark part: just a hint
+            double rx = -Math.Sin(tilt), ry = -Math.Cos(tilt);        // towards the lit side
+            var edge = new List<PointF>();
+            Action<double, double> at = (u, v) => edge.Add(new PointF((float)(cx + r * (u * rx - v * ry)), (float)(cy + r * (u * ry + v * rx))));
+            for (int d = -90; d <= 90; d += 3) at(Math.Cos(d * Math.PI / 180), Math.Sin(d * Math.PI / 180));                           // along the rim …
+            for (int d = 87; d >= -87; d -= 3) at((1 - 2 * lit) * Math.Cos(d * Math.PI / 180), Math.Sin(d * Math.PI / 180));         // … and back where day meets night on it
+            int S = (int)Math.Ceiling(2 * r) + 4;
+            float ox = (float)Math.Floor(cx - S / 2.0), oy = (float)Math.Floor(cy - S / 2.0);
+            using (var face = new Bitmap(S, S, PixelFormat.Format32bppPArgb))
+            {
+                using (var f = Graphics.FromImage(face))
+                using (var sea = new SolidBrush(Color.FromArgb(222, 220, 210)))
+                {
+                    f.SmoothingMode = SmoothingMode.AntiAlias;
+                    f.Clear(Color.FromArgb(244, 242, 228));
+                    foreach (var c in Seas) f.FillEllipse(sea, (float)(cx - ox + (c[0] - c[2]) * r), (float)(cy - oy + (c[1] - c[2]) * r), (float)(2 * c[2] * r), (float)(2 * c[2] * r));
+                }
+                using (var ia = new ImageAttributes())
+                {
+                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)q });
+                    using (var b = new TextureBrush(face, new Rectangle(0, 0, S, S), ia)) { b.TranslateTransform(ox, oy); g.FillPolygon(b, edge.ToArray()); }
+                }
+            }
+            g.Restore(was);
+        }
+    }
+
     // ---------------------------------------------------------------- pictures
     static class Pics
     {
@@ -782,8 +911,19 @@ namespace Dayscape
         /// <summary>A picture file cut and scaled to exactly this size, in the format the screen draws fastest.</summary>
         public static Bitmap Cover(string path, int w, int h)
         {
-            using (var ms = new MemoryStream(File.ReadAllBytes(path)))
-            using (var im = Image.FromStream(ms, false, false)) return Cover(im, w, h);
+            var part = path.Split('*');                             // a landscape with the moon in it: picture*number*x*y*radius
+            using (var ms = new MemoryStream(File.ReadAllBytes(part[0])))
+            using (var im = Image.FromStream(ms, false, false))
+            {
+                var bm = Cover(im, w, h);
+                if (part.Length == 5)
+                {
+                    double s = Math.Max(bm.Width / (double)im.Width, bm.Height / (double)im.Height);
+                    var box = new RectangleF((float)(bm.Width - im.Width * s) / 2, (float)(bm.Height - im.Height * s) / 2, (float)(im.Width * s), (float)(im.Height * s));
+                    using (var g = Graphics.FromImage(bm)) Moon.Draw(g, int.Parse(part[1]), part.Skip(2).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray(), box, new RectangleF(0, 0, bm.Width, bm.Height));
+                }
+                return bm;
+            }
         }
 
         public static Bitmap Cover(Image im, int w, int h)
@@ -1858,7 +1998,7 @@ namespace Dayscape
             var t = CurrentTheme();
             if (t == null) return;
             var now = DateTime.Now;
-            if (plan == null || plan.Day0 != now.Date) { plan = PlanFor(t, now.Date); plans.Clear(); }
+            if (plan == null || !plan.Fits(now.Date)) { plan = PlanFor(t, now.Date); plans.Clear(); }
             double sec = (now - now.Date).TotalSeconds;
             Sky(now);
             var jobs = new List<Job>();
@@ -1974,6 +2114,20 @@ namespace Dayscape
         static string Fit(Theme t, int i, string q)
         {
             string src = t.Img(i);
+            if (i >= 1000 && t.Moon != null)                          // the same with tonight's moon in it
+            {
+                string plain = Fit(t, i % 1000, q), sky = Path.Combine(Store.Cache, "fit-" + (plain + "|" + i + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + "m.jpg");
+                if (File.Exists(sky)) return sky;
+                using (var bm = Pics.Open(plain))
+                {
+                    var sc = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
+                    float vw = Math.Min(bm.Width, bm.Height * sc.Width / (float)sc.Height), vh = Math.Min(bm.Height, bm.Width * sc.Height / (float)sc.Width);    // the part the screen shows
+                    using (var g = Graphics.FromImage(bm)) Moon.Draw(g, i, t.Moon, new RectangleF(0, 0, bm.Width, bm.Height), new RectangleF((bm.Width - vw) / 2, (bm.Height - vh) / 2, vw, vh));
+                    Pics.SaveJpg(bm, sky + ".part", 96);
+                }
+                File.Move(sky + ".part", sky);
+                return sky;
+            }
             if (q == "max") return src;
             var big = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
             string out_ = Path.Combine(Store.Cache, "fit-" + (t.Id + "|" + i + "|" + q + "|" + big.Width + "x" + big.Height + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + ".jpg");
@@ -2836,16 +2990,16 @@ namespace Dayscape
                 }
                 m.Own = null;
                 string mode = "dynamic"; var t = on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out mode) ?? selected;
-                if (on == null || on == m.Id || t == selected) { Put(m, selected.Small(a), b >= 0 ? selected.Small(b) : null, f); continue; }
+                if (on == null || on == m.Id || t == selected) { Put(m, selected.SmallAt(a), b >= 0 ? selected.SmallAt(b) : null, f); continue; }
                 int a2, b2 = -1; double f2 = 0, x, y;
                 if (mode != "dynamic" && following && playing == null) a2 = Engine.Fixed(t, mode);
                 else
                 {
                     Plan p;
-                    if (!others.TryGetValue(t.Id, out p) || p.Day0 != DateTime.Today) others[t.Id] = p = en.PlanFor(t, DateTime.Today);
+                    if (!others.TryGetValue(t.Id, out p) || !p.Fits(DateTime.Today)) others[t.Id] = p = en.PlanFor(t, DateTime.Today);
                     p.At(sec, en.Cap(), out a2, out b2, out f2, out x, out y);
                 }
-                Put(m, t.Small(a2), b2 >= 0 ? t.Small(b2) : null, f2);
+                Put(m, t.SmallAt(a2), b2 >= 0 ? t.SmallAt(b2) : null, f2);
             }
         }
 
@@ -2857,7 +3011,7 @@ namespace Dayscape
             var nowT = DateTime.Now;
             if (following && playing == null) slider.Value = (int)nowT.TimeOfDay.TotalMinutes;
             var day0 = nowT.Date;
-            if (selPlan == null || selPlan.Day0 != day0) selPlan = en.PlanFor(selected, day0);
+            if (selPlan == null || !selPlan.Fits(day0)) selPlan = en.PlanFor(selected, day0);
             double sec = following ? nowT.TimeOfDay.TotalSeconds : slider.Value * 60;
             if (playing != null) { sec = (playFrom + playing.Elapsed.TotalSeconds * 8640) % 86400; slider.Jump((int)(sec / 60)); }
             int a, b; double f, fs, fl;

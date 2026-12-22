@@ -50,6 +50,8 @@ final class Model: ObservableObject {
         let d = t.moments(day0, place.lat, place.lon); days[k] = d; return d
     }
     func blend(_ t: Theme, _ sec: Double) -> (a: Int, b: Int, f: Double, long: Double) { t.blend(moments(t), sec, config.slow) }
+    /// The moon as it is at that time of day, 0 when there is none to see.
+    func moon(_ t: Theme, _ sec: Double) -> Int { t.moon.count == 3 ? Moon.code(Calendar.current.startOfDay(for: Date()), sec, t.dark(blend(t, sec)), place.lat, place.lon) : 0 }
     // MARK: your screens
     func theme(on key: String) -> Theme? {
         if config.same || key == screen || !config.on { return shown }
@@ -210,9 +212,10 @@ struct Pic: View {
 /// What the preview shows: the picture now and the one it is turning into. Going on to the next one is seamless;
 /// another landscape, or another time of day, fades in over the one before.
 final class Reel: ObservableObject {
-    struct Frame { let n: Int; var key: String, theme: String, a: Int, b: Int, x: NSImage, y: NSImage?, f: Double }
+    struct Frame { let n: Int; var key: String, theme: String, a: Int, b: Int, x: NSImage, y: NSImage?, f: Double, moon = 0, place: [Double] = [] }
     @Published var frames: [Frame] = []
     static let time = 0.4
+    var moon = 0                                          // … in the picture asked for last
     private var want = "", n = 0, jumped = Date.distantPast, asked = Set<URL>()
     func go(_ t: Theme, _ a: Int, _ b: Int, _ f: Double, _ side: Int) {
         let key = "\(t.id) \(t.stamp) \(a) \(b)"; want = key
@@ -229,16 +232,27 @@ final class Reel: ObservableObject {
         if let o = frames.last {
             let next = o.theme == t.id && !Set([a, b]).isDisjoint(with: [o.a, o.b]), quick = Date().timeIntervalSince(jumped) < 0.12      // dragging fast
             if !next { jumped = Date() }
-            if next || quick { frames[frames.count - 1] = Frame(n: o.n, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f); return }
+            if next || quick { frames[frames.count - 1] = Frame(n: o.n, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon); return }
         }
-        n += 1; let me = n, new = Frame(n: me, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f)
+        n += 1; let me = n, new = Frame(n: me, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon)
         if frames.isEmpty { frames = [new]; return }
         withAnimation(.easeInOut(duration: Self.time)) { frames.append(new) }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.time + 0.1) { [weak self] in self?.frames.removeAll { $0.n < me } }
     }
 }
+struct MoonView: View {
+    let code: Int, place: [Double]
+    var body: some View {
+        GeometryReader { g in
+            if code > 0, let p = Moon.spot(place, g.size), let i = Moon.image(code) {
+                Image(decorative: i, scale: 1).resizable().interpolation(.high).frame(width: 12 * p.r, height: 12 * p.r).position(x: p.x, y: p.y).opacity(Double(code % 9) / 8)
+            }
+        }
+    }
+}
 struct Fade: View {
     let t: Theme, a: Int, b: Int, f: Double, side: Int
+    var moon = 0
     @StateObject private var r = Reel()
     var body: some View {
         let key = "\(t.id) \(t.stamp) \(a) \(b)"
@@ -248,12 +262,13 @@ struct Fade: View {
                     ZStack {
                         Image(nsImage: q.x).resizable().aspectRatio(contentMode: .fill)
                         if let y = q.y { Image(nsImage: y).resizable().aspectRatio(contentMode: .fill).opacity(q.key == key ? f : q.f) }
+                        MoonView(code: q.key == key ? moon : q.moon, place: q.place)
                     }.transition(softly)
                 }
             }
         }.clipped()
-        .onAppear { r.go(t, a, b, f, side) }
-        .onChange(of: key) { _ in r.go(t, a, b, f, side) }
+        .onAppear { r.moon = moon; r.go(t, a, b, f, side) }
+        .onChange(of: key) { _ in r.moon = moon; r.go(t, a, b, f, side) }
     }
 }
 struct NightHalf: Shape {
@@ -383,7 +398,7 @@ struct Stage: View {
             if let n = NSScreen.screens.first(where: { $0.key == s.key }), let u = NSWorkspace.shared.desktopImageURL(for: n) { Pic(url: u, side: side) } else { Color(white: 0.12) }
         } else if let t = m.theme(on: s.key) {
             if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side) }
-            else { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side) }
+            else { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, m.at)) }
         }
     }
     var body: some View {
@@ -654,6 +669,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         #if TEST
         if a.contains("--selftest") { selftest(); return }
         if a.contains("--proof") { proof(); return }
+        if a.contains("--moon") { moonproof(); return }
         if a.contains("--swap") { swap(); return }
         if a.contains("--browse") { browse(); return }
         if a.contains("--veil") { veil(); return }
