@@ -11,7 +11,7 @@
 - **Browsing is soft too.** Choose another landscape or time of day and the pictures in the window fade over, on Linux, Windows and Mac.
 - **The real moon.** When the moon is up where you live, it is up in your landscape too, with the shape it has that day: thin, half or
   full. Barely there in the blue sky when it is up in the daytime, bright at night with its light on the water. Nights without a moon are a little
-  darker. All worked out on your own computer, on Linux, Windows and Mac.
+  darker. All worked out on your own computer, on Linux, Windows and Mac. Fjord and Winter Lake have northern lights instead.
 - **A new preview.** Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the
   whole day in ten seconds. Click a screen to choose its landscape, right-click it for the rest.
 - **Windows: a landscape of its own for each screen**, like on Linux
