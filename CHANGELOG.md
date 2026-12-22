@@ -2,6 +2,9 @@
 
 ## 0.1.8
 
+- **Dayscape for Mac.** For Intel and Apple silicon, macOS 13 or later. The same landscapes and the same light, your own photos and `.heic`
+  files, a landscape for each screen, dark at night, eight languages, and updates inside the app.
+- **Windows: a soft fade when you choose a landscape.** The picture used to jump. It is also made several times faster, so there is nothing to wait for.
 - **A new preview.** Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the
   whole day in ten seconds. Click a screen to choose its landscape, right-click it for the rest.
 - **Windows: a landscape of its own for each screen**, like on Linux

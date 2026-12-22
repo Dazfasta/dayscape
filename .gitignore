@@ -3,3 +3,4 @@ dist/
 windows/Dayscape.exe
 src/dayscape-helper-*
 windows/heif.exe
+mac/build/

@@ -1,0 +1,98 @@
+// Only in test builds (build.sh test): fetches a landscape and photographs the window, never touches the wallpaper.
+#if TEST
+import SwiftUI
+import AppKit
+func memory() -> Int { var i = task_vm_info_data_t(); var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4)
+    _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint) / 1_000_000 }
+func selftest() {
+    setlinebuf(stdout)
+    let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    let big = CommandLine.arguments.contains("small") ? NSSize(width: 560, height: 700) : NSSize(width: 820, height: 860)
+    let shots: [(String, (Model) -> Void)] = [
+        ("tom", { $0.themes = [] }),
+        ("laddar", { $0.themes = []; $0.getting = ["dayscape-fjord": 0.42, "dayscape-fuji": 0.1] }),
+        ("val", { m in m.preview = m.themes.first?.id; m.config.theme = m.preview; m.config.on = true; m.at = 14.6 * 3600 }),
+        ("skarmar", { m in let k = { (n: String, x: Double, y: Double, w: Double, h: Double, b: Bool) in Mon(key: n, name: n, frame: CGRect(x: x, y: y, width: w, height: h), builtin: b) }
+            m.mons = [k("Built-in Display", 0, 0, 1470, 956, true), k("Studio Display", 1470, 0, 2560, 1440, false)]; m.config.on = true; m.config.theme = m.themes.first?.id; m.preview = m.config.theme
+            m.config.alone = ["Built-in Display"]; m.choose("Studio Display"); m.at = 12 * 3600 }),
+        ("egna", { m in m.adding = ("Lake", 0.37); m.fresh = "0.1.9"; m.preview = m.themes.first { !$0.light }?.id; m.config.theme = m.preview; m.config.on = true; m.at = 15 * 3600 }),
+        ("spelar", { m in m.preview = m.themes.first?.id; m.config.theme = m.preview; m.config.on = true; m.at = 6 * 3600; m.play() })]
+    func next(_ k: Int) {
+        guard k < shots.count else { exit(0) }
+        let m = Model(); shots[k].1(m)
+        let w = makeWindow(m); w.setContentSize(big); w.setFrameOrigin(NSPoint(x: -4000, y: -4000)); w.orderBack(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+            let v = w.contentView!.superview!, r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+            try! r.representation(using: .png, properties: [:])!.write(to: Store.dir.appendingPathComponent(shots[k].0 + ".png"))
+            print(shots[k].0, memory(), "MB"); w.close(); next(k + 1)
+        }
+    }
+    let m = Model(); m.config.on = true; m.message = ""
+    let sheets: [(String, AnyView)] = [("installningar", AnyView(Settings(m: m))), ("feedback", AnyView(Feedback(m: m))), ("egnabilder", AnyView(OwnSheet(m: m, start: (CommandLine.arguments.dropFirst(3)).map { OwnPic(url: URL(fileURLWithPath: $0)) })))]
+    func sheet(_ k: Int) {
+        guard k < sheets.count else { return next(0) }
+        let w = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false); w.isReleasedWhenClosed = false; w.contentViewController = NSHostingController(rootView: sheets[k].1); w.setFrameOrigin(NSPoint(x: -4000, y: -4000)); w.orderBack(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            let v = w.contentView!.superview!, r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+            try! r.representation(using: .png, properties: [:])!.write(to: Store.dir.appendingPathComponent(sheets[k].0 + ".png")); w.close(); sheet(k + 1)
+        }
+    }
+    sheet(0); app.run()
+}
+/// Everything that needs no window: files in, times out.  --proof HEIC PHOTO PHOTO PHOTO DDW
+func proof() {
+    func ok(_ n: String, _ v: Bool) { print(v ? "OK  " : "FEL ", n) }
+    let a = CommandLine.arguments.dropFirst(2).map { URL(fileURLWithPath: $0) }, day0 = Calendar.current.startOfDay(for: Date()), lat = 59.33, lon = 18.05
+    func try_(_ n: String, _ f: () throws -> String) -> Theme? {
+        let t0 = Date(); var last = 0.0; _ = last
+        do { let id = try f(); let t = Theme.load(Store.themes.appendingPathComponent(id)); let ms = t!.moments(day0, lat, lon); last = Date().timeIntervalSince(t0)
+            ok("\(n): \(t!.name) \(t!.kind) \(t!.count) bilder, \(ms.count) byten, \(String(format: "%.1f", last)) s, dag/natt \(t!.noonAndNight)", t!.count > 1 && ms.count > 1); return t } catch { ok("\(n): \(error.localizedDescription)", false); return nil }
+    }
+    var steps = 0
+    _ = try_("heic") { try Own.heic(a[0]) { _ in steps += 1 } }; ok("procent \(steps)", steps > 1)
+    _ = try_("ett foto") { try Own.one(a[1]) { _ in } }
+    let three = Model.sorted(Array(a[1...3])); ok("ordning " + three.map { $0.lastPathComponent }.joined(separator: " "), true)
+    _ = try_("flera foton") { try Own.photos("Mina", three, nil) { _ in } }
+    _ = try_("egna tider") { try Own.photos("Mina", three, [6 * 3600, 12 * 3600, 21 * 3600]) { _ in } }
+    _ = try_("ddw") { try Own.ddw(a[4]) { _ in } }
+    do { _ = try Own.heic(a[1]) { _ in }; ok("fel fil avvisas", false) } catch { ok("fel fil avvisas: " + error.localizedDescription, true) }
+    for t in Store.allThemes() {
+        let ms = t.moments(day0, lat, lon)
+        print("TID", t.id, ms.map { "\($0.pic):\(Int($0.at))" }.prefix(12).joined(separator: " "))
+        for slow in [3600.0, 1200, 0] {                    // the fade must never jump: small steps, and the right picture in the end
+            var sec = 0.0, n = 0, bad = 0, prev = Engine.look(t, ms, 86399, slow)
+            while sec < 86400 { let r = Engine.lookNow(t, ms, sec, slow); if r.look.step > 0, prev.a == r.look.a, prev.b == r.look.b, r.look.step - prev.step > 1 { bad += 1 }; prev = r.look; n += 1; sec += r.left }
+            ok("\(t.id) toning \(Int(slow)): \(n) byten på ett dygn, hopp \(bad)", bad == 0)
+        }
+    }
+    let t0 = Date(); for t in Store.allThemes() { _ = Engine.lookNow(t, t.moments(day0, lat, lon), 43200, 3600) }; print("räknetid \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+    var gone: [String] = []; for l in T.order { T.set(l); if T.r("Settings") == "Settings" { gone.append(l) } }; ok("språk", gone.isEmpty); T.set("sv"); print(T.r("Sunrise {} · Sunset {}", "08:45", "14:50"))
+    ok("version", Updater.newer("0.1.10", "0.1.9") && !Updater.newer("0.1.8", "0.1.8"))
+    print(String(data: Feedback.body([("a", "å&b=c d\n")]), encoding: .utf8)!)
+    let g = DispatchSemaphore(value: 0); var got: (String?, Bool) = (nil, false)
+    DispatchQueue.global().async { DispatchQueue.main.async { Updater.newest(true) { got = ($0, $1); g.signal() } } }
+    let end = Date().addingTimeInterval(10); while g.wait(timeout: .now()) != .success, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    ok("uppdatering: svar \(got.1), nyare \(got.0 ?? "ingen")", got.1)
+}
+/// The real thing: how long from a click until the new wallpaper starts to show, and until macOS has it. Puts the old one back.
+func swap() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    let s = NSScreen.main!, before = NSWorkspace.shared.desktopImageURL(for: s)!, m = Model(); m.screen = s.key; print("före", before.lastPathComponent)
+    let ids = m.themes.map { $0.id }; var k = 0
+    func go() {
+        guard k < ids.count * 2 else { NSWorkspace.shared.desktopImageURL(for: s).map { print("nu", $0.lastPathComponent) }
+            m.engine.putBack(m.config); try? NSWorkspace.shared.setDesktopImageURL(before, for: s, options: [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { print("tillbaka", NSWorkspace.shared.desktopImageURL(for: s)!.lastPathComponent, "slöjor", Veil.on.count); exit(0) }; return }
+        let id = ids[k % ids.count], t0 = Date(); var seen: Double?, hitch = 0.0, last = Date(); k += 1; m.use(id)
+        Timer.scheduledTimer(withTimeInterval: 0.004, repeats: true) { t in
+            hitch = max(hitch, Date().timeIntervalSince(last)); last = Date()
+            if seen == nil, Veil.on[s.key]?.url.lastPathComponent.hasPrefix(id) == true { seen = Date().timeIntervalSince(t0) }
+            if NSWorkspace.shared.desktopImageURL(for: s)?.lastPathComponent.hasPrefix(id) == true || Date().timeIntervalSince(t0) > 6 {
+                t.invalidate(); print(String(format: "%@ syns efter %.0f ms, klart %.0f ms, längsta hack %.0f ms, %d MB", id, (seen ?? 9) * 1000, Date().timeIntervalSince(t0) * 1000, hitch * 1000, memory()))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { go() }
+            }
+        }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { go() }; app.run()
+}
+#endif

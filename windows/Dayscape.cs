@@ -484,6 +484,15 @@ namespace Dayscape
             try { return (IDesktopWallpaper)new DesktopWallpaperClass(); } catch { return null; }
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string name);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, int flags, int ms, out IntPtr res);
+
+        /// <summary>Asks the desktop to fade softly from one wallpaper to the next, as it does in Windows' own slideshow. Without it the picture just jumps.</summary>
+        static void Softly()
+        {
+            try { IntPtr r, p = FindWindow("Progman", null); if (p != IntPtr.Zero) SendMessageTimeout(p, 0x052C, IntPtr.Zero, IntPtr.Zero, 2, 500, out r); } catch { }
+        }
+
         /// <summary>The picture on these screens (null = every one), except those left alone.</summary>
         public static void Set(string path, ICollection<string> alone, ICollection<string> on = null)
         {
@@ -492,6 +501,7 @@ namespace Dayscape
             {
                 try
                 {
+                    Softly();
                     if (w.GetPosition() != 4) w.SetPosition(4);          // fill: covers every screen, nothing stretched
                     if (alone.Count == 0 && on == null) w.SetWallpaper(null, path);
                     else foreach (var s in Screens()) if (!alone.Contains(s.Key) && (on == null || on.Contains(s.Key))) w.SetWallpaper(s.Key, path);
@@ -1836,6 +1846,7 @@ namespace Dayscape
         {
             theme = null; plan = null; daily = null;
             known.Clear(); plans.Clear();
+            hurry = true;
             Tick();
         }
 
@@ -1870,11 +1881,14 @@ namespace Dayscape
                 else if (!plans.TryGetValue(x.T.Id, out p)) plans[x.T.Id] = p = PlanFor(x.T, now.Date);
                 wait = Math.Min(wait, Moment(x, p, sec));
             }
+            hurry = false;
             if (Opt("dark_night")) foreach (int e in new[] { plan.Rise, plan.Set }) if (e > sec - 60 && e + 90 - sec < wait) wait = Math.Max(5, e + 90 - sec);
             if (jobs.Count > 0) Show(jobs);
             timer.Interval = (int)Math.Max(1000, Math.Min(int.MaxValue, wait * 1000));
             timer.Start();
         }
+
+        bool hurry;                               // you just chose something: one whole picture at once, the exact mix a few seconds later
 
         /// <summary>One wallpaper to make, and the screens it is for (null = all).</summary>
         class Job { public Theme T; public string Mode; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
@@ -1885,6 +1899,12 @@ namespace Dayscape
             if (x.Mode != "dynamic") { x.A = Fixed(x.T, x.Mode); return 86400; }
             double fs, fl;
             p.At(sec, Cap(), out x.A, out x.B, out x.F, out fs, out fl);
+            if (hurry && x.B >= 0 && fl > 30)
+            {
+                if (x.F >= 0.5) x.A = x.B;
+                x.B = -1;
+                return 4;
+            }
             if (x.B >= 0 && fl > 30)
             {
                 int steps = Math.Max(2, Math.Min(24, (int)(fl / (x.T.IsLight ? 180 : 90))));
@@ -1960,11 +1980,24 @@ namespace Dayscape
             if (File.Exists(out_)) return out_;
             string part = out_ + ".part";
             using (var ms = new MemoryStream(File.ReadAllBytes(src)))
-            using (var im = Image.FromStream(ms, false, false))
             {
-                int h; double s_ = int.TryParse(q, out h) ? h / (double)im.Height : Math.Max(big.Width / (double)im.Width, big.Height / (double)im.Height);
+                // Windows' newer picture reader only unpacks what the screen needs: many times quicker than opening all of an 8K picture
+                var f = System.Windows.Media.Imaging.BitmapDecoder.Create(ms, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation, System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0];
+                int h; double s_ = int.TryParse(q, out h) ? h / (double)f.PixelHeight : Math.Max(big.Width / (double)f.PixelWidth, big.Height / (double)f.PixelHeight);
                 if (s_ >= 1) return src;
-                using (var m = Pics.Mix(im, null, 0, (int)Math.Round(im.Width * s_), (int)Math.Round(im.Height * s_))) Pics.SaveJpg(m, part, 96);
+                int w = (int)Math.Round(f.PixelWidth * s_);
+                ms.Position = 0;
+                var b = new System.Windows.Media.Imaging.BitmapImage();
+                b.BeginInit();
+                b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                b.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile;
+                b.DecodePixelWidth = w;
+                b.StreamSource = ms;
+                b.EndInit();
+                b.Freeze();
+                var enc = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 96 };
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(b));
+                using (var o = File.Create(part)) enc.Save(o);
             }
             File.Move(part, out_);
             return out_;
