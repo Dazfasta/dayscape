@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.8
+
+- **Windows: a real installation.** Open the downloaded file and press Install. Dayscape is then in the Start menu under All apps and in
+  Windows' list of installed apps, where it can be uninstalled too. Still no admin rights.
+- **Windows: the same settings as on Linux**, all behind the gear: find my location, icon by the clock, new theme every day, lock screen,
+  dark style at night, picture size, accent colour from the picture, space used, style and language. Every change works right away.
+- **Windows: themes in categories** like on Linux: Dayscape Originals first, then macOS by version, then your own
+- **Windows: faster and smoother.** The window opens quicker with themes in it, pictures load without holding it up, and corners and help
+  texts look better
+- Windows: turning Dayscape off or uninstalling gives back your colours and lock screen as well as your wallpaper
+- The anime and game themes are gone from the list. If you have downloaded one, you keep it.
+
 ## 0.1.7
 
 - **The light now moves like the real sun.** Dayscape's six landscapes have 116 pictures each instead of nine, all drawn new in 8K. The

@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.7.0")]
-[assembly: AssemblyFileVersion("0.1.7.0")]
+[assembly: AssemblyVersion("0.1.8.0")]
+[assembly: AssemblyFileVersion("0.1.8.0")]
 
 namespace Dayscape
 {
@@ -78,7 +78,9 @@ namespace Dayscape
     // ---------------------------------------------------------------- a theme: pictures + when to show each
     class Theme
     {
-        public string Id, Dir, Name, Kind, Category;
+        public string Id, Dir, Name, Kind, Category, Source = "", FileName = "";
+        /// <summary>The heading it is listed under, the same as in the Linux app.</summary>
+        public string Group { get { return Category == "Dayscape Originals" ? Category : Gallery.Group(FileName != "" ? FileName : Name, Source); } }
         public int Count;
         public List<double[]> Solar = new List<double[]>();          // [altitude, azimuth, picture]
         public List<double[]> Timed = new List<double[]>();          // [fraction of day, picture]
@@ -166,6 +168,8 @@ namespace Dayscape
                 t.Kind = d.ContainsKey("kind") ? Convert.ToString(d["kind"]) : "solar";
                 t.Count = Convert.ToInt32(d["count"]);
                 t.Category = d.ContainsKey("category") && d["category"] != null ? Convert.ToString(d["category"]) : "";
+                if (d.ContainsKey("source")) t.Source = Convert.ToString(d["source"]);
+                if (d.ContainsKey("file") && d["file"] != null) t.FileName = Path.GetFileName(Convert.ToString(d["file"]));
                 if (t.Kind == "phases")
                 {
                     foreach (var kv in (Dictionary<string, object>)d["entries"])
@@ -552,6 +556,8 @@ namespace Dayscape
         public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Dayscape");
         public static readonly string Exe = Path.Combine(Home, "Dayscape.exe");
         public static readonly string StartMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Dayscape.lnk");
+        public static readonly string Desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Dayscape.lnk");
+        public const string UnKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Dayscape";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static Dictionary<string, object> Load()
@@ -620,6 +626,32 @@ namespace Dayscape
             int n = 2;
             while (Directory.Exists(d)) d = Path.Combine(Themes, s + "-" + n++);
             return d;
+        }
+    }
+
+    /// <summary>The lock screen's picture, through Windows' own (WinRT) call – no admin needed.</summary>
+    static class LockPic
+    {
+        static Type Rt(string name, string ns) { return Type.GetType(name + ", " + ns + ", ContentType=WindowsRuntime", true); }
+        static object Wait(object op, Type result)
+        {
+            var ext = Assembly.Load("System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089").GetType("System.WindowsRuntimeSystemExtensions");
+            var m = ext.GetMethods().First(x => x.Name == "AsTask" && x.GetParameters().Length == 1 && x.IsGenericMethod == (result != null)
+                                               && x.GetParameters()[0].ParameterType.Name == (result != null ? "IAsyncOperation`1" : "IAsyncAction"));
+            var task = (System.Threading.Tasks.Task)(result != null ? m.MakeGenericMethod(result) : m).Invoke(null, new[] { op });
+            if (!task.Wait(15000)) throw new TimeoutException();
+            return result != null ? task.GetType().GetProperty("Result").GetValue(task, null) : null;
+        }
+        public static void Set(string path)
+        {
+            var file = Rt("Windows.Storage.StorageFile", "Windows.Storage");
+            object f = Wait(file.GetMethod("GetFileFromPathAsync").Invoke(null, new object[] { path }), file);
+            Wait(Rt("Windows.System.UserProfile.LockScreen", "Windows.System.UserProfile").GetMethod("SetImageFileAsync").Invoke(null, new[] { f }), null);
+        }
+        public static string Get()
+        {
+            var u = Rt("Windows.System.UserProfile.LockScreen", "Windows.System.UserProfile").GetProperty("OriginalImageFile").GetValue(null, null) as Uri;
+            return u != null && u.IsFile ? u.LocalPath : "";
         }
     }
 
@@ -708,6 +740,37 @@ namespace Dayscape
             return out_;
         }
 
+        /// <summary>A picture file cut and scaled to exactly this size, in the format the screen draws fastest.</summary>
+        public static Bitmap Cover(string path, int w, int h)
+        {
+            using (var ms = new MemoryStream(File.ReadAllBytes(path)))
+            using (var im = Image.FromStream(ms, false, false)) return Cover(im, w, h);
+        }
+
+        public static Bitmap Cover(Image im, int w, int h)
+        {
+            var bm = new Bitmap(Math.Max(1, w), Math.Max(1, h), PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bm))
+            using (var ia = new ImageAttributes())
+            {
+                ia.SetWrapMode(WrapMode.TileFlipXY);               // no pale edge
+                g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.Half;
+                double s = Math.Max(bm.Width / (double)im.Width, bm.Height / (double)im.Height), cw = bm.Width / s, ch = bm.Height / s;
+                g.DrawImage(im, new Rectangle(0, 0, bm.Width, bm.Height), (float)((im.Width - cw) / 2), (float)((im.Height - ch) / 2), (float)cw, (float)ch, GraphicsUnit.Pixel, ia);
+            }
+            return bm;
+        }
+
+        /// <summary>Paints a ready-made picture inside a rounded shape, with smooth corners.</summary>
+        public static void Paint(Graphics g, Image im, Point at, GraphicsPath path, double alpha = 1)
+        {
+            using (var ia = new ImageAttributes())
+            {
+                if (alpha < 1) ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)alpha });
+                using (var b = new TextureBrush(im, new Rectangle(0, 0, im.Width, im.Height), ia)) { b.WrapMode = WrapMode.TileFlipXY; b.TranslateTransform(at.X, at.Y); g.FillPath(b, path); }
+            }
+        }
+
         public static void DrawCover(Graphics g, Image im, Rectangle r)
         {
             double s = Math.Max(r.Width / (double)im.Width, r.Height / (double)im.Height);
@@ -719,15 +782,8 @@ namespace Dayscape
     // ---------------------------------------------------------------- gallery: Apple's wallpapers in 6K, fetched when picked
     static class Gallery
     {
-        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Res, Own; public int[][] Phases; }
-        // popular anime and game themes, from two well-known collections on GitHub (always the same version of them)
-        const string Adi = "https://raw.githubusercontent.com/adi1090x/dynamic-wallpaper/65d515de0dc0625a3c405cfb232aee4f0048c5c4/images/";
+        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Res, Own; }
         const string Saint = "https://raw.githubusercontent.com/saint-13/Linux_Dynamic_Wallpapers/45128514ae51c6647ab3e427dda2de40c74a40e5/Dynamic_Wallpapers/";
-        static Item Web(string name, int mb, string res, string where, string pattern, int[] numbers, int[] sunrise, int[] day, int[] sunset, int[] night)
-        {
-            var files = numbers.Select(i => where + string.Format(pattern, i)).ToArray();
-            return new Item { Name = name, MB = mb, Res = res, Files = files, Phases = new[] { sunrise, day, sunset, night }, Day = files[day[day.Length / 2]], Night = files[night[night.Length / 2]] };
-        }
         // Dayscape's own landscapes: 116 pictures each in 8K, in a zip that belongs to the release
         const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/";
         static Item Mine(string name, int mb, string key)
@@ -762,19 +818,23 @@ namespace Dayscape
             new Item { Name = "Catalina", MB = 68, Files = new[] { "10-15-Day-6k.jpg", "10-15-Night-6k.jpg" }, Day = U + "10-15-Day-thumb.jpg", Night = U + "10-15-Night-thumb.jpg" },
             new Item { Name = "Mojave", MB = 35, Files = new[] { "10-14-Day-6k.jpg", "10-14-Night-6k.jpg" },
                        Day = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg", Night = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg" },
-            Web("Lofi Girl", 22, "4K", Saint, "LofiGirl/LofiGirl-{0}.png", Enumerable.Range(1, 6).ToArray(), new[] { 0, 1 }, new[] { 2 }, new[] { 3, 4 }, new[] { 5 }),
-            Web("Tokyo Street", 2, "HD", Adi, "tokyo/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
-            Web("Outset Island", 5, "4K", Adi, "island/{0}.jpg", new[] { 0, 5, 12, 16 }, new[] { 1 }, new[] { 2 }, new[] { 3 }, new[] { 0 }),
-            Web("Cyberpunk City", 29, "4K", Saint, "cyberpunk-01/cyberpunk-01-{0}.jpg", Enumerable.Range(0, 16).ToArray(), new[] { 12, 13 }, new[] { 14, 15, 0, 1, 2, 3, 4 }, new[] { 5, 6, 7 }, new[] { 8, 9, 10, 11 }),
-            Web("Firewatch", 18, "2K", Adi, "firewatch/{0}.png", Enumerable.Range(0, 24).ToArray(), new[] { 4, 5, 6, 7 }, new[] { 8, 9, 10, 11, 12, 13, 14, 15 }, new[] { 16, 17, 18, 19 }, new[] { 20, 21, 22, 23, 0, 1, 2, 3 }),
-            Web("Japanese Room", 2, "HD", Adi, "room/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
-            Web("Izakaya", 2, "HD", Adi, "street/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
-            Web("City Corner", 3, "HD", Adi, "market/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
-            Web("Autumn House", 3, "HD", Adi, "home/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
-            Web("Quiet Street", 2, "HD", Adi, "colony/{0}.jpg", new[] { 0, 6, 12 }, new[] { 1 }, new[] { 2 }, new[] { 1 }, new[] { 0 }),
-            Web("Summer House", 2, "HD", Saint, "ExternalHimitsuHouse/ExternalHimitsuHouse-{0}.jpg", Enumerable.Range(1, 2).ToArray(), new[] { 1, 0 }, new[] { 0 }, new[] { 0, 1 }, new[] { 1 }),
-            Web("BitDay", 9, "2K", Adi, "bitday/{0}.png", new[] { 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 21 }, new[] { 2, 3 }, new[] { 4, 5, 6, 7, 8 }, new[] { 9, 10 }, new[] { 11, 0, 1 }),
         };
+
+        static readonly string[] Mac = { "Tahoe", "Sequoia", "Sonoma", "Ventura", "Monterey", "Big Sur", "Catalina", "Mojave" };
+        static readonly string[] BigSur = { "beach", "cliffs", "lake", "desert", "valley", "peak" };
+        public static readonly string[] Order = { "Dayscape Originals", "macOS Big Sur", "macOS Tahoe", "macOS Sequoia", "macOS Sonoma", "macOS Ventura", "macOS Monterey",
+                                                  "macOS Catalina", "macOS Mojave", "Anime and games", "Community", "WinDynamicDesktop", "My pictures" };
+        public static string Group(string name, string source)
+        {
+            if (source == "originals") return "Dayscape Originals";
+            if (source == "web") return "Anime and games";                // from before 0.1.8
+            string n = Path.GetFileNameWithoutExtension(name).ToLowerInvariant();
+            if (n.StartsWith("the ")) n = n.Substring(4);
+            if ((source == "apple" || source == "gallery") && BigSur.Contains(n)) return "macOS Big Sur";
+            foreach (var m in Mac) if (n.Contains(m.ToLowerInvariant()) || n.Contains(m.ToLowerInvariant().Replace(" ", ""))) return "macOS " + m;
+            if (n.Contains("solar gradient")) return "macOS Mojave";
+            return source == "windd" ? "WinDynamicDesktop" : source == "photos" || source == "one-photo" ? "My pictures" : "Community";
+        }
 
         public static bool Have(Item it)
         {
@@ -875,7 +935,7 @@ namespace Dayscape
                 {
                     string raw = Path.Combine(tmp, "src-" + k);
                     using (var w = Engine.Web())
-                    using (var src = w.OpenRead(it.Phases != null ? it.Files[k] : G + it.Files[k]))
+                    using (var src = w.OpenRead(G + it.Files[k]))
                     using (var dst = File.Create(raw))
                     {
                         long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
@@ -893,11 +953,10 @@ namespace Dayscape
                 }
                 progress(0.9);
                 var e = new Dictionary<string, object>();
-                if (it.Phases != null) { var q = new[] { "sunrise", "day", "sunset", "night" }; for (int k = 0; k < 4; k++) e[q[k]] = it.Phases[k]; }
-                else if (n == 4) { e["sunrise"] = new[] { 0 }; e["day"] = new[] { 1 }; e["sunset"] = new[] { 2 }; e["night"] = new[] { 3 }; }
+                if (n == 4) { e["sunrise"] = new[] { 0 }; e["day"] = new[] { 1 }; e["sunset"] = new[] { 2 }; e["night"] = new[] { 3 }; }
                 else { e["day"] = new[] { 0 }; e["night"] = new[] { 1 }; e["sunrise"] = new[] { 1, 0 }; e["sunset"] = new[] { 0, 1 }; }
                 var meta = new Dictionary<string, object> { { "name", it.Name }, { "kind", "phases" }, { "entries", e }, { "count", n },
-                                                            { "source", it.Phases != null ? "web" : "gallery" }, { "category", it.Phases != null ? "GitHub" : "macOS · " + Credit } };
+                                                            { "source", "gallery" }, { "category", "macOS · " + Credit } };
                 File.WriteAllText(Path.Combine(tmp, "theme.json"), new JavaScriptSerializer().Serialize(meta), Encoding.UTF8);
                 string dest = Store.Slug(it.Name);
                 Directory.Move(tmp, dest);
@@ -1236,16 +1295,20 @@ namespace Dayscape
         string shownKey;
         int frameFlip;
         SynchronizationContext ui;
-        volatile bool busy;
+        volatile bool busy, off;                   // off: turned off, so a picture on its way must not be shown
+        readonly object gate = new object();
 
-        public Engine(bool showWindow)
+        public Engine(bool showWindow, bool removing = false)
         {
             Me = this;
+            this.removing = removing;
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             C = Store.Load();
+            Fluent.Style = Store.Str(C, "style", "system");
             Fluent.Load();
             ToolStripManager.Renderer = new FMenu();
             BuildTray();
+            if (removing) return;
             SystemEvents.UserPreferenceChanged += (s, e) => ui.Post(_ => Restyle(), null);
             timer.Tick += (s, e) => { timer.Stop(); Tick(); };
             settle.Interval = 2000;
@@ -1381,6 +1444,7 @@ namespace Dayscape
 
         public void Balloon(string text)
         {
+            if (!tray.Visible) return;
             tray.BalloonTipTitle = "Dayscape";
             tray.BalloonTipText = text;
             tray.ShowBalloonTip(5000);
@@ -1389,18 +1453,163 @@ namespace Dayscape
         /// <summary>Windows switched light/dark or accent: reopen the window in the new look.</summary>
         void Restyle()
         {
-            if (!Fluent.Load()) return;
-            if (win == null || win.IsDisposed || win.OwnedForms.Length > 0) return;
+            bool dark = Fluent.Dark;
+            if (!Fluent.Load() || win == null || win.IsDisposed) return;
+            if (dark == Fluent.Dark)                           // only the accent colour: paint again
+            {
+                foreach (Form f in Application.OpenForms) f.Invalidate(true);
+                return;
+            }
+            if (win.Settings != null) { win.Settings.Reload(); return; }
+            if (win.OwnedForms.Length == 0) Reopen(-1);
+        }
+
+        public bool Reopening;
+        /// <summary>The window again, in a new look or language. scroll 0+ = with Settings open, scrolled to there.</summary>
+        public void Reopen(int scroll)
+        {
+            if (win == null || win.IsDisposed) return;
             var b = win.Bounds; var st = win.WindowState;
+            Reopening = true;
             win.Close();
+            Reopening = false;
+            var old = tray.ContextMenuStrip; tray.ContextMenuStrip = BuildMenu(); old.Dispose();
             ShowWindow();
-            if (win != null) { win.Bounds = b; win.WindowState = st; }
+            if (win == null) return;
+            win.StartPosition = FormStartPosition.Manual;
+            win.Bounds = b; win.WindowState = st;
+            if (scroll >= 0) win.BeginInvoke((Action)(() => win.OpenSettings(scroll)));
+        }
+
+        public bool Opt(string k) { return Store.Str(C, k, k == "tray" ? "True" : "False") == "True"; }
+
+        /// <summary>A setting was changed: save it and let it show at once.</summary>
+        public void SetOpt(string k, object v)
+        {
+            C[k] = v is bool ? ((bool)v ? "True" : "False") : v;
+            if (k == "tray") tray.Visible = Opt("tray");
+            if (k == "dark_night" && !Opt(k)) GiveBackStyle();
+            if (k == "accent") Accent(On && Opt(k));
+            if (k == "lockscreen" && !Opt(k)) GiveBackLock();
+            if (k == "shuffle" && Opt(k) && Store.Str(C, "mode", "dynamic").StartsWith("pic:")) C["mode"] = "dynamic";
+            Store.Save(C);
+            shownKey = null; night = null;
+            Refresh();
+            if (win != null) win.Sync();
+        }
+
+        // ---------- dark style at night, accent colour, lock screen: each gives back what you had ----------
+        const string Pers = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", Desk = @"Control Panel\Desktop";
+        bool? night;
+
+        void Sky(DateTime now)
+        {
+            if (!Opt("dark_night")) return;
+            var p = Place();
+            bool n = Sun.Altitude(now, p.Lat, p.Lon) < -0.833;
+            if (night == n) return;                            // only at sunrise and sunset: in between you may choose yourself
+            night = n;
+            if (!C.ContainsKey("previous_style"))
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(Pers)) C["previous_style"] = k.GetValue("AppsUseLightTheme", 1) + "," + k.GetValue("SystemUsesLightTheme", 1);
+                Store.Save(C);
+            }
+            WriteStyle(n ? 0 : 1, n ? 0 : 1);
+        }
+
+        static void WriteStyle(int apps, int system)
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(Pers))
+            {
+                if (Equals(k.GetValue("AppsUseLightTheme"), apps) && Equals(k.GetValue("SystemUsesLightTheme"), system)) return;
+                k.SetValue("AppsUseLightTheme", apps, RegistryValueKind.DWord); k.SetValue("SystemUsesLightTheme", system, RegistryValueKind.DWord);
+            }
+            Tell();
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr res);
+        /// <summary>Tell every program that the colours changed.</summary>
+        static void Tell()
+        {
+            ThreadPool.QueueUserWorkItem(_ => { IntPtr x; SendMessageTimeout((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 1000, out x); });
+        }
+
+        void GiveBackStyle()
+        {
+            string v = Store.Str(C, "previous_style", "");
+            C.Remove("previous_style"); night = null;
+            var p = v.Split(',');
+            int a, b;
+            if (p.Length == 2 && int.TryParse(p[0], out a) && int.TryParse(p[1], out b)) WriteStyle(a, b);
+        }
+
+        static readonly string[][] AccentKeys = { new[] { @"Software\Microsoft\Windows\DWM", "AccentColor" }, new[] { @"Software\Microsoft\Windows\DWM", "ColorizationColor" },
+            new[] { @"Software\Microsoft\Windows\DWM", "ColorizationAfterglow" }, new[] { @"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette" },
+            new[] { @"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentColorMenu" }, new[] { @"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "StartColorMenu" },
+            new[] { Desk, "AutoColorization" } };
+
+        /// <summary>Windows itself can take its accent colour from the wallpaper: switch that on, or give back the colour you had.</summary>
+        void Accent(bool on)
+        {
+            object prev;
+            if (on)
+            {
+                if (!C.ContainsKey("previous_accent"))
+                    C["previous_accent"] = AccentKeys.Select(a =>
+                    {
+                        using (var k = Registry.CurrentUser.OpenSubKey(a[0]))
+                        {
+                            object v = k == null ? null : k.GetValue(a[1]);
+                            return (object)(v is byte[] ? "b" + Convert.ToBase64String((byte[])v) : v is int ? "d" + v : "");
+                        }
+                    }).ToArray();
+                using (var k = Registry.CurrentUser.CreateSubKey(Desk)) k.SetValue("AutoColorization", 1, RegistryValueKind.DWord);
+            }
+            else
+            {
+                if (!C.TryGetValue("previous_accent", out prev)) return;
+                C.Remove("previous_accent");
+                var l = ((System.Collections.IEnumerable)prev).Cast<object>().Select(x => Convert.ToString(x)).ToArray();
+                for (int i = 0; i < Math.Min(l.Length, AccentKeys.Length); i++)
+                    using (var k = Registry.CurrentUser.CreateSubKey(AccentKeys[i][0]))
+                    {
+                        if (l[i] == "") k.DeleteValue(AccentKeys[i][1], false);
+                        else if (l[i][0] == 'b') k.SetValue(AccentKeys[i][1], Convert.FromBase64String(l[i].Substring(1)), RegistryValueKind.Binary);
+                        else k.SetValue(AccentKeys[i][1], int.Parse(l[i].Substring(1)), RegistryValueKind.DWord);
+                    }
+            }
+            Tell();
+        }
+
+        bool removing;
+        void GiveBackLock()
+        {
+            string old = Store.Str(C, "previous_lock", "");
+            C.Remove("previous_lock");
+            if (old == "" || !File.Exists(old)) return;
+            var t = new Thread(() => { try { LockPic.Set(old); } catch { } });
+            t.Start();
+            if (removing) t.Join(8000);                        // about to close: it must be done first
+        }
+
+        /// <summary>'New theme every day': the same one all day, another tomorrow.</summary>
+        string daily; DateTime dailyFor;
+        string ThemeId()
+        {
+            string id = Store.Str(C, "theme", "");
+            if (!Opt("shuffle")) return id;
+            if (dailyFor == DateTime.Today && daily != null) return daily;
+            var all = Store.AllThemes();
+            if (all.Count == 0) return id;
+            dailyFor = DateTime.Today;
+            return daily = all[(int)(DateTime.Today.Ticks / TimeSpan.TicksPerDay % all.Count)].Id;
         }
 
         void Later() { ui.Post(_ => { settle.Stop(); settle.Start(); }, null); }
 
         // ---------- tray ----------
-        void BuildTray()
+        ContextMenuStrip BuildMenu()
         {
             var menu = new ContextMenuStrip();
             var open = new ToolStripMenuItem(T.R("Open Dayscape"), null, (s, e) => ShowWindow());
@@ -1421,7 +1630,12 @@ namespace Dayscape
             menu.ShowItemToolTips = true;
             FMenu.Style(menu);
             menu.Opening += (s, e) => SyncMenu();
-            tray = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Text = "Dayscape", ContextMenuStrip = menu, Visible = true };
+            return menu;
+        }
+
+        void BuildTray()
+        {
+            tray = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Text = "Dayscape", ContextMenuStrip = BuildMenu(), Visible = Opt("tray") };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
         }
 
@@ -1471,13 +1685,19 @@ namespace Dayscape
         // ---------- turning on and off ----------
         public void Use(Theme t)
         {
+            off = false;
             if (!On)
             {
-                C["previous"] = Wall.Current().Select(x => (object)x).ToArray();
+                // never "give back" one of Dayscape's own pictures (they are gone after an uninstall): Windows' own instead
+                string win0 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
+                C["previous"] = Wall.Current().Select(x => (object)(x[1].StartsWith(Store.Data, StringComparison.OrdinalIgnoreCase) && File.Exists(win0) ? new[] { x[0], win0 } : x)).ToArray();
                 Store.Autostart = true;
             }
             C["theme"] = t.Id;
+            if (Opt("shuffle") && ThemeId() != t.Id) C["shuffle"] = "False";     // choosing one yourself beats the daily pick
             C["active"] = "True";
+            if (Opt("accent")) Accent(true);
+            night = null;
             C["mode"] = "dynamic";
             Store.Save(C);
             plan = null; shownKey = null;
@@ -1487,10 +1707,12 @@ namespace Dayscape
         public void TurnOff()
         {
             timer.Stop();
+            lock (gate) off = true;
             object prev;
             if (C.TryGetValue("previous", out prev) && prev is object[])
                 Wall.Restore(((object[])prev).Select(o => ((object[])o).Select(x => Convert.ToString(x)).ToArray()).ToList());
             C.Remove("previous");
+            GiveBackStyle(); Accent(false); GiveBackLock();
             C["active"] = "False";
             Store.Save(C);
             Store.Autostart = false;
@@ -1507,9 +1729,12 @@ namespace Dayscape
 
         public void Uninstall()
         {
+            removing = true;
             TurnOff();
             tray.Visible = false;
             try { File.Delete(Store.StartMenu); } catch { }
+            try { File.Delete(Store.Desktop); } catch { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(Store.UnKey, false); } catch { }
             Import.TryDelete(Store.Data);
             // the exe can't delete itself while running: a tiny delayed clean-up does it
             string me = Path.GetDirectoryName(Application.ExecutablePath);
@@ -1522,7 +1747,7 @@ namespace Dayscape
         // ---------- the clock ----------
         public Theme CurrentTheme()
         {
-            string id = Store.Str(C, "theme", "");
+            string id = ThemeId();
             if (theme == null || theme.Id != id) { theme = Store.AllThemes().FirstOrDefault(x => x.Id == id); plan = null; }
             return theme;
         }
@@ -1553,7 +1778,7 @@ namespace Dayscape
 
         public void Refresh()
         {
-            theme = null; plan = null;
+            theme = null; plan = null; daily = null;
             Tick();
         }
 
@@ -1570,6 +1795,7 @@ namespace Dayscape
             string mode = Store.Str(C, "mode", "dynamic");
             int a, b; double f, fs, fl;
             double wait;
+            Sky(now);
             if (mode != "dynamic")
             {
                 a = Fixed(t, mode); b = -1; f = 0;
@@ -1593,6 +1819,7 @@ namespace Dayscape
                 double toMidnight = 86400 - sec + 5;
                 if (wait > toMidnight) wait = toMidnight;
             }
+            if (Opt("dark_night")) foreach (int e in new[] { plan.Rise, plan.Set }) if (e > sec - 60 && e + 90 - sec < wait) wait = Math.Max(5, e + 90 - sec);
             Show(t, a, b, f);
             timer.Interval = (int)Math.Max(1000, Math.Min(int.MaxValue, wait * 1000));
             timer.Start();
@@ -1604,20 +1831,22 @@ namespace Dayscape
             if (key == shownKey) return;
             if (busy) { pending = true; return; }
             shownKey = key;
-            if (b < 0) { Wall.Set(t.Img(a)); return; }
             busy = true;
-            // mixing two big pictures takes a moment – do it quietly in the background
+            string q = Store.Str(C, "quality", "screen");
+            bool lockToo = Opt("lockscreen"), first = !C.ContainsKey("previous_lock");
+            // opening big pictures takes a moment – do it quietly in the background
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string path = null;
+                string path = null, pa = null, pb = null, oldLock = null;
                 try
                 {
                     Directory.CreateDirectory(Store.Cache);
-                    string pa = Fit(t, a), pb = Fit(t, b);
-                    foreach (var old in Directory.GetFiles(Store.Cache, "fit-*.jpg")) if (old != pa && old != pb) try { File.Delete(old); } catch { }
-                    using (var A = Pics.Open(pa))
-                    using (var B = Pics.Open(pb))
+                    path = pa = Fit(t, a, q);
+                    if (b >= 0)
                     {
+                        pb = Fit(t, b, q);
+                        using (var A = Pics.Open(pa))
+                        using (var B = Pics.Open(pb))
                         using (var m = Pics.Mix(A, B, f, A.Width, A.Height))
                         {
                             frameFlip ^= 1;
@@ -1625,29 +1854,38 @@ namespace Dayscape
                             Pics.SaveJpg(m, path, 92);
                         }
                     }
+                    lock (gate) if (!off) Wall.Set(path);
+                    if (lockToo) try { if (first) oldLock = LockPic.Get(); LockPic.Set(path); } catch { }
                 }
                 catch { path = null; }
                 ui.Post(__ =>
                 {
                     busy = false;
-                    if (path != null) Wall.Set(path); else shownKey = null;
-                    Trim();
+                    if (!On) { pending = false; return; }          // turned off meanwhile: your old wallpaper stays
+                    if (path != null)
+                        foreach (var old in Directory.GetFiles(Store.Cache, "fit-*.jpg")) if (old != pa && old != pb) try { File.Delete(old); } catch { }
+                    else shownKey = null;
+                    if (oldLock != null) { C["previous_lock"] = oldLock; Store.Save(C); }
+                    if (win == null) Trim();                       // with the window open, speed matters more
                     if (pending) { pending = false; Tick(); }
                 }, null);
             });
         }
 
         /// <summary>The picture at your screen's size, kept while it is in use: an 8K picture is opened once, not at every step of a fade.</summary>
-        static string Fit(Theme t, int i)
+        static string Fit(Theme t, int i, string q)
         {
+            string src = t.Img(i);
+            if (q == "max") return src;
             var big = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
-            string src = t.Img(i), out_ = Path.Combine(Store.Cache, "fit-" + (t.Id + "|" + i + "|" + big.Width + "x" + big.Height + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + ".jpg");
+            string out_ = Path.Combine(Store.Cache, "fit-" + (t.Id + "|" + i + "|" + q + "|" + big.Width + "x" + big.Height + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + ".jpg");
             if (File.Exists(out_)) return out_;
             string part = out_ + ".part";
             using (var ms = new MemoryStream(File.ReadAllBytes(src)))
             using (var im = Image.FromStream(ms, false, false))
             {
-                double s_ = Math.Min(1.0, Math.Max(big.Width / (double)im.Width, big.Height / (double)im.Height));
+                int h; double s_ = int.TryParse(q, out h) ? h / (double)im.Height : Math.Max(big.Width / (double)im.Width, big.Height / (double)im.Height);
+                if (s_ >= 1) return src;
                 using (var m = Pics.Mix(im, null, 0, (int)Math.Round(im.Width * s_), (int)Math.Round(im.Height * s_))) Pics.SaveJpg(m, part, 96);
             }
             File.Move(part, out_);
@@ -1726,8 +1964,19 @@ namespace Dayscape
 
     class Preview : Control
     {
-        public Image Pic;
+        public Image Pic, Over;                    // belong to the window's cache
+        public double Alpha;
         public string Big = "", SmallText = "";
+        /// <summary>Where the picture is: 16:9, as big as fits, centred.</summary>
+        public Rectangle Area
+        {
+            get
+            {
+                int w = Width, h = (int)(Width * 9 / 16.0);
+                if (h > Height) { h = Height; w = (int)(h * 16 / 9.0); }
+                return new Rectangle((Width - w) / 2, (Height - h) / 2, Math.Max(1, w), Math.Max(1, h));
+            }
+        }
         public Preview() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1735,14 +1984,10 @@ namespace Dayscape
             var g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            // 16:9, as big as fits, centred, rounded corners
-            int w = Width, h = (int)(Width * 9 / 16.0);
-            if (h > Height) { h = Height; w = (int)(h * 16 / 9.0); }
-            var r = new Rectangle((Width - w) / 2, (Height - h) / 2, w, h);
+            var r = Area;
             using (var path = Round(r, 14))
             {
-                if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                if (Pic != null) { Pics.Paint(g, Pic, r.Location, path); if (Over != null && Alpha > 0) Pics.Paint(g, Over, r.Location, path, Alpha); }
                 else
                 {
                     using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);      // no theme yet: say what to do
@@ -1788,6 +2033,12 @@ namespace Dayscape
         public Gallery.Item Fresh;                 // you have it, but new pictures are waiting
         public Rectangle Pill { get; private set; }                     // …and this is the button that fetches them
         bool hover;
+        Bitmap fit; Image fitOf;
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { if (fit != null) fit.Dispose(); if (Pic != null) Pic.Dispose(); fit = null; Pic = null; }
+            base.Dispose(disposing);
+        }
         public Card()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -1801,7 +2052,6 @@ namespace Dayscape
             var g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             var r = new Rectangle(4, 4, Width - 8, (int)((Width - 8) * 9 / 16.0));
             if (IsAdd)
             {
@@ -1813,7 +2063,11 @@ namespace Dayscape
             {
                 using (var path = Fluent.Round(r, 8))
                 {
-                    if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                    if (Pic != null)
+                    {
+                        if (fit == null || fitOf != Pic || fit.Width != r.Width) { if (fit != null) fit.Dispose(); fit = Pics.Cover(Pic, r.Width, r.Height); fitOf = Pic; }
+                        Pics.Paint(g, fit, r.Location, path);
+                    }
                     else using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
                 }
                 if (Selected) using (var pen = new Pen(Fluent.Accent, 3)) using (var p = Fluent.Round(new RectangleF(r.X - 1.5f, r.Y - 1.5f, r.Width + 3, r.Height + 3), 9.5f)) g.DrawPath(pen, p);
@@ -1858,7 +2112,13 @@ namespace Dayscape
     /// <summary>One picture of the day in the strip under the slider, with the time it starts.</summary>
     class Thumb : Control
     {
-        public Image Pic;                  // shared from the window's cache – not owned
+        public Image Pic;
+        Bitmap fit;
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { if (fit != null) fit.Dispose(); if (Pic != null) Pic.Dispose(); fit = null; Pic = null; }
+            base.Dispose(disposing);
+        }
         public string When = "";
         public int Index, Start;
         public bool Current, Kept, IsAdd;
@@ -1869,11 +2129,15 @@ namespace Dayscape
             var g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.Bilinear;
             var r = new Rectangle(3, 3, Width - 6, (int)((Width - 6) * 9 / 16.0));
             using (var path = Preview.Round(r, 7))
             {
-                if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, r); g.ResetClip(); }
+                if (Pic != null)
+                {
+                    if (fit == null || fit.Width != r.Width) { if (fit != null) fit.Dispose(); fit = Pics.Cover(Pic, r.Width, r.Height); }
+                    Pics.Paint(g, fit, r.Location, path);
+                }
+                else if (!IsAdd) using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
                 if (IsAdd)
                 {
                     using (var pen = new Pen(Fluent.Sub) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, path);
@@ -1887,18 +2151,44 @@ namespace Dayscape
         }
     }
 
+    /// <summary>The themes, category by category: a heading, then its cards in rows.</summary>
+    class Shelf : Panel
+    {
+        bool placing;
+        public bool Free;                          // the controls already have their places
+        public Shelf() { DoubleBuffered = true; AutoScroll = true; }
+        protected override void OnClientSizeChanged(EventArgs e) { base.OnClientSizeChanged(e); Place(); }
+        public void Place()
+        {
+            if (placing || Free) return;
+            placing = true;
+            SuspendLayout();
+            int x = 0, y = 0, row = 0, W = ClientSize.Width; var o = AutoScrollPosition;
+            foreach (Control c in Controls)
+            {
+                var m = c.Margin;
+                if (c is Label || (x > 0 && x + c.Width + m.Horizontal > W)) { y += row; x = row = 0; }
+                c.Location = new Point(x + m.Left + o.X, y + m.Top + o.Y);
+                if (c is Label) y += c.Height + m.Vertical;
+                else { x += c.Width + m.Horizontal; row = Math.Max(row, c.Height + m.Vertical); }
+            }
+            ResumeLayout();
+            AutoScrollMinSize = new Size(0, y + row);
+            placing = false;
+        }
+    }
+
     class MainForm : Form
     {
         Engine en;
         Preview preview = new Preview();
         FSlider slider = new FSlider();
-        FButton now = new FButton(), use = new FButton { Kind = FButton.K.Accent }, settings = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Gear },
-                place = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Pin };
+        FButton now = new FButton(), use = new FButton { Kind = FButton.K.Accent }, settings = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Gear };
         Label sunLbl = new Label(), status = new Label(), title = new Label();
         FProgress prog = new FProgress();
         int footY;
-        FlowLayoutPanel cards = new FlowLayoutPanel();
-        ToolTip tip = new ToolTip { AutoPopDelay = 15000, InitialDelay = 400 };
+        Shelf cards = new Shelf();
+        FTip tip = new FTip { AutoPopDelay = 15000, InitialDelay = 400 };
         Theme selected;
         Plan selPlan;
         bool following = true;
@@ -1909,7 +2199,6 @@ namespace Dayscape
         FButton upd = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Sync };
         FlowLayoutPanel strip = new FlowLayoutPanel();
         string stripKey;
-        Label head = new Label();
 
         public MainForm(Engine e)
         {
@@ -1926,8 +2215,6 @@ namespace Dayscape
             StartPosition = FormStartPosition.CenterScreen;
 
             title.Text = "Dayscape"; title.Font = Fluent.Strong(16f); title.AutoSize = true;
-            place.Click += (s, a_) => OpenSettings();
-            tip.SetToolTip(place, T.R("Choose where you are – the sun is calculated for that place"));
             settings.Size = new Size(36, 36);
             settings.Click += (s, a_) => OpenSettings();
             tip.SetToolTip(settings, T.R("Settings"));
@@ -1958,11 +2245,11 @@ namespace Dayscape
             strip.WrapContents = false; strip.AutoScroll = true; strip.BackColor = BackColor;
             Fluent.Theme(strip, false);
 
-            head.Text = T.R("Themes"); head.AutoSize = true; head.Font = Fluent.Strong(11.5f);
-            cards.Dock = DockStyle.Fill; cards.AutoScroll = true; cards.BackColor = BackColor;
+            cards.Dock = DockStyle.Fill; cards.BackColor = BackColor;
             Fluent.Theme(cards, false);
             cardsBox.Controls.Add(cards);
             prog.Visible = false;
+            prog.VisibleChanged += (s, a_) => Arrange();
             prog.Finished += () => Arrange();
 
             status.AutoSize = true; status.ForeColor = Fluent.Sub;
@@ -1971,15 +2258,15 @@ namespace Dayscape
             use.Click += (s, a_) => UseSelected();
             tip.SetToolTip(use, T.R("Your wallpaper follows the sun with this theme – on every screen"));
 
-            Controls.AddRange(new Control[] { title, upd, place, settings, preview, now, slider, sunLbl, strip, head, prog, cardsBox, status, use });
+            Controls.AddRange(new Control[] { title, upd, settings, preview, now, slider, sunLbl, strip, prog, cardsBox, status, use });
             Resize += (s, a_) => Arrange();
 
             clock.Tick += (s, a_) => { if (following) UpdatePreview(); };
             clock.Start();
             SetUpDrop();
             FillCards();
+            ready = true;
             Sync();
-            Arrange();
         }
 
         /// <summary>Everything placed by hand from the window size – the same on any screen and any scaling.</summary>
@@ -1989,30 +2276,30 @@ namespace Dayscape
             title.Location = new Point(m - 2, 14);
             upd.Location = new Point(title.Right + 14, 16);
             settings.Location = new Point(W - m - settings.Width + 8, 14);
-            place.Location = new Point(settings.Left - place.Width - 2, 16);
             int bottomH = 68;
             footY = H - bottomH;
             use.Location = new Point(W - m - use.Width, footY + (bottomH - use.Height) / 2);
             status.Location = new Point(m, footY + (bottomH - status.Height) / 2);
             status.MaximumSize = new Size(Math.Max(100, use.Left - 2 * m), 0);
             int top = 62;
-            int cardsMin = 186;                                  // room for one row of themes
-            int stripH = 112;                                    // the day's pictures (+ room for a scrollbar)
-            int pvH = Math.Max(110, Math.Min(440, H - top - 70 - 34 - stripH - cardsMin - bottomH));
+            int cardsMin = 200;                                  // room for one row of themes
+            bool any = selected != null;                         // no theme yet: no slider and no strip, just the themes
+            now.Visible = slider.Visible = strip.Visible = any;
+            int stripH = any ? 112 : 0;                          // the day's pictures (+ room for a scrollbar)
+            int pvH = any ? Math.Max(110, Math.Min(440, H - top - 70 - stripH - cardsMin - bottomH)) : 130;
             preview.SetBounds(m, top, W - 2 * m, pvH);
             int y = top + pvH + 12;
             now.Location = new Point(m, y);
             slider.SetBounds(m + now.Width + 12, y, W - 2 * m - now.Width - 12, 54);
             sunLbl.Location = new Point(slider.Left + 8, y + 36);
-            y += 58;
+            y += any ? 58 : 4;
             strip.SetBounds(m - 3, y, W - 2 * m + 6, stripH - 2);
             FitStrip();
             y += stripH;
-            head.Location = new Point(m, y);
-            prog.SetBounds(head.Right + 24, y + (head.Height - 22) / 2, Math.Min(420, W - head.Right - 24 - m), 22);
-            y += head.Height + 6;
+            if (prog.Visible) { prog.SetBounds(m, y, W - 2 * m, 22); y += 30; }         // only takes room while something is downloading
             cardsBox.SetBounds(m - 6, y, W - 2 * m + 12, Math.Max(60, footY - y));
             Invalidate(new Rectangle(0, footY - 2, W, 4));
+            if (any && ready && smallSize != preview.Area.Size && smalls.Count > 0) UpdatePreview();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -2038,28 +2325,39 @@ namespace Dayscape
 
         public void Sync()
         {
-            var p = en.Place();
-            place.Text = p.Name;
             if (en.NewVer != null && upd.Enabled) { upd.Text = string.Format(T.R("New version {0} – update"), en.NewVer); upd.Fit(); upd.Visible = true; }
-            place.Fit();
             Arrange();
             var t = en.CurrentTheme();
             status.Text = en.On && t != null ? string.Format(T.R("Dayscape is on – {0}"), t.Name) : T.R("Dayscape is off – pick a theme and press “Use as wallpaper”");
-            foreach (Card c in cards.Controls) { c.InUse = en.On && t != null && c.Theme != null && c.Theme.Id == t.Id; c.Invalidate(); }
+            foreach (Card c in cards.Controls.OfType<Card>()) { bool on = en.On && t != null && c.Theme != null && c.Theme.Id == t.Id; if (on != c.InUse) { c.InUse = on; c.Invalidate(); } }
             selPlan = null;
             UpdatePreview();
         }
 
         void FillCards()
         {
-            foreach (Control c in cards.Controls) { var cd = c as Card; if (cd != null && cd.Pic != null) cd.Pic.Dispose(); c.Dispose(); }
+            cards.SuspendLayout();
+            var old = cards.Controls.Cast<Control>().ToList();
             cards.Controls.Clear();
+            foreach (var c in old) c.Dispose();
+            var groups = new Dictionary<string, List<Card>>();
+            Action<string, Card> Put = (g, c) => { if (!groups.ContainsKey(g)) groups[g] = new List<Card>(); groups[g].Add(c); };
             var cur = en.CurrentTheme();
-            foreach (var t in Store.AllThemes())
+            var all = Store.AllThemes();
+            var ui = SynchronizationContext.Current;
+            Action<Card, Func<string>> Load = (c, file) => ThreadPool.QueueUserWorkItem(_ =>      // never on the window's own time
+            {
+                Image im = null;
+                try { im = Pics.Open(file()); } catch { }
+                if (im == null) return;
+                // through the app's own queue: BeginInvoke fails when the window isn't up yet, and the cards stayed blank
+                ui.Post(__ => { if (c.IsDisposed) { im.Dispose(); return; } c.Pic = im; c.Invalidate(); }, null);
+            });
+            foreach (var t in all)
             {
                 var card = new Card { Theme = t, ForeColor = Fluent.Text };
-                try { card.Pic = Pics.Open(Pics.Card(t)); } catch { }
                 var th = t; var ca = card;
+                Load(card, () => Pics.Card(th));
                 if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Own != null && x.Name == th.Name);
                 Func<bool> pill = () => ca.Fresh != null && ca.Pill.Contains(ca.PointToClient(Cursor.Position));
                 card.Click += (s, a) => { if (pill()) Download(ca.Fresh); else Select(th); };
@@ -2069,61 +2367,66 @@ namespace Dayscape
                 cm.Items.Add(T.R("Remove theme"), null, (s, a) => Remove(th));
                 FMenu.Style(cm);
                 card.ContextMenuStrip = cm;
-                tip.SetToolTip(card, T.R("Click to preview, double-click to use") + (t.Category != "" ? "\n" + t.Category : "")
+                tip.SetToolTip(card, T.R("Click to preview, double-click to use")
                                + (card.Fresh != null ? "\n" + T.R("New pictures") + " (" + card.Fresh.MB + " MB): " + T.R("the light now moves in small steps, like the real sun") : ""));
-                cards.Controls.Add(card);
+                Put(t.Group, card);
             }
-            var ui = SynchronizationContext.Current;
             foreach (var it in Gallery.All)
             {
                 if (Gallery.Have(it)) continue;
                 var card = new Card { Item = it, ForeColor = Fluent.Text };
-                var gi = it; var cd = card;
+                var gi = it;
                 card.Click += (s, a) => Download(gi);
-                if (it.Phases != null || it.Own != null) tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
+                if (it.Own != null) tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
                 else tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + (it.Apple != null ? "apple.com" : Gallery.Credit));
-                cards.Controls.Add(card);
-                ThreadPool.QueueUserWorkItem(_ =>                 // small picture from the web, only the first time
-                {
-                    Image im = null;
-                    try { im = Pics.Open(Gallery.Thumb(gi)); } catch { }
-                    if (im == null) return;
-                    // through the app's own queue: BeginInvoke fails when the window isn't up yet, and the cards stayed blank
-                    ui.Post(__ => { if (cd.IsDisposed) { im.Dispose(); return; } cd.Pic = im; cd.Invalidate(); }, null);
-                });
+                Put(it.Own != null ? "Dayscape Originals" : Gallery.Group(it.Name, "gallery"), card);
+                Load(card, () => Gallery.Thumb(gi));             // small picture from the web, only the first time
             }
             var add = new Card { IsAdd = true, ForeColor = Fluent.Sub };
             add.Click += (s, a) => AddTheme();
             tip.SetToolTip(add, T.R("Add your own pictures, a wallpaper from a Mac (.heic) or a theme (.ddw, .zip)"));
-            cards.Controls.Add(add);
-            var first = cur ?? Store.AllThemes().FirstOrDefault();
-            if (first != null) Select(first);
+            Put("My pictures", add);
+            foreach (var g in groups.OrderBy(x => { int i = Array.IndexOf(Gallery.Order, x.Key); return i < 0 ? 99 : i; }).ThenBy(x => x.Key))
+            {
+                var h = new Label { Text = T.R(g.Key), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
+                cards.Controls.Add(h);
+                cards.Controls.AddRange(g.Value.ToArray());
+            }
+            cards.ResumeLayout();
+            cards.Place();
+            var first = cur ?? all.FirstOrDefault();
+            if (first != null) Select(first); else { selected = null; stripKey = null; }
         }
 
         void Select(Theme t)
         {
+            bool first = selected == null;
             selected = t; selPlan = null;
-            foreach (Card c in cards.Controls) { c.Selected = c.Theme != null && c.Theme.Id == t.Id; c.Invalidate(); }
+            foreach (Card c in cards.Controls.OfType<Card>()) { bool on = c.Theme != null && c.Theme.Id == t.Id; if (on != c.Selected) { c.Selected = on; c.Invalidate(); } }
+            if (first) Arrange();
             UpdatePreview();
         }
 
-        Image lastSmall;
+        /// <summary>The preview's pictures, ready in its own size. A day can have eighty: only the latest ones are kept.</summary>
         Image SmallPic(Theme t, int i)
         {
-            string k = t.Id + "/" + i;
             Image im;
+            string k = t.Id + "/" + i;
             if (smalls.TryGetValue(k, out im)) return im;
-            if (smalls.Count >= 28)                                  // a day can have eighty pictures: only hold the latest ones
-            {
-                var used = strip.Controls.Cast<Thumb>().Select(x => x.Pic).ToList();
-                foreach (var old in smalls.Where(x => !used.Contains(x.Value) && x.Value != lastSmall).Take(8).ToList()) { smalls.Remove(old.Key); old.Value.Dispose(); }
-            }
-            return lastSmall = smalls[k] = Pics.OpenSmall(t.Small(i), 960);
+            if (smalls.Count >= 24)
+                foreach (var old in smalls.Where(x => x.Value != preview.Pic && x.Value != preview.Over).OrderBy(x => x.Key.StartsWith(t.Id + "/") ? 1 : 0).Take(8).ToList()) { smalls.Remove(old.Key); old.Value.Dispose(); }
+            var a = preview.Area;
+            smallSize = a.Size;
+            return smalls[k] = Pics.Cover(t.Small(i), a.Width, a.Height);
         }
+        Size smallSize;
+        bool ready;
 
         void UpdatePreview()
         {
-            if (selected == null) { preview.Pic = null; preview.Invalidate(); return; }
+            if (!ready) return;
+            if (selected == null) { preview.Pic = preview.Over = null; preview.Big = ""; preview.Invalidate(); return; }
+            if (smalls.Count > 0 && smallSize != preview.Area.Size) ClearSmalls();
             var nowT = DateTime.Now;
             if (following) slider.Value = (int)nowT.TimeOfDay.TotalMinutes;
             var day0 = nowT.Date;
@@ -2161,14 +2464,18 @@ namespace Dayscape
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
                 if (c && following) strip.ScrollControlIntoView(th);
             }
-            var old = preview.Pic;
-            var pa = lastSmall = SmallPic(selected, a);
-            preview.Pic = b >= 0 ? Pics.Mix(pa, SmallPic(selected, b), f, 960, 540) : new Bitmap(pa);
-            if (old != null) old.Dispose();
+            try
+            {
+                preview.Pic = SmallPic(selected, a);
+                preview.Over = b >= 0 && b != a ? SmallPic(selected, b) : null;
+                preview.Alpha = f;
+            }
+            catch { preview.Pic = preview.Over = null; }
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
             preview.SmallText = following ? T.R("Now") : T.R("Preview");
             preview.Invalidate();
+            if (!following) preview.Update();                        // right now, also while the slider is moving
             bool sun = selPlan.Rise >= 0 && selPlan.Set >= 0;
             slider.Sun(sun ? (int)(selPlan.Rise / 60) : -1, sun ? (int)(selPlan.Set / 60) : -1);      // the slider shows the times itself
             sunLbl.Text = sun ? "" : T.R("The sun doesn't rise or set here today");
@@ -2189,8 +2496,9 @@ namespace Dayscape
             if (key == stripKey) return;
             stripKey = key;
             strip.SuspendLayout();
-            foreach (Control c in strip.Controls) c.Dispose();
+            var gone = strip.Controls.Cast<Control>().ToList();
             strip.Controls.Clear();
+            foreach (var c in gone) c.Dispose();
             var where = en.Place();
             var show = selected.IsLight ? selected.KeyPictures(selPlan.Day0, where.Lat, where.Lon).Select(x => new Seg { Start = (int)x.Key, Pic = x.Value }).ToList() : selPlan.Segs;
             for (int i = 0; i < show.Count; i++)
@@ -2199,7 +2507,6 @@ namespace Dayscape
                 int end = i + 1 < show.Count ? show[i + 1].Start : 86400;
                 if (selected.IsLight) end = sg.Start;             // these have a moment, not a span
                 var th = new Thumb { Index = sg.Pic, Start = sg.Start, Tag = i, ForeColor = Fluent.Text };
-                try { th.Pic = SmallPic(selected, sg.Pic); } catch { }
                 var ts = TimeSpan.FromSeconds(sg.Start);
                 th.When = i == 0 && sg.Start == 0 ? "00:00" : string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
                 int mid = (sg.Start + end) / 2;                  // middle of its time: the picture on its own, no fade
@@ -2219,6 +2526,18 @@ namespace Dayscape
             strip.Controls.Add(plus);
             FitStrip();
             strip.ResumeLayout();
+            var wait = strip.Controls.Cast<Thumb>().Where(x => !x.IsAdd).ToList();
+            var of = selected; var ui = SynchronizationContext.Current;
+            ThreadPool.QueueUserWorkItem(_ =>                        // the pictures come one by one, the window never waits
+            {
+                foreach (var th in wait)
+                {
+                    if (th.IsDisposed) return;
+                    Image im = null; var to = th;
+                    try { im = Pics.Cover(of.Small(th.Index), 240, 135); } catch { }
+                    if (im != null) ui.Post(__ => { if (to.IsDisposed) { im.Dispose(); return; } to.Pic = im; to.Invalidate(); }, null);
+                }
+            });
         }
 
         void UseSelected()
@@ -2319,7 +2638,7 @@ namespace Dayscape
                 var f = e.Data.GetData(DataFormats.FileDrop) as string[];
                 if (f == null || prog.Visible || !f.Any(x => Photos.Is(x) || Dropped(x) || Directory.Exists(x))) return;
                 e.Effect = DragDropEffects.Copy;
-                sign.Bounds = new Rectangle(strip.Left + 3, strip.Top, strip.Width - 6, 74); sign.Visible = true; sign.BringToFront();
+                sign.Bounds = selected == null ? preview.Bounds : new Rectangle(strip.Left + 3, strip.Top, strip.Width - 6, 74); sign.Visible = true; sign.BringToFront();
             };
             DragLeave += (s, e) => sign.Visible = false;
             DragDrop += (s, e) =>
@@ -2351,18 +2670,22 @@ namespace Dayscape
             });
         }
 
-        void OpenSettings()
+        public SettingsForm Settings;
+        void OpenSettings() { OpenSettings(0); }
+        public void OpenSettings(int scroll)
         {
-            if (en.Updating) return;
-            using (var s = new SettingsForm(en)) s.ShowDialog(this);
+            if (en.Updating || Settings != null) return;
+            int again = -1;
+            using (var s = Settings = new SettingsForm(en, scroll)) { s.ShowDialog(this); again = s.Again; }
+            Settings = null;
             if (en.IsGone) { Close(); return; }
-            selPlan = null;
-            en.Refresh();
+            if (again >= 0) { BeginInvoke((Action)(() => en.Reopen(again))); return; }
             Sync();
         }
 
         void ClearSmalls()
         {
+            preview.Pic = preview.Over = null;
             foreach (var im in smalls.Values) im.Dispose();
             smalls.Clear();
         }
@@ -2371,9 +2694,7 @@ namespace Dayscape
         {
             clock.Stop(); clock.Dispose();
             ClearSmalls();
-            if (preview.Pic != null) preview.Pic.Dispose();
-            foreach (Control c in cards.Controls) { var cd = c as Card; if (cd != null && cd.Pic != null) cd.Pic.Dispose(); }
-            if (en.On && Store.Str(en.C, "told", "") == "")
+            if (en.On && !en.Reopening && en.Opt("tray") && Store.Str(en.C, "told", "") == "")
             {
                 en.C["told"] = "True"; Store.Save(en.C);
                 en.Balloon(T.R("Dayscape keeps running here and changes your wallpaper with the sun."));
@@ -2382,98 +2703,249 @@ namespace Dayscape
         }
     }
 
-    /// <summary>Settings in the Windows 11 style: one rounded card per setting, control on the right.</summary>
+    /// <summary>One setting: a rounded card with a title, a line of help, and its control on the right.</summary>
+    class FRow : Control
+    {
+        public string Title = "", Sub = "";
+        public Control Ctl;
+        public FRow() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); BackColor = Fluent.Surface; ForeColor = Fluent.Text; }
+        public void Say(string title, string sub) { if (Title == title && Sub == sub) return; Title = title; Sub = sub; Invalidate(); }
+        public void Put() { if (Ctl != null) Ctl.Location = new Point(Width - 16 - Ctl.Width, (Height - Ctl.Height) / 2); }
+        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Put(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Fluent.Bg); g.SmoothingMode = SmoothingMode.AntiAlias;
+            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 6, Fluent.Surface, Fluent.Stroke);
+            int w = Width - 34 - (Ctl != null && Ctl.Visible ? Ctl.Width + 12 : 0);
+            var fl = TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+            using (var f1 = Fluent.UI(10f)) using (var f2 = Fluent.UI(8.75f))
+            {
+                int h1 = f1.Height + 1, h2 = Sub == "" ? 0 : f2.Height + 1, y = (Height - h1 - h2) / 2;
+                TextRenderer.DrawText(g, Title, f1, new Rectangle(18, y, w, h1), Fluent.Text, fl);
+                if (h2 > 0) TextRenderer.DrawText(g, Sub, f2, new Rectangle(18, y + h1, w, h2), Fluent.Sub, fl);
+            }
+        }
+    }
+
+    /// <summary>A text field in the Windows 11 style: accent line underneath while typing.</summary>
+    class FField : Control
+    {
+        public TextBox Box = new TextBox { BorderStyle = BorderStyle.None };
+        public FField()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
+            Box.BackColor = Fluent.Ctrl; Box.ForeColor = Fluent.Text; Controls.Add(Box);
+            Box.GotFocus += (s, a) => Invalidate(); Box.LostFocus += (s, a) => Invalidate();
+        }
+        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Box.SetBounds(10, (Height - Box.PreferredHeight) / 2 + 1, Width - 20, Box.PreferredHeight); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; bool f = Box.Focused;
+            g.Clear(Fluent.Surface); g.SmoothingMode = SmoothingMode.AntiAlias;
+            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 4, Fluent.Ctrl, Fluent.CtrlStroke);
+            using (var pen = new Pen(f ? Fluent.Accent : Fluent.Sub, f ? 2 : 1)) g.DrawLine(pen, 3, Height - 1.5f, Width - 4, Height - 1.5f);
+        }
+    }
+
+    /// <summary>Settings: the same ones as in the Linux app, and every change works right away.</summary>
     class SettingsForm : Form
     {
-        List<Rectangle> rows = new List<Rectangle>();
-        Rectangle cityBox;
-        TextBox city;
-        int footY;
+        public int Again = -1;                        // 0+ = open again (new look or language), scrolled to here
+        Shelf box = new Shelf { Dock = DockStyle.Fill, Free = true };
+        FTip tip = new FTip { AutoPopDelay = 15000 };
+        Engine en;
+        FRow top;
+        int y = 8;
+        const int W = 640, Pad = 20, In = W - 2 * Pad - 18;
 
-        public SettingsForm(Engine en)
+        /// <summary>Close and open again in the new look.</summary>
+        public void Reload() { Again = -box.AutoScrollPosition.Y; Close(); }
+
+        void Head(string text)
         {
+            var l = new Label { Text = text, AutoSize = true, Font = Fluent.Strong(11f), Location = new Point(Pad, y + 8) };
+            box.Controls.Add(l); y += 38;
+        }
+
+        FRow Row(string title, string sub, Control right, string help)
+        {
+            var r = new FRow { Title = title, Sub = sub, Ctl = right, Bounds = new Rectangle(Pad, y, In, 62) };
+            if (right != null) { r.Controls.Add(right); if (right.BackColor != Fluent.Ctrl) right.BackColor = Fluent.Surface; tip.SetToolTip(right, help); }
+            tip.SetToolTip(r, help);
+            box.Controls.Add(r); y += 66;
+            return r;
+        }
+
+        void Switch(string key, string title, string sub)
+        {
+            var t = new FToggle { Checked = en.Opt(key) };
+            var r = Row(title, sub, t, sub);
+            r.Click += (s, a) => t.Checked = !t.Checked;
+            t.CheckedChanged += (s, a) => en.SetOpt(key, t.Checked);
+        }
+
+        FCombo Choice(string title, string sub, string help, string[] items, int sel, Action<int> done)
+        {
+            var c = new FCombo { Width = 220, Items = items };
+            c.SelectedIndex = Math.Max(0, sel);
+            int now = c.SelectedIndex;
+            c.SelectedIndexChanged += (s, a) => { if (c.SelectedIndex == now) return; now = c.SelectedIndex; done(now); };
+            Row(title, sub, c, help);
+            return c;
+        }
+
+        public SettingsForm(Engine e, int scroll)
+        {
+            en = e;
             Text = T.R("Settings");
-            Font = Fluent.UI(10f);
-            AutoScaleMode = AutoScaleMode.Dpi;
+            Font = Fluent.UI(10f); AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Fluent.Bg; ForeColor = Fluent.Text;
             Fluent.Window(this);
-            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-            int W = 540, pad = 20, rowH = 62, y = 20;
-            var tip = new ToolTip { AutoPopDelay = 15000 };
+            box.BackColor = Fluent.Bg; Fluent.Theme(box, false);
+            Controls.Add(box);
+            ClientSize = new Size(W, Math.Min(720, Screen.FromPoint(Cursor.Position).WorkingArea.Height - 90));
 
-            Func<string, Rectangle, Label> RowLabel = (text, r) =>
+            top = Row(T.R(en.On ? "Dayscape is on" : "Dayscape is off"), en.On ? string.Format(T.R("Your wallpaper follows the sun in {0}"), en.Place().Name) : T.R("Wallpaper that follows the sun"),
+                null, T.R("Turns Dayscape off and brings back your old wallpaper") + ": " + T.R("Quit") + " (" + T.R("Icon by the clock") + ")");
+            Head(T.R("Settings"));
+            Where();
+            var fades = new[] { "slow", "medium", "quick" };
+            Choice(T.R("Transitions"), T.R("How long one picture takes to fade into the next"), T.R("How long the pictures blend into each other"),
+                   new[] { T.R("Slow (1 hour)"), T.R("Medium (20 min)"), T.R("Quick") }, Array.IndexOf(fades, Store.Str(en.C, "fade", "slow")), i => en.SetOpt("fade", fades[i]));
+            Switch("tray", T.R("Icon by the clock"), T.R("Right-click it for Day, Night or Dynamic"));
+            var auto = new FToggle { Checked = Store.Autostart };
+            string atext = T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun");
+            Row(T.R("Start with Windows"), atext, auto, atext).Click += (s, a) => auto.Checked = !auto.Checked;
+            auto.CheckedChanged += (s, a) => Store.Autostart = auto.Checked;
+            Switch("shuffle", T.R("New theme every day"), T.R("Picks one of your themes each morning"));
+            Switch("lockscreen", T.R("Lock screen too"), T.R("The lock screen shows the same picture"));
+            Switch("dark_night", T.R("Dark style at night"), T.R("Apps turn dark at sunset and light at sunrise"));
+            var sizes = new[] { "screen", "1080", "1440", "2160", "2880", "max" };
+            Choice(T.R("Picture size"), T.R("Same as your screens is sharpest and lightest"),
+                   T.R("How big the wallpaper pictures are made. Bigger than your screens can't look sharper, it only uses more memory – but it's your choice."),
+                   new[] { T.R("Same as my screens"), "1080p", "1440p", "4K", "5K", T.R("Original") }, Array.IndexOf(sizes, Store.Str(en.C, "quality", "screen")), i => en.SetOpt("quality", sizes[i]));
+            Switch("accent", T.R("Accent colour from the picture"), T.R("Buttons and highlights match your wallpaper"));
+            Space();
+            Updates();
+
+            Head(T.R("Appearance"));
+            var styles = new[] { "system", "light", "dark" };
+            Choice(T.R("Style"), "", "", new[] { T.R("Follow system"), T.R("Light"), T.R("Dark") }, Array.IndexOf(styles, Store.Str(en.C, "style", "system")), i =>
             {
-                var l = new Label { Text = text, AutoSize = true, BackColor = Fluent.Surface, ForeColor = Fluent.Text };
-                l.Location = new Point(r.X + 18, r.Y + (r.Height - 20) / 2);
-                Controls.Add(l); return l;
-            };
+                en.C["style"] = Fluent.Style = styles[i]; Store.Save(en.C);
+                bool was = Fluent.Dark; Fluent.Load();
+                if (was != Fluent.Dark) Reload();
+            });
+            var codes = new[] { "system", "en", "de", "es", "fr", "pl", "pt", "ru", "sv" };
+            Choice(T.R("Language"), "", "", new[] { T.R("Follow system"), "English", "Deutsch", "Español", "Français", "Polski", "Português", "Русский", "Svenska" },
+                   Array.IndexOf(codes, Store.Str(en.C, "language", "system")), i => { en.C["language"] = codes[i]; Store.Save(en.C); T.Set(codes[i]); Reload(); });
+            About();
+            box.Controls.Add(new Label { Bounds = new Rectangle(0, y, 1, 16) });
+            KeyPreview = true;
+            KeyDown += (s, a) => { if (a.KeyCode == Keys.Escape) Close(); };
+            Shown += (s, a) => { if (scroll > 0) box.AutoScrollPosition = new Point(0, scroll); };
+        }
 
-            // place
-            var r1 = new Rectangle(pad, y, W - 2 * pad, rowH); rows.Add(r1);
-            var l1 = RowLabel(T.R("Location"), r1);
-            cityBox = new Rectangle(r1.Right - 16 - 260, r1.Y + (rowH - 32) / 2, 260, 32);
-            city = new TextBox { BorderStyle = BorderStyle.None, BackColor = Fluent.Ctrl, ForeColor = Fluent.Text, Font = Font };
-            city.SetBounds(cityBox.X + 10, cityBox.Y + (32 - city.PreferredHeight) / 2 + 1, cityBox.Width - 20, city.PreferredHeight);
-            city.AutoCompleteMode = AutoCompleteMode.SuggestAppend; city.AutoCompleteSource = AutoCompleteSource.CustomSource;
+        void Where()
+        {
+            var field = new FField { Size = new Size(230, 32) };
+            var find = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Here, Size = new Size(32, 32), Location = new Point(236, 0), BackColor = Fluent.Surface };
+            var both = new Panel { Size = new Size(268, 32) };
+            both.Controls.Add(field); both.Controls.Add(find);
+            var row = Row(T.R("Location"), "", both, T.R("Sunrise and sunset are worked out for this place"));
+            tip.SetToolTip(field.Box, T.R("Type your city – the sun is calculated for that place"));
+            tip.SetToolTip(find, T.R("Find my location"));
+            var b = field.Box;
+            b.AutoCompleteMode = AutoCompleteMode.SuggestAppend; b.AutoCompleteSource = AutoCompleteSource.CustomSource;
             var src = new AutoCompleteStringCollection(); src.AddRange(Cities.All.Select(c => c.ToString()).ToArray());
-            city.AutoCompleteCustomSource = src;
-            city.Text = Store.Str(en.C, "city", "");
-            city.GotFocus += (s, a) => Invalidate(cityBox); city.LostFocus += (s, a) => Invalidate(cityBox);
-            tip.SetToolTip(city, T.R("Type your city – the sun is calculated for that place")); tip.SetToolTip(l1, tip.GetToolTip(city));
-            Controls.Add(city);
-            y += rowH + 4;
-
-            // transitions
-            var r2 = new Rectangle(pad, y, W - 2 * pad, rowH); rows.Add(r2);
-            var l2 = RowLabel(T.R("Transitions"), r2);
-            var fade = new FCombo { Width = 260, BackColor = Fluent.Surface };
-            fade.Location = new Point(r2.Right - 16 - 260, r2.Y + (rowH - fade.Height) / 2);
-            fade.Items = new[] { T.R("Slow (1 hour)"), T.R("Medium (20 min)"), T.R("Quick") };
-            fade.SelectedIndex = Array.IndexOf(new[] { "slow", "medium", "quick" }, Store.Str(en.C, "fade", "slow"));
-            if (fade.SelectedIndex < 0) fade.SelectedIndex = 0;
-            tip.SetToolTip(fade, T.R("How long the pictures blend into each other")); tip.SetToolTip(l2, tip.GetToolTip(fade));
-            Controls.Add(fade);
-            y += rowH + 4;
-
-            // start with Windows
-            var r3 = new Rectangle(pad, y, W - 2 * pad, rowH); rows.Add(r3);
-            var l3 = RowLabel(T.R("Start with Windows"), r3);
-            var auto = new FToggle { BackColor = Fluent.Surface, Checked = Store.Autostart };
-            auto.Location = new Point(r3.Right - 18 - auto.Width, r3.Y + (rowH - auto.Height) / 2);
-            l3.Click += (s, a) => auto.Checked = !auto.Checked;
-            tip.SetToolTip(auto, T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun")); tip.SetToolTip(l3, tip.GetToolTip(auto));
-            Controls.Add(auto);
-            y += rowH + 4;
-
-            // updates: one button that looks, downloads and restarts
-            var r4 = new Rectangle(pad, y, W - 2 * pad, rowH); rows.Add(r4);
-            var l4 = RowLabel("Dayscape " + Engine.MyVer, r4);
-            var up = new FButton { BackColor = Fluent.Surface };
-            tip.SetToolTip(up, T.R("Downloads the new version and restarts Dayscape – your themes and settings stay"));
-            Action<string> Say = text =>
+            b.AutoCompleteCustomSource = src;
+            b.Text = Store.Str(en.C, "city", "");
+            Action Sunny = () =>
             {
-                up.Text = text; up.Fit();
-                up.Location = new Point(r4.Right - 16 - up.Width, r4.Y + (rowH - up.Height) / 2);
+                var p = en.Place(); int r, s; Sun.Times(DateTime.Today, p.Lat, p.Lon, out r, out s);
+                Func<int, string> hm = x => string.Format("{0:00}:{1:00}", x / 3600, x / 60 % 60);
+                row.Say(T.R("Location"), r < 0 || s < 0 ? T.R(Sun.Altitude(DateTime.Now, p.Lat, p.Lon) > 0 ? "The sun stays up all day" : "The sun stays down all day")
+                                                        : string.Format(T.R("Sunrise {0} · Sunset {1}"), hm(r), hm(s)));
             };
+            Action<City> Go = c =>
+            {
+                if (c.ToString() != Store.Str(en.C, "city", "")) { en.C["lat"] = c.Lat; en.C["lon"] = c.Lon; en.SetOpt("city", c.ToString()); }
+                b.Text = c.ToString(); Sunny();
+                if (en.On) top.Say(top.Title, string.Format(T.R("Your wallpaper follows the sun in {0}"), en.Place().Name));
+            };
+            Action Done = () => { var c = Cities.Find(b.Text); if (c != null && b.Text.Trim() != "") Go(c); else b.Text = Store.Str(en.C, "city", ""); };
+            bool fresh = false;                                // a click marks it all, so you can type your city straight away
+            b.GotFocus += (s, a) => fresh = true;
+            b.MouseUp += (s, a) => { if (fresh && b.SelectionLength == 0) b.SelectAll(); fresh = false; };
+            b.LostFocus += (s, a) => Done();
+            b.KeyDown += (s, a) => { if (a.KeyCode == Keys.Enter) { a.SuppressKeyPress = true; Done(); } };
+            find.Click += (s, a) =>
+            {
+                find.Enabled = false;
+                var ui = SynchronizationContext.Current;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    City near = null;
+                    try
+                    {
+                        using (var w = new System.Device.Location.GeoCoordinateWatcher())
+                        {
+                            w.Start(true);
+                            for (int i = 0; i < 50 && w.Position.Location.IsUnknown && w.Permission != System.Device.Location.GeoPositionPermission.Denied; i++) Thread.Sleep(200);
+                            var l = w.Position.Location;
+                            if (!l.IsUnknown) near = Cities.All.OrderBy(c => l.GetDistanceTo(new System.Device.Location.GeoCoordinate(c.Lat, c.Lon))).First();
+                        }
+                    }
+                    catch { }
+                    ui.Post(__ =>
+                    {
+                        if (IsDisposed) return;
+                        find.Enabled = true;
+                        if (near != null) Go(near); else row.Say(T.R("Location"), T.R("Couldn't find you – allow location in Windows' settings, or type your city"));
+                    }, null);
+                });
+            };
+            Sunny();
+        }
+
+        void Space()
+        {
+            var size = new Label { AutoSize = true, ForeColor = Fluent.Sub, Text = "…" };
+            var row = Row(T.R("Space used"), "", size, T.R("Your themes in full size. Right-click a theme to remove it."));
+            var ui = SynchronizationContext.Current;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                long n = 0;
+                try { n = new DirectoryInfo(Store.Data).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); } catch { }
+                ui.Post(__ => { if (IsDisposed) return; size.Text = n > 1000000000 ? (n / 1e9).ToString("0.0") + " GB" : (n / 1000000) + " MB"; row.Put(); row.Invalidate(); }, null);
+            });
+        }
+
+        /// <summary>One button that looks, downloads and restarts.</summary>
+        void Updates()
+        {
+            var up = new FButton();
+            var row = Row("Dayscape " + Engine.MyVer, "", up, T.R("Downloads the new version and restarts Dayscape – your themes and settings stay"));
+            Action<string> Say = text => { up.Text = text; up.Fit(); row.Put(); row.Invalidate(); };
             Action Offer = () =>
             {
                 bool have = en.NewVer != null;
                 up.Kind = have ? FButton.K.Accent : FButton.K.Standard;
                 Say(have ? string.Format(T.R("Update to {0}"), en.NewVer) : T.R("Check for updates"));
             };
-            var upBox = new Panel { BackColor = Fluent.Surface, Visible = false, Bounds = new Rectangle(r4.X + 18, r4.Y + 20, r4.Width - 36, 22) };
-            var upProg = new FProgress { Dock = DockStyle.Fill };
-            upBox.Controls.Add(upProg);
-            Controls.Add(up); Controls.Add(upBox);
+            var bar = new Panel { Visible = false, BackColor = Fluent.Surface, Bounds = new Rectangle(18, 20, In - 36, 22) };
+            var prog = new FProgress { Dock = DockStyle.Fill };
+            bar.Controls.Add(prog); row.Controls.Add(bar);
             Action Run = () =>
             {
                 if (en.Updating) return;
                 string fmt = T.R("Downloading update – {0} %");
-                up.Visible = l4.Visible = false; upBox.Visible = true; upBox.BringToFront(); upProg.Set(fmt, 0);
-                en.Update(pc => { if (!IsDisposed) upProg.Set(fmt, pc); },
-                          ok_ => { if (IsDisposed) return; upBox.Visible = false; up.Visible = l4.Visible = true; up.Enabled = true; Say(T.R("Couldn't update – try again later")); });
+                up.Visible = false; bar.Visible = true; bar.BringToFront(); prog.Set(fmt, 0);
+                en.Update(pc => { if (!IsDisposed) prog.Set(fmt, pc); },
+                          ok => { if (IsDisposed) return; bar.Visible = false; up.Visible = up.Enabled = true; Say(T.R("Couldn't update – try again later")); });
             };
             up.Click += (s, a) =>
             {
@@ -2491,42 +2963,19 @@ namespace Dayscape
             if (en.Updating) up.Enabled = false;
             else if (en.NewVer == null)                        // already look when Settings opens, so the button says "Update to …"
                 en.CheckUpdate(true, answered => { if (!IsDisposed && up.Enabled && !en.Updating && en.NewVer != null) Offer(); });
-            y += rowH + 18;
+        }
 
-            // about
-            var about = new Label { AutoSize = true, ForeColor = Fluent.Sub, Location = new Point(pad + 2, y),
-                                    Text = T.R("Wallpaper that follows the sun") };
-            Controls.Add(about);
-            Func<string, int, LinkLabel> Link = (text, x) =>
-            {
-                var l = new LinkLabel { Text = text, AutoSize = true, Location = new Point(x, y + 26), LinkBehavior = LinkBehavior.HoverUnderline,
-                                        LinkColor = Fluent.Accent, ActiveLinkColor = Fluent.AccentPressed, VisitedLinkColor = Fluent.Accent };
-                Controls.Add(l); return l;
-            };
-            var gh = Link("github.com/Dazfasta/dayscape", pad + 2);
-            gh.Click += (s, a) => { try { Process.Start("https://github.com/" + Engine.Repo); } catch { } };
-            var rep = Link(T.R("Feedback"), gh.Right + 28);
-            tip.SetToolTip(rep, T.R("What is good, what is wrong, or what do you miss?"));
-            if (Engine.DonateUrl != "")
-            {
-                var don = Link(T.R("Donate"), rep.Right + 28);
-                tip.SetToolTip(don, T.R("Dayscape is free – a small gift keeps it going"));
-                don.Click += (s, a) => { try { Process.Start(Engine.DonateUrl); } catch { } };
-            }
-            rep.Click += (s, a) =>
-            {
-                if (Engine.FeedbackUrl != "") { using (var f = new FeedbackForm()) f.ShowDialog(this); return; }
-                string body = "**What happened?**\n\n\n**What did you expect?**\n\n\n---\nDayscape " + Engine.MyVer + " · Windows " +
-                              (Environment.OSVersion.Version.Build >= 22000 ? "11" : "10") + " (" + Environment.OSVersion.Version + ") · " + CultureInfo.CurrentUICulture.Name;
-                try { Process.Start("https://github.com/" + Engine.Repo + "/issues/new?labels=windows&body=" + Uri.EscapeDataString(body)); } catch { }
-            };
-            y += 64;
-
-            // footer: uninstall on the left, OK on the right
-            footY = y;
-            Color foot = Fluent.Dark ? Color.FromArgb(28, 28, 28) : Color.FromArgb(238, 238, 238);
-            var un = new FButton { Text = T.R("Uninstall Dayscape…"), BackColor = foot }.Fit();
-            un.Location = new Point(pad, y + 18);
+        void About()
+        {
+            y += 14;
+            var fb = new FButton { Text = T.R("Feedback"), Location = new Point(Pad, y) }.Fit();
+            tip.SetToolTip(fb, T.R("What is good, what is wrong, or what do you miss?"));
+            fb.Click += (s, a) => { using (var f = new FeedbackForm()) f.ShowDialog(this); };
+            var don = new FButton { Text = T.R("Donate"), Location = new Point(fb.Right + 8, y) }.Fit();
+            tip.SetToolTip(don, T.R("Dayscape is free – a small gift keeps it going"));
+            don.Click += (s, a) => { try { Process.Start(Engine.DonateUrl); } catch { } };
+            var un = new FButton { Text = T.R("Uninstall Dayscape…") }.Fit();
+            un.Location = new Point(Pad + In - un.Width, y);
             tip.SetToolTip(un, T.R("Removes Dayscape, its themes and settings, and gives you your old wallpaper back"));
             un.Click += (s, a) =>
             {
@@ -2536,47 +2985,8 @@ namespace Dayscape
                 Close();
                 en.Uninstall();
             };
-            Controls.Add(un);
-
-            var ok = new FButton { Text = "OK", Kind = FButton.K.Accent, BackColor = foot, Width = 110 };
-            ok.Location = new Point(W - pad - ok.Width, y + 18);
-            ok.Click += (s, a) =>
-            {
-                var c = Cities.Find(city.Text);
-                if (city.Text.Trim() != "" && c == null)
-                {
-                    MessageBox.Show(this, T.R("Couldn't find that place – pick one from the list as you type."), "Dayscape");
-                    return;
-                }
-                if (c != null) { en.C["city"] = c.ToString(); en.C["lat"] = c.Lat; en.C["lon"] = c.Lon; }
-                en.C["fade"] = new[] { "slow", "medium", "quick" }[fade.SelectedIndex];
-                Store.Save(en.C);
-                if (en.On) Store.Autostart = auto.Checked;
-                else if (!auto.Checked) Store.Autostart = false;
-                DialogResult = DialogResult.OK;
-                Close();
-            };
-            Controls.Add(ok);
-            AcceptButton = ok;
-            KeyPreview = true;
-            KeyDown += (s, a) => { if (a.KeyCode == Keys.Escape) Close(); };
-            ClientSize = new Size(W, y + 68);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            foreach (var r in rows) Fluent.Fill(g, r, 6, Fluent.Surface, Fluent.Dark ? Color.FromArgb(29, 29, 29) : Fluent.Stroke);
-            // text box: rounded field, accent line underneath while typing
-            Fluent.Fill(g, cityBox, 4, Fluent.Ctrl, Fluent.CtrlStroke);
-            bool f = city != null && city.Focused;
-            using (var pen = new Pen(f ? Fluent.Accent : Fluent.Sub, f ? 2 : 1))
-                g.DrawLine(pen, cityBox.X + 3, cityBox.Bottom - (f ? 1 : 0.5f), cityBox.Right - 3, cityBox.Bottom - (f ? 1 : 0.5f));
-            using (var b = new SolidBrush(Fluent.Dark ? Color.FromArgb(28, 28, 28) : Color.FromArgb(238, 238, 238)))
-                g.FillRectangle(b, 0, footY, ClientSize.Width, ClientSize.Height - footY);
-            using (var pen = new Pen(Fluent.Dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(225, 225, 225)))
-                g.DrawLine(pen, 0, footY, ClientSize.Width, footY);
+            foreach (var b in new[] { fb, don, un }) { b.BackColor = Fluent.Bg; box.Controls.Add(b); }
+            y += 40;
         }
     }
 
@@ -2589,9 +2999,18 @@ namespace Dayscape
         static void Main(string[] args)
         {
             bool tray = args.Contains("--tray");
+            try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if (Install()) return;
+            var conf = Store.Load();
+            T.Set(Store.Str(conf, "language", "system"));
+            if (args.Contains("--uninstall")) { Uninstall(args.Contains("--quiet")); return; }
+            if (!Path.GetDirectoryName(Application.ExecutablePath).Equals(Store.Home, StringComparison.OrdinalIgnoreCase))
+            {
+                Fluent.Style = Store.Str(conf, "style", "system"); Fluent.Load();
+                using (var f = new SetupForm()) { f.ShowDialog(); if (!f.RunHere) return; }
+            }
+            else Setup.Register(false);
             bool created;
             using (var one = new Mutex(true, "Dayscape-one-" + Environment.UserName, out created))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, "Dayscape-open-" + Environment.UserName))
@@ -2601,42 +3020,123 @@ namespace Dayscape
                     try { created = one.WaitOne(20000); } catch (AbandonedMutexException) { created = true; }
                 }
                 if (!created) { if (!tray) wake.Set(); return; }       // already running: just open its window
-                try { SetProcessDPIAware(); } catch { }
                 var en = new Engine(!tray);
                 // a second start (from the Start menu) opens the window of the one already running
                 var ctx = SynchronizationContext.Current;
                 var waiter = new Thread(() => { while (true) { wake.WaitOne(); ctx.Post(_ => en.ShowWindow(), null); } }) { IsBackground = true };
                 waiter.Start();
-                Engine.Trim();
+                if (tray) Engine.Trim();
                 Application.Run(en);
             }
         }
 
-        /// <summary>First start from Downloads: put Dayscape in its own folder with a Start-menu entry, then run from there.</summary>
-        static bool Install()
+        /// <summary>From Windows' list of installed apps.</summary>
+        static void Uninstall(bool quiet)
         {
-            string me = Application.ExecutablePath;
-            if (Path.GetDirectoryName(me).Equals(Store.Home, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!quiet && MessageBox.Show(T.R("Remove Dayscape from this PC? Your old wallpaper comes back."), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            Setup.CloseRunning();
+            if (SynchronizationContext.Current == null) SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+            new Engine(false, true).Uninstall();
+            Thread.Sleep(1200);                                // every program is told about the colours in the background
+        }
+    }
+
+    /// <summary>A real installation, for you only (no admin): own folder, the Start menu's All apps, and Windows' list of installed apps.</summary>
+    static class Setup
+    {
+        public static void CloseRunning()
+        {
+            foreach (var p in Process.GetProcessesByName("Dayscape"))
+                try
+                {
+                    if (p.Id == Process.GetCurrentProcess().Id || !p.MainModule.FileName.Equals(Store.Exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    p.Kill(); p.WaitForExit(5000);
+                }
+                catch { }
+        }
+
+        public static void Shortcut(string where)
+        {
+            var shell = Type.GetTypeFromProgID("WScript.Shell");
+            object sh = Activator.CreateInstance(shell);
+            object lnk = shell.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { where });
+            var lt = lnk.GetType();
+            lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { Store.Exe });
+            lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { T.R("Wallpaper that follows the sun") });
+            lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+            Marshal.ReleaseComObject(lnk); Marshal.ReleaseComObject(sh);
+        }
+
+        /// <summary>Written at the first start of every version, so an update keeps Windows' list right.</summary>
+        public static void Register(bool now)
+        {
             try
             {
-                Directory.CreateDirectory(Store.Home);
-                File.Copy(me, Store.Exe, true);
-                var shell = Type.GetTypeFromProgID("WScript.Shell");
-                object sh = Activator.CreateInstance(shell);
-                object lnk = shell.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { Store.StartMenu });
-                var lt = lnk.GetType();
-                lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { Store.Exe });
-                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { T.R("Wallpaper that follows the sun") });
-                lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
-                Marshal.ReleaseComObject(lnk); Marshal.ReleaseComObject(sh);
-                Process.Start(Store.Exe);
-                return true;
+                using (var k = Registry.CurrentUser.CreateSubKey(Store.UnKey))
+                {
+                    if (!now && Convert.ToString(k.GetValue("DisplayVersion")) == Engine.MyVer) return;
+                    k.SetValue("DisplayName", "Dayscape"); k.SetValue("Publisher", "Dazfasta");
+                    k.SetValue("DisplayIcon", Store.Exe); k.SetValue("InstallLocation", Store.Home);
+                    k.SetValue("UninstallString", "\"" + Store.Exe + "\" --uninstall"); k.SetValue("QuietUninstallString", "\"" + Store.Exe + "\" --uninstall --quiet");
+                    k.SetValue("URLInfoAbout", "https://github.com/" + Engine.Repo);
+                    k.SetValue("EstimatedSize", (int)(new FileInfo(Store.Exe).Length / 1024), RegistryValueKind.DWord);
+                    k.SetValue("NoModify", 1, RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                    k.SetValue("DisplayVersion", Engine.MyVer);
+                }
+                if (!File.Exists(Store.StartMenu)) Shortcut(Store.StartMenu);
             }
-            catch (Exception ex)               // couldn't copy (e.g. a locked-down PC): just run from here
+            catch { }
+        }
+
+        public static void Install(bool desktop)
+        {
+            Directory.CreateDirectory(Store.Home);
+            CloseRunning();
+            File.Copy(Application.ExecutablePath, Store.Exe, true);
+            Shortcut(Store.StartMenu);
+            if (desktop) Shortcut(Store.Desktop);
+            Register(true);
+        }
+    }
+
+    /// <summary>The window you meet when you open the downloaded file.</summary>
+    class SetupForm : Form
+    {
+        public bool RunHere;
+        public SetupForm()
+        {
+            bool have = File.Exists(Store.Exe);
+            Text = "Dayscape"; Font = Fluent.UI(10f); AutoScaleMode = AutoScaleMode.Dpi;
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Fluent.Bg; ForeColor = Fluent.Text; ClientSize = new Size(460, 300); Fluent.Window(this);
+            var pic = new PictureBox { Image = new Icon(Icon, 64, 64).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(198, 24, 64, 64) };
+            var h = new Label { Text = "Dayscape " + Engine.MyVer, Font = Fluent.Strong(16f), TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(10, 94, 440, 36) };
+            var t = new Label { Text = T.R("Wallpaper that follows the sun"), ForeColor = Fluent.Sub, TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(20, 132, 420, 44) };
+            var desk = new FToggle { BackColor = Fluent.Bg, Checked = File.Exists(Store.Desktop), Location = new Point(110, 188) };
+            var dl = new Label { Text = T.R("Shortcut on the desktop"), AutoSize = true, Location = new Point(162, 189) };
+            dl.Click += (s, e) => desk.Checked = !desk.Checked;
+            var go = new FButton { Kind = FButton.K.Accent, Text = T.R(have ? "Update" : "Install"), Bounds = new Rectangle(130, 236, 200, 38) };
+            bool done = false;
+            go.Click += (s, e) =>
             {
-                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "dayscape-install.log"), ex.ToString()); } catch { }
-                return false;
-            }
+                if (done) { Process.Start(Store.Exe, "--wait"); Close(); return; }
+                try
+                {
+                    Setup.Install(desk.Checked);
+                    done = true; desk.Visible = dl.Visible = false;
+                    h.Text = T.R("Dayscape is installed"); t.Text = T.R("You find it in the Start menu, under All apps");
+                    go.Text = T.R("Open Dayscape"); go.Invalidate();
+                }
+                catch (Exception ex)                       // couldn't copy (e.g. a locked-down PC): just run from here
+                {
+                    try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "dayscape-install.log"), ex.ToString()); } catch { }
+                    RunHere = true; Close();
+                }
+            };
+            Controls.AddRange(new Control[] { pic, h, t, desk, dl, go });
+            AcceptButton = go; ActiveControl = go;
+            Shown += (s, e) => { TopMost = true; Activate(); TopMost = false; };
         }
     }
 }

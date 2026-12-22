@@ -528,10 +528,6 @@ class Window(Adw.ApplicationWindow):
         for name, (mb, _key) in core.ORIGINALS.items():      # Dayscape's own landscapes
             if name not in have:
                 groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": core.ORIGINAL_PICTURES, "own": True})
-        shown = {t["name"] for t in ts}
-        for name, (mb, res, _where, files, _phases) in core.WEB_THEMES.items():
-            if name not in shown:
-                groups.setdefault("Anime and games", []).append({"gallery": name, "name": name, "mb": mb, "count": len(files), "res": res})
         self.gallery_pics = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
         for cat in order:
@@ -609,9 +605,7 @@ class Window(Adw.ApplicationWindow):
         child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
-        if g.get("res"):
-            child.set_tooltip_text(_("{} pictures · {}").format(g["count"], f"{g['res']} · {g['mb']} MB") + "\n" + _("Click to download"))
-        elif g.get("own"):
+        if g.get("own"):
             child.set_tooltip_text(_("Drawn by Dayscape for every time of day") + "\n"
                                    + _("{} pictures · {}").format(g["count"], f"8K · {g['mb']} MB") + "\n" + _("Click to download"))
         else:

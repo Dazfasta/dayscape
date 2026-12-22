@@ -15,6 +15,7 @@ namespace Dayscape
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string id);
 
         public static bool Dark;
+        public static string Style = "system";        // or "light" / "dark": your choice in Settings
         public static Color Bg, Surface, Stroke, Text, Sub, Ctrl, CtrlHover, CtrlPressed, CtrlStroke,
                             SubtleHover, SubtlePressed, Accent, AccentHover, AccentPressed, AccentText, Disabled, Track, Thumb, Menu;
         static string body = "Segoe UI", icons = "Segoe MDL2 Assets";
@@ -33,6 +34,7 @@ namespace Dayscape
                 { var v = k == null ? null : k.GetValue("AppsUseLightTheme"); dark = v is int && (int)v == 0; }
             }
             catch { }
+            if (Style != "system") dark = Style == "dark";
             // Windows' own accent shades: buttons use a darker one on light, a lighter one on dark
             Color acc = dark ? Hex(0x60CDFF) : Hex(0x005FB8);
             try
@@ -79,7 +81,7 @@ namespace Dayscape
         public static Font Icons(float size) { CheckFonts(); return new Font(icons, size); }
 
         // Segoe Fluent Icons / MDL2 code points
-        public const string Chevron = "\uE70D", Gear = "\uE713", Pin = "\uE707", Add = "\uE710", Check = "\uE73E", Sync = "\uE895";
+        public const string Chevron = "\uE70D", Gear = "\uE713", Pin = "\uE707", Add = "\uE710", Check = "\uE73E", Sync = "\uE895", Here = "\uE81D";
 
         /// <summary>Rounded corners, dark title bar and Mica title bar (each ignored where Windows doesn't have it).</summary>
         public static void Window(Form f)
@@ -127,6 +129,24 @@ namespace Dayscape
                 if (fill.A > 0) using (var b = new SolidBrush(fill)) g.FillPath(b, p);
                 if (stroke.A > 0) using (var pen = new Pen(stroke)) g.DrawPath(pen, p);
             }
+        }
+    }
+
+    /// <summary>Help texts in the app's own colours, wrapped instead of running off the screen.</summary>
+    class FTip : ToolTip
+    {
+        const TextFormatFlags How = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+        static readonly Font font = Fluent.UI(9f);
+        public FTip()
+        {
+            OwnerDraw = true;
+            Popup += (s, e) => { var z = TextRenderer.MeasureText(GetToolTip(e.AssociatedControl), font, new Size(340, 0), How); e.ToolTipSize = new Size(z.Width + 20, z.Height + 14); };
+            Draw += (s, e) =>
+            {
+                using (var b = new SolidBrush(Fluent.Menu)) e.Graphics.FillRectangle(b, e.Bounds);
+                using (var p = new Pen(Fluent.CtrlStroke)) e.Graphics.DrawRectangle(p, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
+                TextRenderer.DrawText(e.Graphics, e.ToolTipText, font, new Rectangle(10, 7, e.Bounds.Width - 18, e.Bounds.Height - 12), Fluent.Text, How);
+            };
         }
     }
 

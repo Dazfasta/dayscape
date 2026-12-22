@@ -190,7 +190,7 @@ namespace Dayscape
             BackColor = Fluent.Bg; ForeColor = Fluent.Text; AllowDrop = true; Fluent.Window(this);
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
             const int W = 762, pad = 20;
-            var tip = new ToolTip { AutoPopDelay = 15000 };
+            var tip = new FTip { AutoPopDelay = 15000 };
 
             nameLbl.Text = T.R("Name"); nameLbl.AutoSize = true; nameLbl.ForeColor = Fluent.Sub; nameLbl.Location = new Point(pad, 26); Controls.Add(nameLbl);
             nameBox = new Rectangle(pad + nameLbl.PreferredWidth + 12, 20, 230, 32);

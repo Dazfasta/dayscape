@@ -11,7 +11,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.7"
+VERSION = "0.1.8"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -450,35 +450,7 @@ THUMBS = {   # small previews (≈ 50 kB) – shown in the gallery before anythi
     "Mojave": ("https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg",
                "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg"),
 }
-# popular anime and game themes, from two well-known collections on GitHub (always the same version of them)
-_ADI = "https://raw.githubusercontent.com/adi1090x/dynamic-wallpaper/65d515de0dc0625a3c405cfb232aee4f0048c5c4/images/"
 _SAINT = "https://raw.githubusercontent.com/saint-13/Linux_Dynamic_Wallpapers/45128514ae51c6647ab3e427dda2de40c74a40e5/Dynamic_Wallpapers/"
-WEB_THEMES = {   # name: (MB, size, where, files, (sunrise, day, sunset, night) as places in files)
-    'Lofi Girl': (22, '4K', _SAINT, [f"LofiGirl/LofiGirl-{i}.png" for i in range(1, 7)],
-        ([0, 1], [2], [3, 4], [5])),
-    'Tokyo Street': (2, 'HD', _ADI, [f"tokyo/{i}.jpg" for i in (0, 6, 12)],
-        ([1], [2], [1], [0])),
-    'Outset Island': (5, '4K', _ADI, [f"island/{i}.jpg" for i in (0, 5, 12, 16)],
-        ([1], [2], [3], [0])),
-    'Cyberpunk City': (29, '4K', _SAINT, [f"cyberpunk-01/cyberpunk-01-{i}.jpg" for i in range(0, 16)],
-        ([12, 13], [14, 15, 0, 1, 2, 3, 4], [5, 6, 7], [8, 9, 10, 11])),
-    'Firewatch': (18, '2K', _ADI, [f"firewatch/{i}.png" for i in range(0, 24)],
-        ([4, 5, 6, 7], [8, 9, 10, 11, 12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23, 0, 1, 2, 3])),
-    'Japanese Room': (2, 'HD', _ADI, [f"room/{i}.jpg" for i in (0, 6, 12)],
-        ([1], [2], [1], [0])),
-    'Izakaya': (2, 'HD', _ADI, [f"street/{i}.jpg" for i in (0, 6, 12)],
-        ([1], [2], [1], [0])),
-    'City Corner': (3, 'HD', _ADI, [f"market/{i}.jpg" for i in (0, 6, 12)],
-        ([1], [2], [1], [0])),
-    'Autumn House': (3, 'HD', _ADI, [f"home/{i}.jpg" for i in (0, 6, 12)],
-        ([1], [2], [1], [0])),
-    'Quiet Street': (2, 'HD', _ADI, [f"colony/{i}.jpg" for i in (0, 6, 12)],
-        ([1], [2], [1], [0])),
-    'Summer House': (2, 'HD', _SAINT, [f"ExternalHimitsuHouse/ExternalHimitsuHouse-{i}.jpg" for i in range(1, 3)],
-        ([1, 0], [0], [0, 1], [1])),
-    'BitDay': (9, '2K', _ADI, [f"bitday/{i}.png" for i in (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 21)],
-        ([2, 3], [4, 5, 6, 7, 8], [9, 10], [11, 0, 1])),
-}
 THUMBS |= {n: (_SAINT + a, _SAINT + b) for n, a, b in (
     ("Beach", "TheBeach/TheBeach-01.jpg", "TheBeach/TheBeach-02.jpg"),
     ("Cliffs", "LakeTheCliff/LakeTheCliff-0.jpg", "LakeTheCliff/LakeTheCliff-1.jpg"),
@@ -498,7 +470,6 @@ ORIGINALS = {   # name: (MB, key)
 }
 THUMBS |= {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/{k}-{p}.jpg" for p in ("day", "night"))
            for n, (_mb, k) in ORIGINALS.items()}
-THUMBS |= {n: (w + f[e[1][len(e[1]) // 2]], w + f[e[3][len(e[3]) // 2]]) for n, (_mb, _r, w, f, e) in WEB_THEMES.items()}
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
 
@@ -612,42 +583,6 @@ def _from_apple(name, progress):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _from_web(name, progress):
-    """An anime or game theme: fetches its pictures and makes a theme of them."""
-    import urllib.request
-    from PIL import Image
-    _mb, _res, where, files, phases = WEB_THEMES[name]
-    os.makedirs(THEMES, exist_ok=True)
-    dest = os.path.join(THEMES, _slug(name))
-    tmp = tempfile.mkdtemp(prefix="dayscape-get-")
-    try:
-        for k, f in enumerate(files):
-            req = urllib.request.Request(where + f, headers={"User-Agent": f"Dayscape/{VERSION}"})
-            raw = os.path.join(tmp, "raw")
-            with urllib.request.urlopen(req, timeout=60) as r, open(raw, "wb") as w:
-                total, got = int(r.headers.get("Content-Length") or 0), 0
-                while chunk := r.read(1 << 17):
-                    w.write(chunk)
-                    got += len(chunk)
-                    if progress and total:
-                        progress(0.95 * (k + got / total) / len(files))
-            with Image.open(raw) as im:
-                jpg = im.format == "JPEG"
-                if not jpg:
-                    im.convert("RGB").save(image({"dir": tmp}, k), quality=95, subsampling=0)
-            if jpg:
-                os.replace(raw, image({"dir": tmp}, k))
-        os.makedirs(dest)
-        for k in range(len(files)):
-            shutil.move(image({"dir": tmp}, k), image({"dir": dest}, k))
-        return _finish(dest, name, "phases", dict(zip(("sunrise", "day", "sunset", "night"), phases)), len(files), "web")
-    except BaseException:
-        shutil.rmtree(dest, ignore_errors=True)
-        raise
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
 def _from_dayscape(name, progress):
     """One of Dayscape's own landscapes: a zip with 8K pictures and the moments they belong to.
     Also how an older copy gets its new pictures: the same folder, swapped in one go."""
@@ -717,8 +652,6 @@ def gallery_get(name, progress=None, local_dir=None):
         return _from_dayscape(name, progress)
     if name in APPLE_FILES:
         return _from_apple(name, progress)
-    if name in WEB_THEMES:
-        return _from_web(name, progress)
     _n, files, _mb = next(g for g in GALLERY if g[0] == name)
     local_dir = local_dir or gallery_local(name)
     tmp = tempfile.mkdtemp(prefix="dayscape-get-")
