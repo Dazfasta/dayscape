@@ -99,7 +99,7 @@ def theme(tid):
 
 
 def image(t, i, small=False):
-    if t["kind"] == "own":
+    if t.get("kind") == "own":
         return _small_own(t["file"]) if small else t["file"]
     return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i}.jpg")
 

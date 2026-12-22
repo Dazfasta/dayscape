@@ -246,4 +246,12 @@ T = {
     "On: this screen keeps its own wallpaper. Off: it follows the sun.": "På: skärmen behåller sin egen bakgrund. Av: den följer solen.",
     "Choose picture…": "Välj bild…",
     "Another picture for this screen, instead of the wallpaper you had": "En annan bild för den här skärmen, i stället för bakgrunden du hade",
+    "Play the whole day in ten seconds": "Spela upp hela dygnet på tio sekunder",
+    "Playing your day": "Spelar upp ditt dygn",
+    "Choose a landscape for {}": "Välj landskap för {}",
+    "Same on all screens": "Samma på alla skärmar",
+    "Leave this screen alone": "Låt skärmen vara i fred",
+    "Follow the sun again": "Följ solen igen",
+    "left alone": "i fred",
+    "Click to choose a landscape just for this screen · Right-click for more": "Klicka för att välja landskap bara för den här skärmen · Högerklicka för mer",
 }

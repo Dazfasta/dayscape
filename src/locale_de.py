@@ -217,4 +217,12 @@ T = {
     "On: this screen keeps its own wallpaper. Off: it follows the sun.": "An: Dieser Bildschirm behält seinen eigenen Hintergrund. Aus: Er folgt der Sonne.",
     "Choose picture…": "Bild auswählen…",
     "Another picture for this screen, instead of the wallpaper you had": "Ein anderes Bild für diesen Bildschirm statt deines bisherigen Hintergrunds",
+    "Play the whole day in ten seconds": "Den ganzen Tag in zehn Sekunden abspielen",
+    "Playing your day": "Dein Tag läuft",
+    "Choose a landscape for {}": "Landschaft für {} wählen",
+    "Same on all screens": "Auf allen Bildschirmen gleich",
+    "Leave this screen alone": "Diesen Bildschirm in Ruhe lassen",
+    "Follow the sun again": "Wieder der Sonne folgen",
+    "left alone": "in Ruhe",
+    "Click to choose a landscape just for this screen · Right-click for more": "Klicken, um nur für diesen Bildschirm eine Landschaft zu wählen · Rechtsklick für mehr",
 }

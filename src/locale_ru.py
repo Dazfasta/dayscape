@@ -217,4 +217,12 @@ T = {
     "On: this screen keeps its own wallpaper. Off: it follows the sun.": "Вкл.: экран сохраняет свои обои. Выкл.: он следует за солнцем.",
     "Choose picture…": "Выбрать картинку…",
     "Another picture for this screen, instead of the wallpaper you had": "Другая картинка для этого экрана вместо прежних обоев",
+    "Play the whole day in ten seconds": "Показать весь день за десять секунд",
+    "Playing your day": "Ваш день идёт",
+    "Choose a landscape for {}": "Выбрать пейзаж для {}",
+    "Same on all screens": "Одинаково на всех экранах",
+    "Leave this screen alone": "Не трогать этот экран",
+    "Follow the sun again": "Снова следовать за солнцем",
+    "left alone": "не трогать",
+    "Click to choose a landscape just for this screen · Right-click for more": "Нажмите, чтобы выбрать пейзаж только для этого экрана · Правый клик — ещё",
 }

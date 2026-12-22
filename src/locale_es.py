@@ -217,4 +217,12 @@ T = {
     "On: this screen keeps its own wallpaper. Off: it follows the sun.": "Activado: esta pantalla conserva su propio fondo. Desactivado: sigue al sol.",
     "Choose picture…": "Elegir imagen…",
     "Another picture for this screen, instead of the wallpaper you had": "Otra imagen para esta pantalla, en lugar del fondo que tenías",
+    "Play the whole day in ten seconds": "Ver todo el día en diez segundos",
+    "Playing your day": "Reproduciendo tu día",
+    "Choose a landscape for {}": "Elegir un paisaje para {}",
+    "Same on all screens": "Igual en todas las pantallas",
+    "Leave this screen alone": "Dejar esta pantalla en paz",
+    "Follow the sun again": "Volver a seguir al sol",
+    "left alone": "en paz",
+    "Click to choose a landscape just for this screen · Right-click for more": "Haz clic para elegir un paisaje solo para esta pantalla · Clic derecho para más",
 }

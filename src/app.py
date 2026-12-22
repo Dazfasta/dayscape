@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dayscape – wallpapers that follow the sun. One window: a big preview you can scrub through the day,
 your themes underneath, and a few switches. Everything else happens by itself."""
-import json, os, subprocess, sys, threading
+import json, os, subprocess, sys, threading, time
 from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,19 +15,19 @@ os.environ.setdefault("GSK_RENDERER", "cairo")
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
 
 CSS = b"""
-.ds-preview { border-radius: 18px; box-shadow: 0 6px 24px alpha(black, 0.25); }
-.ds-clock { font-size: 30px; font-weight: 800; font-feature-settings: "tnum"; }
-.ds-pill { padding: 10px 16px; border-radius: 14px; }
+.ds-clock { font-size: 21px; font-weight: 800; font-feature-settings: "tnum"; }
+.ds-pill { padding: 4px 16px; border-radius: 14px; }
+.ds-play { min-width: 44px; min-height: 44px; padding: 0; }
 .ds-thumb { border-radius: 12px; }
 flowboxchild.ds-card { padding: 6px; border-radius: 16px; background: none; }
 flowboxchild.ds-card:hover .ds-thumb { box-shadow: 0 0 0 2px alpha(@accent_color, 0.4); }
 flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
-.ds-screen { background: none; border-radius: 0; border: 3px solid transparent; padding: 0; min-height: 0; }
+.ds-screen { background: none; border-radius: 10px; border: 3px solid transparent; padding: 0; min-height: 0; }
 .ds-screen:hover { background: alpha(white, 0.06); }
-.ds-screen.ds-on { border-color: @accent_bg_color; border-radius: 6px; }
+.ds-screen.ds-on { border-color: @accent_bg_color; }
 .ds-tag { padding: 4px 10px; border-radius: 99px; font-weight: 700; }
 .ds-on .ds-tag { background: @accent_bg_color; color: @accent_fg_color; }
 .ds-frame { padding: 3px; border-radius: 10px; background: none; }
@@ -45,7 +45,7 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 """
 KEEP = 14                      # preview pictures kept ready
 PREVIEW_W = 1400
-CARD_W, CARD_H = 216, 122
+CARD_W, CARD_H = 200, 138
 
 
 class Preview(Gtk.Picture):
@@ -64,6 +64,109 @@ class Preview(Gtk.Picture):
         w = for_size if for_size > 0 else round(cap * self.ratio)
         h = min(round(w / self.ratio), cap + 20 if cap > 100 else cap)
         return h, h, -1, -1
+
+
+def rect(x, y, w, h):
+    return Graphene.Rect().init(x, y, w, h)
+
+
+def rounded(r, radius):
+    q = Gsk.RoundedRect()
+    q.init_from_rect(r, radius)
+    return q
+
+
+def rgba(text):
+    c = Gdk.RGBA()
+    c.parse(text)
+    return c
+
+
+class Stage(Gtk.Widget):
+    """Your screens on their stands, in front of the same light, softly blurred. The graphics card does the fading."""
+    GAP, EDGE, TOP, BOTTOM = 26, 5, 24, 62               # between screens, the frame, room above and below
+
+    def __init__(self, scr, **kw):
+        super().__init__(overflow=Gtk.Overflow.HIDDEN, **kw)
+        self.scr, self.a, self.b, self.f = scr, None, None, 0
+        self.x0, self.y0 = min(s["x"] for s in scr), min(s["y"] for s in scr)
+        self.W, self.H = max(s["x"] + s["w"] for s in scr) - self.x0, max(s["y"] + s["h"] for s in scr) - self.y0
+        by_x = sorted(scr, key=lambda s: s["x"])
+        self.row = all(p["x"] + p["w"] <= n["x"] + 8 for p, n in zip(by_x, by_x[1:]))     # side by side: on stands
+        self.order = [scr.index(s) for s in by_x]
+
+    def do_get_request_mode(self):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return 300, 950, -1, -1
+        h = max(230, min(370, round((for_size if for_size > 0 else 950) * 0.37)))
+        return h, h, -1, -1
+
+    def places(self):
+        """Where each screen is drawn: [(x, y, w, h)] in the order of self.scr."""
+        w, h = self.get_width() - 48, self.get_height() - self.TOP - self.BOTTOM
+        out = [None] * len(self.scr)
+        if self.row:
+            gaps = self.GAP * (len(self.scr) - 1)
+            f = min((w - gaps) / sum(s["w"] for s in self.scr), h / max(s["h"] for s in self.scr))
+            x = (self.get_width() - gaps - f * sum(s["w"] for s in self.scr)) / 2
+            for i in self.order:
+                s = self.scr[i]
+                out[i] = (x, self.TOP + h - s["h"] * f, s["w"] * f, s["h"] * f)
+                x += s["w"] * f + self.GAP
+        else:                                            # above each other or mixed: just as they stand on your desk
+            f = min(w / self.W, h / self.H)
+            ox, oy = (self.get_width() - self.W * f) / 2, self.TOP + (h - self.H * f) / 2
+            for i, s in enumerate(self.scr):
+                out[i] = (ox + (s["x"] - self.x0) * f + 3, oy + (s["y"] - self.y0) * f + 3, s["w"] * f - 6, s["h"] * f - 6)
+        return out
+
+    def put(self, a, b=None, f=0):
+        self.a, self.b, self.f = a, b, f
+        self.queue_draw()
+
+    def _tex(self, s, k, r):
+        def one(t):
+            if hasattr(s, "append_scaled_texture"):
+                s.append_scaled_texture(t[k], Gsk.ScalingFilter.TRILINEAR, r)
+            else:
+                s.append_texture(t[k], r)
+        if self.b is None or self.f <= 0:
+            return one(self.a)
+        s.push_cross_fade(self.f)
+        one(self.a)
+        s.pop()
+        one(self.b)
+        s.pop()
+
+    def do_snapshot(self, s):
+        w, h = self.get_width(), self.get_height()
+        s.push_rounded_clip(rounded(rect(0, 0, w, h), 18))
+        s.append_color(rgba("#16171b"), rect(0, 0, w, h))
+        if self.a:
+            self._tex(s, 1, rect(-w * .06, -h * .06, w * 1.12, h * 1.12))
+            s.append_color(rgba("rgba(0,0,0,0.38)"), rect(0, 0, w, h))
+        E = self.EDGE
+        for sc, (x, y, sw, sh) in zip(self.scr, self.places()):
+            if self.row:
+                s.append_color(rgba("#26282e"), rect(x + sw / 2 - 13, y + sh, 26, 13))
+                s.push_rounded_clip(rounded(rect(x + sw / 2 - 40, y + sh + 12, 80, 5), 2.5))
+                s.append_color(rgba("#34373e"), rect(x + sw / 2 - 40, y + sh + 12, 80, 5))
+                s.pop()
+            box = rounded(rect(x, y, sw, sh), 10)
+            s.append_outset_shadow(box, rgba("rgba(0,0,0,0.5)"), 0, 8, 0, 22)
+            s.push_rounded_clip(box)
+            s.append_color(rgba("#17181c"), rect(x, y, sw, sh))
+            s.pop()
+            x, y, sw, sh = x + E, y + E, sw - 2 * E, sh - 2 * E
+            s.push_rounded_clip(rounded(rect(x, y, sw, sh), 5))
+            if self.a:                                   # this screen's part of the whole desktop
+                fx, fy = sw / sc["w"], sh / sc["h"]
+                self._tex(s, 0, rect(x - (sc["x"] - self.x0) * fx, y - (sc["y"] - self.y0) * fy, self.W * fx, self.H * fy))
+            s.pop()
+        s.pop()
 
 
 def hm(sec):
@@ -115,6 +218,7 @@ class Window(Adw.ApplicationWindow):
         self.wanted = None               # the one to put up when it's here
         self.cards_of = {}
         self.segs = []
+        self.playing = None              # the day being played: {start, from, segs}
         self.follow = True               # the slider follows the clock until you drag it
         self.target = 0                  # which screen the theme cards choose for (when screens differ)
 
@@ -185,14 +289,11 @@ class Window(Adw.ApplicationWindow):
     def build_main(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=12, margin_bottom=28,
                       margin_start=24, margin_end=24)
-        W = max(s["x"] + s["w"] for s in self.scr) - min(s["x"] for s in self.scr)
-        H = max(s["y"] + s["h"] for s in self.scr) - min(s["y"] for s in self.scr)
-        self.picture = Preview(W / H, content_fit=Gtk.ContentFit.COVER, css_classes=["ds-preview"], overflow=Gtk.Overflow.HIDDEN,
-                                   tooltip_text=_("Your desktop at the time below – every screen, as it will look"))
-        ov = Gtk.Overlay(child=self.picture, halign=Gtk.Align.CENTER)
-        pill = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["osd", "ds-pill"],
+        self.picture = Stage(self.scr, hexpand=True, tooltip_text=_("Your desktop at the time below – every screen, as it will look"))
+        ov = Gtk.Overlay(child=self.picture)
+        pill = Gtk.Box(spacing=10, css_classes=["osd", "ds-pill"],
                        tooltip_text=_("The time you're looking at, and what the sky is doing then"),
-                       halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=16, margin_bottom=16)
+                       halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=9)
         self.clock = Gtk.Label(css_classes=["ds-clock"], xalign=0)
         self.when = Gtk.Label(xalign=0, css_classes=["caption"])
         pill.append(self.clock)
@@ -204,11 +305,15 @@ class Window(Adw.ApplicationWindow):
         if len(self.scr) > 1:
             for i, sc in enumerate(self.scr):
                 b = Gtk.Button(css_classes=["ds-screen"],
-                               tooltip_text=self.screen_info(i) + "\n" + _("Click to choose a theme just for this screen"))
+                               tooltip_text=self.screen_info(i) + "\n" + _("Click to choose a landscape just for this screen · Right-click for more"))
                 b.idx = i
                 tag = Gtk.Label(label=self.screen_name(i), css_classes=["osd", "ds-tag"],
-                                halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=10, margin_end=10)
+                                halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=10, margin_end=10, ellipsize=3)
                 b.set_child(tag)
+                b.tag = tag
+                more = Gtk.GestureClick(button=3)
+                more.connect("pressed", lambda _g, _n, x, y, b=b: self.screen_menu(b, x, y))
+                b.add_controller(more)
                 b.connect("clicked", lambda _b, i=i: self.choose_target(i))
                 ov.add_overlay(b)
                 self.screen_btns.append(b)
@@ -217,6 +322,10 @@ class Window(Adw.ApplicationWindow):
         box.append(ov)
 
         row = Gtk.Box(spacing=12)
+        self.play_btn = Gtk.Button(icon_name="media-playback-start-symbolic", css_classes=["circular", "suggested-action", "ds-play"],
+                                   valign=Gtk.Align.CENTER, tooltip_text=_("Play the whole day in ten seconds"))
+        self.play_btn.connect("clicked", lambda *_a: self.stop_play() if self.playing else self.play())
+        row.append(self.play_btn)
         self.now_btn = Gtk.Button(label=_("Automatic"), css_classes=["pill"], valign=Gtk.Align.CENTER,
                                   tooltip_text=_("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."))
         self.now_btn.connect("clicked", lambda *_a: self.on_now())
@@ -235,25 +344,6 @@ class Window(Adw.ApplicationWindow):
         self.strip = Gtk.Box(spacing=6, homogeneous=True)   # shrinks to fit – no scrolling
         self.strip.set_tooltip_text(_("Every picture in this theme and when it appears today. The ringed one is on screen."))
         box.append(self.strip)
-
-        # who the theme cards choose for: every screen, or one of them
-        self.target_box = Gtk.Box(spacing=12)
-        self.target_box.append(Gtk.Label(label=_("Theme for:"), css_classes=["heading"]))
-        # many screens: the row scrolls instead of pushing the window wider
-        tb = Gtk.Box(css_classes=["linked"])
-        self.target_btns = []
-        first = None
-        for i, n in enumerate([_("All screens")] + [self.screen_name(k) for k in range(len(self.scr))]):
-            b = Gtk.ToggleButton(label=n, group=first,
-                                 tooltip_text=_("The same theme everywhere") if i == 0 else self.screen_info(i - 1))
-            first = first or b
-            b.connect("toggled", lambda bt, i=i: bt.get_active() and self.choose_target(i - 1))
-            tb.append(b)
-            self.target_btns.append(b)
-        self.target_box.append(Gtk.ScrolledWindow(child=tb, hexpand=True, propagate_natural_width=True,
-                                                  vscrollbar_policy=Gtk.PolicyType.NEVER))
-        self.target_box.set_visible(len(self.scr) > 1)
-        box.append(self.target_box)
 
         self.cats = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)    # one row of cards per category
         box.append(self.cats)
@@ -449,6 +539,8 @@ class Window(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def refresh_state(self):
+        self.stop_play()
+        self._marked = None
         self.show_space()
         loc = self.c["location"]
         day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -596,7 +688,7 @@ class Window(Adw.ApplicationWindow):
                         "Dayscape Originals": _("Drawn by Dayscape for every time of day")}
                 self.cats.append(Gtk.Label(label=core.HEADINGS.get(cat) or _(cat), xalign=0, css_classes=["title-4"], margin_top=6,
                                            tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
-            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=2,
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=3,
                                max_children_per_line=5, column_spacing=6, row_spacing=6, activate_on_single_click=True)
             flow.connect("child-activated", self.on_card)
             self.flows.append(flow)
@@ -766,11 +858,18 @@ class Window(Adw.ApplicationWindow):
 
     # ---------- preview ----------
     def frame(self, key):
-        im = self.frames.pop(key, None) or core.render(key, self.scr, small=True, size=(PREVIEW_W, PREVIEW_W))
-        self.frames[key] = im                             # newest last
+        """(the desktop, the same as soft light behind the screens), ready for the graphics card."""
+        from PIL import Image, ImageFilter
+        fr = self.frames.pop(key, None)
+        if fr is None:
+            im = core.render(key, self.scr, small=True, size=(PREVIEW_W, PREVIEW_W))
+            soft = im.resize((64, 24), Image.BOX).filter(ImageFilter.GaussianBlur(3)).resize((512, 192), Image.BICUBIC)
+            fr = tuple(Gdk.MemoryTexture.new(p.width, p.height, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(p.tobytes()), p.width * 3)
+                       for p in (im, soft))
+        self.frames[key] = fr                             # newest last
         while len(self.frames) > KEEP:                    # a day can have 80 pictures: never hold them all
             self.frames.pop(next(iter(self.frames)), None)
-        return im
+        return fr
 
     def warm(self, segs):
         if len(segs) > KEEP:                              # they are drawn as you get to them instead (15 ms)
@@ -781,8 +880,65 @@ class Window(Adw.ApplicationWindow):
             except Exception:
                 pass
 
+    # the whole day in ten seconds – only here in the window, the wallpaper stays as it is
+    def play(self):
+        day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        segs = core.timeline(dict(self.c, locks={}, mode="dynamic"), self.scr, day0)
+        if not segs or getattr(self, "_stop_timer", None):
+            return
+        self.playing = me = {"t": None, "from": self.scale.get_value(), "segs": segs}
+        self.play_btn.set_icon_name("media-playback-stop-symbolic")
+        n = max(0, sum(s <= me["from"] for s, _k in segs) - 1)
+
+        def ahead():                                      # keep a few pictures ready in front of the one shown
+            for k in range(len(segs)):
+                while self.playing is me and k > me.get("at", 0) + 5:
+                    time.sleep(0.02)
+                if self.playing is not me:
+                    return
+                try:
+                    key = segs[(n + k) % len(segs)][1]
+                    if key not in self.frames:
+                        self.frame(key)
+                except Exception:
+                    pass
+        threading.Thread(target=ahead, daemon=True).start()
+
+        def step(_w, clock):
+            if self.playing is not me:
+                return False
+            now = clock.get_frame_time() / 1e6
+            me["t"] = me["t"] or now
+            f = (now - me["t"]) / 10
+            if f >= 1 or not self.get_mapped():
+                self.stop_play()
+                return False
+            sec = (me["from"] + f * 86400) % 86400
+            me["at"] = (sum(s <= sec for s, _k in segs) - 1 - n) % len(segs)
+            self._setting = True
+            self.scale.set_value(sec)
+            self._setting = False
+            self.show_at(sec)
+            return True
+        self.add_tick_callback(step)
+
+    def stop_play(self, back=True):
+        me, self.playing = self.playing, None
+        if not me:
+            return
+        self.play_btn.set_icon_name("media-playback-start-symbolic")
+        if back and self.follow:
+            self.go_now()
+        elif back:
+            self._setting = True
+            self.scale.set_value(me["from"])
+            self._setting = False
+            self.show_at(me["from"])
+
     def blend_at(self, sec):
         """Same crossfades GNOME will do: centred on each switch, up to an hour long."""
+        if self.playing:
+            return core.blend(self.playing["segs"], sec, core.fade(self.c))
         segs = self.segs
         if not segs:
             return None, None, 0
@@ -792,7 +948,6 @@ class Window(Adw.ApplicationWindow):
         return core.blend(segs, sec, core.fade(self.c))
 
     def show_at(self, sec):
-        from PIL import Image
         a, b, f = self.blend_at(sec)
         self.clock.set_label(hm(sec))
         loc = self.c["location"]
@@ -813,22 +968,23 @@ class Window(Adw.ApplicationWindow):
             mood = _("Locked picture")
         if mode != "dynamic":
             mood = {"day": _("Locked: day"), "night": _("Locked: night"), "at": _("Stopped here")}.get(mode, _("Locked picture"))
+        if self.playing:
+            mode, mood = "play", _("Playing your day")
         self.when.set_label(mood + (" · " + _("now") if self.follow and mode == "dynamic" else ""))
         if a is None:
             return
-        self.mark_strip(b if b is not None and f > 0.5 else a)
+        near = b if b is not None and f > 0.5 else a
+        if near != getattr(self, "_marked", None):
+            self._marked = near
+            self.mark_strip(near)
         try:
-            im = self.frame(a)
-            if b is not None and f > 0.01:
-                im = Image.blend(im, self.frame(b), f)
-        except Exception:
-            return
-        w, h = im.size
-        tex = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(im.tobytes()), w * 3)
-        self.picture.set_paintable(tex)
+            self.picture.put(self.frame(a), self.frame(b) if b is not None and f > 0.01 else None, f)
+        except Exception as e:
+            print("dayscape: preview:", e, file=sys.stderr)
 
     def on_scrub(self, sc):
         if not getattr(self, "_setting", False):
+            self.stop_play(back=False)
             self.follow = False
             self.let_go()
             # when the slider has been still for a moment, the wallpaper stops right there
@@ -865,6 +1021,7 @@ class Window(Adw.ApplicationWindow):
 
     def on_now(self):
         """Back to now: the chosen screen(s) follow the sun again."""
+        self.stop_play()
         locks = self.c.get("locks") or {}
         if self.c.get("mode", "dynamic") != "dynamic" or self.locked_here():
             self.c["mode"] = "dynamic"
@@ -910,7 +1067,7 @@ class Window(Adw.ApplicationWindow):
         self.show_at(self.scale.get_value())
 
     def tick(self):
-        if self.follow and self.get_mapped():
+        if self.follow and self.get_mapped() and not self.playing:
             self.go_now()
         return True
 
@@ -918,15 +1075,8 @@ class Window(Adw.ApplicationWindow):
     def place_screen(self, ov, w, r):
         if not hasattr(w, "idx"):
             return False
-        x0, y0 = min(s["x"] for s in self.scr), min(s["y"] for s in self.scr)
-        W = max(s["x"] + s["w"] for s in self.scr) - x0
-        H = max(s["y"] + s["h"] for s in self.scr) - y0
-        pw, ph = self.picture.get_width(), self.picture.get_height()
-        f = max(pw / W, ph / H)                          # the preview covers its box like the picture does
-        ox, oy = (pw - W * f) / 2, (ph - H * f) / 2
-        s = self.scr[w.idx]
-        r.x, r.y = round(ox + (s["x"] - x0) * f), round(oy + (s["y"] - y0) * f)
-        r.width, r.height = max(1, round(s["w"] * f)), max(1, round(s["h"] * f))
+        x, y, wd, h = self.picture.places()[w.idx]
+        r.x, r.y, r.width, r.height = round(x), round(y), max(1, round(wd)), max(1, round(h))
         return True
 
     def remember_size(self, *_a):
@@ -974,8 +1124,6 @@ class Window(Adw.ApplicationWindow):
 
     def choose_target(self, i):
         """-1 = every screen, else that screen alone."""
-        if getattr(self, "_in_target", False):
-            return
         same = i < 0
         if not same:
             self.target = i
@@ -989,12 +1137,43 @@ class Window(Adw.ApplicationWindow):
 
     def show_target(self):
         same = self.c.get("same", True) or len(self.scr) < 2
-        self._in_target = True
-        if self.target_btns:
-            self.target_btns[0 if same else self.target + 1].set_active(True)
-        self._in_target = False
+        alone = self.c.get("alone") or []
         for i, b in enumerate(self.screen_btns):
-            (b.add_css_class if same or i == self.target else b.remove_css_class)("ds-on")
+            (b.add_css_class if not same and i == self.target else b.remove_css_class)("ds-on")
+            b.tag.set_label(self.screen_name(i) + (" · " + _("left alone") if self.scr[i]["name"] in alone else ""))
+
+    def screen_menu(self, b, x, y):
+        """Right-click on a screen: everything about just that one."""
+        name = self.scr[b.idx]["name"]
+        alone = name in (self.c.get("alone") or [])
+        pop = Gtk.Popover(has_arrow=False, halign=Gtk.Align.START)
+        pop.add_css_class("menu")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def item(text, fn):
+            i = Gtk.Button(css_classes=["flat"], child=Gtk.Label(label=text, xalign=0, css_classes=["body"]))
+            i.connect("clicked", lambda *_a: (pop.popdown(), fn()))
+            box.append(i)
+        item(_("Choose a landscape for {}").format(self.screen_name(b.idx)), lambda: self.choose_target(b.idx))
+        if not alone:
+            item(_("Same on all screens"), lambda: self.same_everywhere(name))
+        box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        item(_("Follow the sun again") if alone else _("Leave this screen alone"), lambda: self.leave_alone(name, not alone))
+        if alone and core.desktop() != "kde":
+            item(_("Choose picture…"), lambda: self.choose_own(name))
+        pop.set_child(box)
+        pop.set_parent(b)
+        pop.connect("closed", lambda p: GLib.idle_add(p.unparent))
+        r = Gdk.Rectangle()
+        r.x, r.y, r.width, r.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(r)
+        pop.popup()
+
+    def same_everywhere(self, name):
+        """This screen's landscape on all of them."""
+        tid = self.c.get("theme") if self.c.get("same", True) else self.c["screens"].get(name) or self.c.get("theme")
+        self.c["theme"], self.c["same"], self.c["shuffle"] = tid, True, False
+        self.changed()
 
     def leave_alone(self, name, on):
         """A screen that keeps its own wallpaper."""
@@ -1332,7 +1511,7 @@ class Window(Adw.ApplicationWindow):
         box.append(Gtk.Label(label=_("Light by day, dark by night, fading at sunrise and sunset. "
                                      "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT + " / apple.com"),
                              wrap=True, xalign=0, css_classes=["dim-label"]))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=3,
                            max_children_per_line=3, column_spacing=12, row_spacing=12)
         box.append(flow)
         tv.set_content(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER))
