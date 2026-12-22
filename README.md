@@ -21,7 +21,6 @@ Drawn for Dayscape, 116 pictures each. The light wanders like the real sun: firs
 - **One theme per screen** – or the same everywhere. Your real monitor names, not "left" and "right".
 - **Leave a screen alone:** want Dayscape on your second screen only? The others keep their own wallpaper.
 - **Dayscape's own landscapes in 8K** – Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids, where light and shadows move all day.
-- **Apple's dynamic wallpapers in 6K** – Mojave to Tahoe, downloaded only when you pick one.
 - **Bring your own:** `.heic` from a Mac, `.ddw` themes for WinDynamicDesktop, photos of one place at different times – or **one photo, made dynamic**: Dayscape paints dawn, golden hour, dusk and night onto it.
 - **Lock screen too.**
 - **Light as air.** On GNOME the desktop itself does the fading – Dayscape doesn't even run. A tiny helper only wakes up when something changes.
@@ -73,7 +72,7 @@ For the city search: libgweather 4. The top-bar icon needs nothing extra (on GNO
 Download **Dayscape.exe** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest), open it and press **Install**.
 No admin rights needed. It is then in your Start menu and in Windows' list of installed apps, and sleeps by the clock without using the processor.
 Pick a theme and press **Use as wallpaper**. **Quit** gives your old wallpaper back; uninstall it in Dayscape's or Windows' settings and everything is removed.
-Windows 10 and 11. Apple's macOS wallpapers in 6K are in the theme list – click one to download it. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
+Windows 10 and 11. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
 
 ## Support
 
@@ -87,8 +86,8 @@ On KDE Plasma, the small helper sets each picture at the right moment and steps 
 
 ## Pictures and credits
 
-Apple's wallpapers are © Apple. Dayscape does not include them – the gallery downloads them from
-[512 Pixels](https://512pixels.net) or Apple's own server only when you choose one. Some preview pictures come from [saint-13/Linux_Dynamic_Wallpapers](https://github.com/saint-13/Linux_Dynamic_Wallpapers). Themes you add stay on your computer.
+The landscapes are Dayscape's own. Dayscape does not offer anyone else's wallpapers: what you add yourself stays on your computer,
+and the rights to it stay with whoever made it.
 
 ## License
 

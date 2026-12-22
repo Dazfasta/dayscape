@@ -276,7 +276,7 @@ class Window(Adw.ApplicationWindow):
         self.add_controller(drop)
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self.look_for_new())
 
-        for name, fn in (("gallery", self.on_gallery), ("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one),
+        for name, fn in (("add-file", self.on_add_file), ("add-photos", self.on_add_photos), ("add-one", self.on_add_one),
                          ("off", self.on_off), ("about", self.on_about), ("report", self.on_feedback), ("donate", self.on_donate)):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda *_a, f=fn: f())
@@ -679,15 +679,10 @@ class Window(Adw.ApplicationWindow):
         groups = {}
         for t in ts:
             groups.setdefault(t.get("category") or core.category(t["name"], t.get("source")), []).append(t)
-        have = {t["name"] for t in ts if t.get("source") in ("gallery", "originals")}
-        have |= {t["name"] for t in ts if t.get("source") == "apple" and t["name"] in core.APPLE_FILES}
-        for name, files, mb in core.GALLERY:                 # not downloaded yet: shown dimmed, fetched on click
+        have = {t["name"] for t in ts if t.get("source") == "originals"}
+        for name, (mb, _key) in core.ORIGINALS.items():      # not downloaded yet: shown dimmed, fetched on click
             if name not in have:
-                groups.setdefault(core.category(name, "gallery"), []).append({"gallery": name, "name": name, "mb": mb,
-                                                                               "count": len(files)})
-        for name, (mb, _key) in core.ORIGINALS.items():      # Dayscape's own landscapes
-            if name not in have:
-                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": core.ORIGINAL_PICTURES, "own": True})
+                groups.setdefault("Dayscape Originals", []).append({"gallery": name, "name": name, "mb": mb, "count": core.ORIGINAL_PICTURES})
         self.gallery_pics = {}
         self.cards_of = {}
         order = sorted(groups, key=lambda c: (self.ORDER.index(c) if c in self.ORDER else 99, c))
@@ -768,13 +763,8 @@ class Window(Adw.ApplicationWindow):
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
         self.on_its_way(child, child.gallery)
-        if g.get("own"):
-            child.set_tooltip_text(_("Drawn by Dayscape for every time of day") + "\n"
-                                   + _("{} pictures · {}").format(g["count"], f"8K · {g['mb']} MB") + "\n" + _("Click to download"))
-        else:
-            apple = g["name"] in core.APPLE_FILES
-            child.set_tooltip_text(_("Not downloaded yet · {} pictures · 6K · {} MB").format(8 if apple else g["count"], g["mb"]) + "\n"
-                                   + _("Click to download") + (" – apple.com" if apple else ""))
+        child.set_tooltip_text(_("Drawn by Dayscape for every time of day") + "\n"
+                               + _("{} pictures · {}").format(g["count"], f"8K · {g['mb']} MB") + "\n" + _("Click to download"))
         return child
 
     def load_gallery_thumbs(self, pics):
@@ -1512,89 +1502,6 @@ class Window(Adw.ApplicationWindow):
                         developer_name="Dazfasta", license_type=Gtk.License.GPL_3_0,
                         website="https://github.com/Dazfasta/dayscape",
                         comments=_("Wallpapers that follow the sun")).present(self)
-
-    # ---------- gallery ----------
-    def on_gallery(self):
-        """Previews first (tiny, from the web), the 6K pictures only when you press Get."""
-        d = Adw.Dialog(title=_("Apple wallpapers in 6K"), content_width=780, content_height=680)
-        tv = Adw.ToolbarView()
-        tv.add_top_bar(Adw.HeaderBar())
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=18, margin_end=18, margin_bottom=18)
-        box.append(Gtk.Label(label=_("Light by day, dark by night, fading at sunrise and sunset. "
-                                     "Downloaded from {} when you pick one.").format(core.GALLERY_CREDIT + " / apple.com"),
-                             wrap=True, xalign=0, css_classes=["dim-label"]))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=3,
-                           max_children_per_line=3, column_spacing=12, row_spacing=12)
-        box.append(flow)
-        tv.set_content(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        d.set_child(tv)
-        pics = {}
-        for name, files, mb in core.GALLERY:
-            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
-                              width_request=CARD_W, height_request=CARD_H,
-                              tooltip_text=_("Left: day · Right: night"))
-            pics[name] = pic
-            have = core.gallery_have(name)
-            btn = Gtk.Button(label=_("Added") if have else _("Get"), sensitive=not have, valign=Gtk.Align.CENTER,
-                             css_classes=["pill", "small"] + ([] if have else ["suggested-action"]),
-                             tooltip_text=_("Already in your themes") if have else _("Download and add this theme"))
-            bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, visible=False, hexpand=True)
-            title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
-            title.append(Gtk.Label(label=name, xalign=0, css_classes=["heading"]))
-            title.append(Gtk.Label(label=_("{} pictures · 6K · {} MB").format(8 if name in core.APPLE_FILES else len(files), mb), xalign=0,
-                                   css_classes=["caption", "dim-label"]))
-            row = Gtk.Box(spacing=8)
-            row.append(title)
-            row.append(bar)
-            row.append(btn)
-            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            v.append(pic)
-            v.append(row)
-            btn.connect("clicked", lambda b, n=name, bar=bar, title=title: (title.set_visible(False), self.gallery_get(n, b, bar, title)))
-            flow.append(v)
-
-        def load():
-            for name in pics:
-                try:
-                    path = core.gallery_thumb(name)
-                    GLib.idle_add(pics[name].set_filename, path)
-                except Exception:
-                    pass
-        threading.Thread(target=load, daemon=True).start()
-        d.present(self)
-
-    def gallery_get(self, name, btn, bar, title=None):
-        btn.set_visible(False)
-        bar.set_visible(True)
-
-        def prog(f):
-            GLib.idle_add(bar.set_fraction, f)
-
-        def work():
-            try:
-                tid = core.gallery_get(name, prog)
-                GLib.idle_add(done, tid, None)
-            except Exception as e:
-                GLib.idle_add(done, None, str(e))
-
-        def done(tid, err):
-            bar.set_visible(False)
-            btn.set_visible(True)
-            if title:
-                title.set_visible(True)
-            if err:
-                btn.set_label(_("Try again"))
-                self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))
-                return
-            btn.set_label(_("Added"))
-            btn.set_sensitive(False)
-            btn.remove_css_class("suggested-action")
-            self.c["theme"] = tid
-            core.save(self.c)
-            self.refresh_all()
-            if self.c.get("active"):
-                self.changed()
-        threading.Thread(target=work, daemon=True).start()
 
     # ---------- importing ----------
     def on_add_file(self):

@@ -417,51 +417,7 @@ def import_single(path, name=None):
     return _finish(dest, name, "phases", entries, len(GRADES), "one-photo")
 
 
-# ---------- gallery: Apple's own wallpapers in 6K, fetched when you ask (like WinDynamicDesktop) ----------
-_G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/"
-GALLERY = [
-    ("Tahoe Beach", ["26-Tahoe-Beach-Dawn.png", "26-Tahoe-Beach-Day.png", "26-Tahoe-Beach-Dusk.png", "26-Tahoe-Beach-Night.png"], 83),
-    ("Tahoe", ["26-Tahoe-Light-6K.png", "26-Tahoe-Dark-6K.png"], 105),
-    ("Sequoia", ["15-Sequoia-Light-6K.jpg", "15-Sequoia-Dark-6K.jpg"], 9),
-    ("Sonoma", ["14-Sonoma-Light.jpg", "14-Sonoma-Dark.jpg"], 5),
-    ("Ventura", ["13-Ventura-Light.jpg", "13-Ventura-Dark.jpg"], 10),
-    ("Monterey", ["12-Monterey-Light.jpg", "12-Monterey-Dark.jpg"], 39),
-    ("Big Sur", ["11-Big-Sur-Day-6k.jpg", "11-Big-Sur-Night-6k.jpg"], 17),
-    ("Big Sur Color", ["11-Big-Sur-Color-Day-6k.jpg", "11-Big-Sur-Color-Night-6k.jpg"], 12),
-    ("Catalina", ["10-15-Day-6k.jpg", "10-15-Night-6k.jpg"], 68),
-    ("Mojave", ["10-14-Day-6k.jpg", "10-14-Night-6k.jpg"], 35),
-]
-GALLERY_CREDIT = "512pixels.net"
-# the drawn Big Sur landscapes: one picture for every time of day, straight from Apple's own server
-_A = "https://updates.cdn-apple.com/2025/mobileassets/072-29818/74AF556A-DC02-429B-894B-23AB61E2A5F9/com_apple_MobileAsset_DesktopPicture/"
-APPLE_FILES = {   # name: (archive, file inside it)
-    "Beach": ("c854fc48a85b79733a549908eb9959b80f08ba59.zip", "The Beach.heic"),
-    "Cliffs": ("4ec43fc83806b6c451a59211da2824ffd353ccc9.zip", "The Cliffs.heic"),
-    "Lake": ("80f7969da23eae78caac64a3c7748c68c7ddf5df.zip", "The Lake.heic"),
-    "Desert": ("ae505af39585154da2b94a135c385a2b686a8016.zip", "The Desert.heic"),
-}
-GALLERY += [(n, [f[1]], mb) for (n, f), mb in zip(APPLE_FILES.items(), (65, 78, 81, 74))]
-_T = "https://media.512pixels.net/wp-content/uploads/2025/"
-THUMBS = {   # small previews (≈ 50 kB) – shown in the gallery before anything big is downloaded
-    "Tahoe Beach": (_T + "08/26-Tahoe-Beach-Day-thumb.jpeg", _T + "08/26-Tahoe-Beach-Night-thumb.jpeg"),
-    "Tahoe": (_T + "06/26-Tahoe-Light-6K-thumb.jpeg", _T + "06/26-Tahoe-Dark-6K-thumb.jpeg"),
-    "Sequoia": (_T + "06/15-Sequoia-Light-thumbnail.jpg", _T + "06/15-Sequoia-Dark-thumbnail.jpg"),
-    "Sonoma": (_T + "06/14-Sonoma-Light-thumb.jpg", _T + "06/14-Sonoma-Dark-thumb.jpg"),
-    "Ventura": (_T + "06/13-Ventura-Light-thumb.jpg", _T + "06/13-Ventura-Dark-thumb.jpg"),
-    "Monterey": (_T + "06/12-Light-thumbnail.jpg", _T + "06/12-Dark-thumbnail.jpg"),
-    "Big Sur": (_T + "06/11-0-Day-thumbnail.jpg", _T + "06/11-0-Night-thumbnail.jpg"),
-    "Big Sur Color": (_T + "06/11-0-Color-Day-thumbnails.jpg", _T + "06/11-0-Color-Night-thumbnails.jpg"),
-    "Catalina": (_T + "06/10-15-Day-thumb.jpg", _T + "06/10-15-Night-thumb.jpg"),
-    "Mojave": ("https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg",
-               "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg"),
-}
-_SAINT = "https://raw.githubusercontent.com/saint-13/Linux_Dynamic_Wallpapers/45128514ae51c6647ab3e427dda2de40c74a40e5/Dynamic_Wallpapers/"
-THUMBS |= {n: (_SAINT + a, _SAINT + b) for n, a, b in (
-    ("Beach", "TheBeach/TheBeach-01.jpg", "TheBeach/TheBeach-02.jpg"),
-    ("Cliffs", "LakeTheCliff/LakeTheCliff-0.jpg", "LakeTheCliff/LakeTheCliff-1.jpg"),
-    ("Lake", "TheLake/TheLake-0.jpg", "TheLake/TheLake-1.jpg"),
-    ("Desert", "TheDesert/TheDesert-0.jpg", "TheDesert/TheDesert-1.jpg"),
-)}
+# ---------- gallery: fetched when you pick one ----------
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
 ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/"
 ORIGINAL_PICTURES = 116
@@ -473,8 +429,8 @@ ORIGINALS = {   # name: (MB, key)
     "Fuji": (413, "fuji"),
     "Pyramids": (173, "pyramids"),
 }
-THUMBS |= {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/{k}-{p}.jpg" for p in ("day", "night"))
-           for n, (_mb, k) in ORIGINALS.items()}
+THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/{k}-{p}.jpg" for p in ("day", "night"))
+          for n, (_mb, k) in ORIGINALS.items()}   # small previews, shown before anything big is downloaded
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
 
@@ -536,58 +492,6 @@ def gallery_thumb(name):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     day.save(out, quality=90)
     return out
-
-
-def gallery_have(name):
-    return any(t["name"] == name and t.get("source") in ("gallery", "apple") for t in themes())
-
-
-def gallery_local(name):
-    """A folder in Pictures or Downloads that already holds all of this gallery theme's files."""
-    files = next(g for g in GALLERY if g[0] == name)[1]
-    for base in (os.path.expanduser("~/Pictures"), os.path.expanduser("~/Downloads")):
-        for dirpath, dirs, fs in os.walk(base):
-            if dirpath[len(base):].count(os.sep) >= 3:
-                dirs[:] = []
-            if all(f in fs for f in files):
-                return dirpath
-    return None
-
-
-def can_open_heic():
-    """Raises ValueError (what to install) if this system can't open .heic – asked before a big download."""
-    tool = shutil.which("heif-dec") or shutil.which("heif-convert")
-    if tool:
-        r = subprocess.run([tool, "--list-decoders"], capture_output=True, text=True)
-        part = re.search(r"HE[VI]C decoders:(.*?)(?:\n\w|\Z)", r.stdout, re.S | re.I)
-        if part and "=" not in part[1]:
-            raise ValueError(_heif_error("No decoding plugin"))
-
-
-def _from_apple(name, progress):
-    import urllib.request, zipfile
-    archive, inside = APPLE_FILES[name]
-    local = gallery_local(name)
-    if local:                                    # you already have Apple's file
-        return import_heic(os.path.join(local, inside), "gallery", progress)
-    can_open_heic()
-    tmp = tempfile.mkdtemp(prefix="dayscape-get-")
-    try:
-        z = os.path.join(tmp, "a.zip")
-        req = urllib.request.Request(_A + archive, headers={"User-Agent": f"Dayscape/{VERSION}"})
-        with urllib.request.urlopen(req, timeout=60) as r, open(z, "wb") as w:
-            total, got = int(r.headers.get("Content-Length") or 0), 0
-            while chunk := r.read(1 << 18):
-                w.write(chunk)
-                got += len(chunk)
-                if progress and total:
-                    progress(0.6 * got / total)
-        with zipfile.ZipFile(z) as a, a.open("AssetData/" + inside) as s, open(os.path.join(tmp, inside), "wb") as w:
-            shutil.copyfileobj(s, w, 1 << 20)
-        os.remove(z)
-        return import_heic(os.path.join(tmp, inside), "gallery", progress)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _from_dayscape(name, progress):
@@ -652,37 +556,9 @@ def is_old(t):
     return t.get("source") == "originals" and t["kind"] != "light" and t["name"] in ORIGINALS
 
 
-def gallery_get(name, progress=None, local_dir=None):
-    """Download one gallery theme (or take it from local_dir if the files are already there) and add it."""
-    import urllib.request
-    if name in ORIGINALS:
-        return _from_dayscape(name, progress)
-    if name in APPLE_FILES:
-        return _from_apple(name, progress)
-    _n, files, _mb = next(g for g in GALLERY if g[0] == name)
-    local_dir = local_dir or gallery_local(name)
-    tmp = tempfile.mkdtemp(prefix="dayscape-get-")
-    try:
-        paths = []
-        for k, f in enumerate(files):
-            out = os.path.join(tmp, f)
-            src = os.path.join(local_dir, f) if local_dir else None
-            if src and os.path.exists(src):
-                shutil.copy(src, out)
-            else:
-                req = urllib.request.Request(_G + f, headers={"User-Agent": f"Dayscape/{VERSION}"})
-                with urllib.request.urlopen(req, timeout=60) as r, open(out, "wb") as w:
-                    total = int(r.headers.get("Content-Length") or 0)
-                    got = 0
-                    while chunk := r.read(1 << 18):
-                        w.write(chunk)
-                        got += len(chunk)
-                        if progress and total:
-                            progress((k + got / total) / len(files))
-            paths.append(out)
-        return import_photos(paths, name, source="gallery")
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+def gallery_get(name, progress=None):
+    """Download one of the landscapes in the list and add it."""
+    return _from_dayscape(name, progress)
 
 
 def import_any(path):

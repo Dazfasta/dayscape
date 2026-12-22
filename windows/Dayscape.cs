@@ -808,21 +808,16 @@ namespace Dayscape
         }
     }
 
-    // ---------------------------------------------------------------- gallery: Apple's wallpapers in 6K, fetched when picked
+    // ---------------------------------------------------------------- gallery: Dayscape's own landscapes, fetched when picked
     static class Gallery
     {
-        public class Item { public string Name; public string[] Files; public int MB; public string Day, Night, Apple, Res, Own; }
-        const string Saint = "https://raw.githubusercontent.com/saint-13/Linux_Dynamic_Wallpapers/45128514ae51c6647ab3e427dda2de40c74a40e5/Dynamic_Wallpapers/";
+        public class Item { public string Name; public int MB; public string Day, Night, Res, Own; }
         // Dayscape's own landscapes: 116 pictures each in 8K, in a zip that belongs to the release
         const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/";
         static Item Mine(string name, int mb, string key)
         {
-            return new Item { Name = name, MB = mb, Res = "8K", Own = key, Files = new string[0], Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
+            return new Item { Name = name, MB = mb, Res = "8K", Own = key, Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
         }
-        // the drawn Big Sur landscapes: one picture for every time of day, straight from Apple's own server
-        const string A = "https://updates.cdn-apple.com/2025/mobileassets/072-29818/74AF556A-DC02-429B-894B-23AB61E2A5F9/com_apple_MobileAsset_DesktopPicture/";
-        const string G = "https://media.512pixels.net/downloads/macos-wallpapers-6k/", U = "https://media.512pixels.net/wp-content/uploads/2025/06/";
-        public const string Credit = "512pixels.net";
         public static readonly Item[] All =
         {
             Mine("Oasis", 336, "oasis"),
@@ -831,22 +826,6 @@ namespace Dayscape
             Mine("Winter Lake", 418, "winter-lake"),
             Mine("Fuji", 413, "fuji"),
             Mine("Pyramids", 173, "pyramids"),
-            new Item { Name = "Beach", MB = 65, Files = new[] { "The Beach.heic" }, Apple = "c854fc48a85b79733a549908eb9959b80f08ba59.zip", Day = Saint + "TheBeach/TheBeach-01.jpg", Night = Saint + "TheBeach/TheBeach-02.jpg" },
-            new Item { Name = "Cliffs", MB = 78, Files = new[] { "The Cliffs.heic" }, Apple = "4ec43fc83806b6c451a59211da2824ffd353ccc9.zip", Day = Saint + "LakeTheCliff/LakeTheCliff-0.jpg", Night = Saint + "LakeTheCliff/LakeTheCliff-1.jpg" },
-            new Item { Name = "Lake", MB = 81, Files = new[] { "The Lake.heic" }, Apple = "80f7969da23eae78caac64a3c7748c68c7ddf5df.zip", Day = Saint + "TheLake/TheLake-0.jpg", Night = Saint + "TheLake/TheLake-1.jpg" },
-            new Item { Name = "Desert", MB = 74, Files = new[] { "The Desert.heic" }, Apple = "ae505af39585154da2b94a135c385a2b686a8016.zip", Day = Saint + "TheDesert/TheDesert-0.jpg", Night = Saint + "TheDesert/TheDesert-1.jpg" },
-            new Item { Name = "Tahoe Beach", MB = 83, Files = new[] { "26-Tahoe-Beach-Dawn.png", "26-Tahoe-Beach-Day.png", "26-Tahoe-Beach-Dusk.png", "26-Tahoe-Beach-Night.png" },
-                       Day = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Day-thumb.jpeg", Night = "https://media.512pixels.net/wp-content/uploads/2025/08/26-Tahoe-Beach-Night-thumb.jpeg" },
-            new Item { Name = "Tahoe", MB = 105, Files = new[] { "26-Tahoe-Light-6K.png", "26-Tahoe-Dark-6K.png" }, Day = U + "26-Tahoe-Light-6K-thumb.jpeg", Night = U + "26-Tahoe-Dark-6K-thumb.jpeg" },
-            new Item { Name = "Sequoia", MB = 9, Files = new[] { "15-Sequoia-Light-6K.jpg", "15-Sequoia-Dark-6K.jpg" }, Day = U + "15-Sequoia-Light-thumbnail.jpg", Night = U + "15-Sequoia-Dark-thumbnail.jpg" },
-            new Item { Name = "Sonoma", MB = 5, Files = new[] { "14-Sonoma-Light.jpg", "14-Sonoma-Dark.jpg" }, Day = U + "14-Sonoma-Light-thumb.jpg", Night = U + "14-Sonoma-Dark-thumb.jpg" },
-            new Item { Name = "Ventura", MB = 10, Files = new[] { "13-Ventura-Light.jpg", "13-Ventura-Dark.jpg" }, Day = U + "13-Ventura-Light-thumb.jpg", Night = U + "13-Ventura-Dark-thumb.jpg" },
-            new Item { Name = "Monterey", MB = 39, Files = new[] { "12-Monterey-Light.jpg", "12-Monterey-Dark.jpg" }, Day = U + "12-Light-thumbnail.jpg", Night = U + "12-Dark-thumbnail.jpg" },
-            new Item { Name = "Big Sur", MB = 17, Files = new[] { "11-Big-Sur-Day-6k.jpg", "11-Big-Sur-Night-6k.jpg" }, Day = U + "11-0-Day-thumbnail.jpg", Night = U + "11-0-Night-thumbnail.jpg" },
-            new Item { Name = "Big Sur Color", MB = 12, Files = new[] { "11-Big-Sur-Color-Day-6k.jpg", "11-Big-Sur-Color-Night-6k.jpg" }, Day = U + "11-0-Color-Day-thumbnails.jpg", Night = U + "11-0-Color-Night-thumbnails.jpg" },
-            new Item { Name = "Catalina", MB = 68, Files = new[] { "10-15-Day-6k.jpg", "10-15-Night-6k.jpg" }, Day = U + "10-15-Day-thumb.jpg", Night = U + "10-15-Night-thumb.jpg" },
-            new Item { Name = "Mojave", MB = 35, Files = new[] { "10-14-Day-6k.jpg", "10-14-Night-6k.jpg" },
-                       Day = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Day-Thumb.jpg", Night = "https://media.512pixels.net/downloads/macos-wallpapers-thumbs/10-14-Night-Thumb.jpg" },
         };
 
         static readonly string[] Mac = { "Tahoe", "Sequoia", "Sonoma", "Ventura", "Monterey", "Big Sur", "Catalina", "Mojave" };
@@ -898,7 +877,7 @@ namespace Dayscape
             return out_;
         }
 
-        /// <summary>Downloads the pictures (progress 0–1 as it goes) and makes a theme of them: Day/Light by day, Night/Dark by night.</summary>
+        /// <summary>Downloads the pictures (progress 0–1 as it goes) and makes a theme of them.</summary>
         public static Theme Get(Item it, Action<double> progress)
         {
             Directory.CreateDirectory(Store.Themes);
@@ -906,93 +885,36 @@ namespace Dayscape
             Directory.CreateDirectory(tmp);
             try
             {
-                if (it.Own != null)
+                string zip = Path.Combine(tmp, "t.zip");
+                using (var w = Engine.Web())
+                using (var src = w.OpenRead(Rel + "theme-" + it.Own + ".zip"))
+                using (var dst = File.Create(zip))
                 {
-                    string zip = Path.Combine(tmp, "t.zip");
-                    using (var w = Engine.Web())
-                    using (var src = w.OpenRead(Rel + "theme-" + it.Own + ".zip"))
-                    using (var dst = File.Create(zip))
+                    long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
+                    if (total <= 0) total = (long)it.MB * 1000000;
+                    var buf = new byte[1 << 16]; long got = 0; int r;
+                    while ((r = src.Read(buf, 0, buf.Length)) > 0)
                     {
-                        long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
-                        if (total <= 0) total = (long)it.MB * 1000000;
-                        var buf = new byte[1 << 16]; long got = 0; int r;
-                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
-                        {
-                            dst.Write(buf, 0, r); got += r;
-                            progress(0.9 * Math.Min(1.0, got / (double)total));
-                        }
+                        dst.Write(buf, 0, r); got += r;
+                        progress(0.9 * Math.Min(1.0, got / (double)total));
                     }
-                    using (var z = ZipFile.OpenRead(zip))
-                        foreach (var en in z.Entries)              // only the files a theme is made of
-                            if (Regex.IsMatch(en.FullName, @"^(theme\.json|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
-                    File.Delete(zip);
-                    if (Theme.Load(tmp) == null) throw new InvalidDataException(T.R("Couldn't read the pictures"));
-                    // an older copy gets its new pictures in the same folder, so it stays where it is used
-                    var had = Store.AllThemes().FirstOrDefault(x => x.Name == it.Name && x.IsOld);
-                    string home = had != null ? had.Dir : Store.Slug("dayscape-" + it.Own), away = tmp + "-old";
-                    if (had != null) Directory.Move(home, away);
-                    try { Directory.Move(tmp, home); }
-                    catch { if (had != null) Directory.Move(away, home); throw; }
-                    Import.TryDelete(away);
-                    var mine = Theme.Load(home);
-                    Import.MakeSmall(mine);
-                    progress(1);
-                    return mine;
                 }
-                if (it.Apple != null)
-                {
-                    string zip = Path.Combine(tmp, "a.zip"), heic = Path.Combine(tmp, it.Files[0]);
-                    using (var w = Engine.Web())
-                    using (var src = w.OpenRead(A + it.Apple))
-                    using (var dst = File.Create(zip))
-                    {
-                        long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
-                        if (total <= 0) total = (long)it.MB * 1000000;
-                        var buf = new byte[1 << 16]; long got = 0; int r;
-                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
-                        {
-                            dst.Write(buf, 0, r); got += r;
-                            progress(0.55 * Math.Min(1.0, got / (double)total));
-                        }
-                    }
-                    using (var z = ZipFile.OpenRead(zip)) z.GetEntry("AssetData/" + it.Files[0]).ExtractToFile(heic);
-                    File.Delete(zip);
-                    return Heic.Add(heic, "gallery", f => progress(0.55 + 0.45 * f));
-                }
-                int n = it.Files.Length;
-                for (int k = 0; k < n; k++)
-                {
-                    string raw = Path.Combine(tmp, "src-" + k);
-                    using (var w = Engine.Web())
-                    using (var src = w.OpenRead(G + it.Files[k]))
-                    using (var dst = File.Create(raw))
-                    {
-                        long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
-                        if (total <= 0) total = (long)it.MB * 1000000 / n;
-                        var buf = new byte[1 << 16]; long got = 0; int r;
-                        while ((r = src.Read(buf, 0, buf.Length)) > 0)
-                        {
-                            dst.Write(buf, 0, r); got += r;
-                            progress(0.85 * (k + Math.Min(1.0, got / (double)total)) / n);
-                        }
-                    }
-                    using (var im = Pics.Open(raw)) Pics.SaveJpg(im, Path.Combine(tmp, "img-" + k + ".jpg"), 95);
-                    File.Delete(raw);
-                    GC.Collect();                                  // 6K pictures: give the memory back right away
-                }
-                progress(0.9);
-                var e = new Dictionary<string, object>();
-                if (n == 4) { e["sunrise"] = new[] { 0 }; e["day"] = new[] { 1 }; e["sunset"] = new[] { 2 }; e["night"] = new[] { 3 }; }
-                else { e["day"] = new[] { 0 }; e["night"] = new[] { 1 }; e["sunrise"] = new[] { 1, 0 }; e["sunset"] = new[] { 0, 1 }; }
-                var meta = new Dictionary<string, object> { { "name", it.Name }, { "kind", "phases" }, { "entries", e }, { "count", n },
-                                                            { "source", "gallery" }, { "category", "macOS · " + Credit } };
-                File.WriteAllText(Path.Combine(tmp, "theme.json"), new JavaScriptSerializer().Serialize(meta), Encoding.UTF8);
-                string dest = Store.Slug(it.Name);
-                Directory.Move(tmp, dest);
-                var t = Theme.Load(dest);
-                Import.MakeSmall(t);
+                using (var z = ZipFile.OpenRead(zip))
+                    foreach (var en in z.Entries)              // only the files a theme is made of
+                        if (Regex.IsMatch(en.FullName, @"^(theme\.json|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
+                File.Delete(zip);
+                if (Theme.Load(tmp) == null) throw new InvalidDataException(T.R("Couldn't read the pictures"));
+                // an older copy gets its new pictures in the same folder, so it stays where it is used
+                var had = Store.AllThemes().FirstOrDefault(x => x.Name == it.Name && x.IsOld);
+                string home = had != null ? had.Dir : Store.Slug("dayscape-" + it.Own), away = tmp + "-old";
+                if (had != null) Directory.Move(home, away);
+                try { Directory.Move(tmp, home); }
+                catch { if (had != null) Directory.Move(away, home); throw; }
+                Import.TryDelete(away);
+                var mine = Theme.Load(home);
+                Import.MakeSmall(mine);
                 progress(1);
-                return t;
+                return mine;
             }
             finally { Import.TryDelete(tmp); }
         }
@@ -2637,7 +2559,7 @@ namespace Dayscape
                 var card = new Card { Theme = t, ForeColor = Fluent.Text };
                 var th = t; var ca = card;
                 Load(card, () => Pics.Card(th));
-                if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Own != null && x.Name == th.Name);
+                if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Name == th.Name);
                 if (card.Fresh != null && coming.ContainsKey(card.Fresh.Name)) card.Coming = coming[card.Fresh.Name];
                 Func<bool> pill = () => ca.Fresh != null && ca.Pill.Contains(ca.PointToClient(Cursor.Position));
                 card.Click += (s, a) => { if (pill()) Download(ca.Fresh); else Select(th); };
@@ -2657,9 +2579,8 @@ namespace Dayscape
                 var card = new Card { Item = it, ForeColor = Fluent.Text };
                 var gi = it;
                 card.Click += (s, a) => Download(gi);
-                if (it.Own != null) tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
-                else tip.SetToolTip(card, string.Format(T.R("Apple's wallpaper in 6K ({0} MB) – click to download and use it"), it.MB) + "\n" + (it.Apple != null ? "apple.com" : Gallery.Credit));
-                Put(it.Own != null ? "Dayscape Originals" : Gallery.Group(it.Name, "gallery"), card);
+                tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
+                Put("Dayscape Originals", card);
                 Load(card, () => Gallery.Thumb(gi));             // small picture from the web, only the first time
             }
             var add = new Card { IsAdd = true, ForeColor = Fluent.Sub };

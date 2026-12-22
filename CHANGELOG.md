@@ -16,7 +16,8 @@
 - **Windows: faster and smoother.** The window opens quicker with themes in it, pictures load without holding it up, and corners and help
   texts look better
 - Windows: turning Dayscape off or uninstalling gives back your colours and lock screen as well as your wallpaper
-- The anime and game themes are gone from the list. If you have downloaded one, you keep it.
+- **Only Dayscape's own landscapes in the list.** Apple's wallpapers and the anime and game themes are gone from it. If you have
+  downloaded one, you keep it, and you can still add a wallpaper file from your own Mac (`.heic`).
 
 ## 0.1.7
 
