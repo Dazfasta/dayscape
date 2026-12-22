@@ -99,7 +99,7 @@ def theme(tid):
 
 
 def image(t, i, small=False):
-    if "file" in t:
+    if t["kind"] == "own":
         return _small_own(t["file"]) if small else t["file"]
     return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i}.jpg")
 
@@ -1106,7 +1106,7 @@ def same_light(a, b):
     if a == b:
         return True
     try:
-        pa, pb = (image({"dir": os.path.join(THEMES, t)}, i, True) for t, i in (a, b))
+        pa, pb = (image({"dir": os.path.join(THEMES, t), "kind": ""}, i, True) for t, i in (a, b))
         return _alike(pa, os.path.getmtime(pa), pb, os.path.getmtime(pb))
     except Exception:
         return True
