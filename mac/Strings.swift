@@ -73,6 +73,15 @@ let TEXTS = #"""
 "Скачать {} в 8K и применить",
 "Hämta {} i 8K och använd det"
 ],
+"Made by Dayscape with AI, for every time of day": [
+"Von Dayscape mit KI gemacht, für jede Tageszeit",
+"Hecho por Dayscape con IA, para cada momento del día",
+"Créé par Dayscape avec l'IA, pour chaque moment de la journée",
+"Stworzone przez Dayscape z pomocą AI, na każdą porę dnia",
+"Feito pelo Dayscape com IA, para cada hora do dia",
+"Создано Dayscape с помощью ИИ, для любого времени суток",
+"Gjord av Dayscape med AI, för varje tid på dygnet"
+],
 "Move to Trash": [
 "In den Papierkorb legen",
 "Mover a la papelera",

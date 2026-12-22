@@ -94,7 +94,7 @@ enum Moon {
             let q = Int((8 * ease(2, 14, alt) * ease(0.1, 0.5, lit)).rounded())
             return q > 0 ? q + 9 * (n + 41 * 72 * 9) : 0
         }
-        let night = ease(2, 9, -high), q = lit > 0 ? Int((8 * ease(-0.5, 7, alt) * (0.55 + 0.45 * night)).rounded()) : 0
+        let night = ease(2, 9, -high), q = lit > 0 ? Int((8 * ease(-0.5, 7, alt) * (0.15 + 0.85 * night)).rounded()) : 0
         let dark = Int((8 * night * (1 - Double(q) / 8 * pow(lit, 0.6))).rounded())
         return q + 9 * ((q > 0 ? n : 0) + 41 * 72 * dark)
     }
@@ -366,10 +366,17 @@ enum Light {
 struct Landscape: Identifiable {
     let name: String, mb: Int, key: String
     var id: String { "dayscape-" + key }
-    static let from = "v0.1.7", edition = 1              // a higher number: those with older pictures are offered the new ones
-    static let all = [Landscape(name: "Oasis", mb: 336, key: "oasis"), Landscape(name: "Fjord", mb: 213, key: "fjord"),
-                      Landscape(name: "Canyon", mb: 235, key: "canyon"), Landscape(name: "Winter Lake", mb: 418, key: "winter-lake"),
-                      Landscape(name: "Fuji", mb: 413, key: "fuji"), Landscape(name: "Pyramids", mb: 173, key: "pyramids")]
+    static let from = "v0.1.8", edition = 2              // a higher number: those with older pictures are offered the new ones
+    static let all = [Landscape(name: "Chichén Itzá", mb: 415, key: "chichen-itza"),
+                      Landscape(name: "Victoria Falls", mb: 471, key: "victoria-falls"),
+                      Landscape(name: "Everbay", mb: 315, key: "everbay"),
+                      Landscape(name: "Great Wall", mb: 389, key: "great-wall"),
+                      Landscape(name: "Fuji", mb: 585, key: "fuji"),
+                      Landscape(name: "Oasis", mb: 508, key: "oasis"),
+                      Landscape(name: "Fjord", mb: 403, key: "fjord"),
+                      Landscape(name: "Canyon", mb: 429, key: "canyon"),
+                      Landscape(name: "Winter Lake", mb: 515, key: "winter-lake"),
+                      Landscape(name: "Pyramids", mb: 378, key: "pyramids")]
     var zip: URL { URL(string: "https://github.com/Dazfasta/dayscape/releases/download/\(Self.from)/theme-\(key).zip")! }
     func thumb(_ part: String) -> URL { URL(string: "https://raw.githubusercontent.com/Dazfasta/dayscape/\(Self.from)/themes/\(key)-\(part).jpg")! }
 }

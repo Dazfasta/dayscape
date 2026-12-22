@@ -2,6 +2,9 @@
 
 ## 0.1.8
 
+- **Ten landscapes, all with new pictures.** New: **Chichén Itzá**, **Victoria Falls**, **Everbay** and the **Great Wall**. Fuji, Oasis, Fjord,
+  Canyon, Winter Lake and Pyramids are made anew: sharper, richer in detail and with more natural colours, in 8K. Already have one? Press
+  **New pictures** on its card. The landscapes are made by Dayscape with AI.
 - **Dayscape for Mac.** For Intel and Apple silicon, macOS 13 or later. The same landscapes and the same light, your own photos and `.heic`
   files, a landscape for each screen, dark at night, eight languages, and updates inside the app.
 - **Windows: a soft fade when you choose a landscape.** The picture used to jump. It is also made several times faster, so there is nothing to wait for.

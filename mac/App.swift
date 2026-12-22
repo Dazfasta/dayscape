@@ -330,7 +330,7 @@ struct Card: View {
         .scaleEffect(h.on ? 1.02 : 1).animation(.easeOut(duration: 0.15), value: h.on).onHover { h.on = $0 }
         .contentShape(Rectangle())
         .onTapGesture { if theme != nil { m.preview = id; m.use(id) } else if let l = land, p == nil { m.get(l) } }
-        .help(theme != nil ? T.r("Use this landscape") : T.r("Download {} in 8K and use it", name))
+        .help(theme != nil ? T.r("Use this landscape") : T.r("Download {} in 8K and use it", name) + "\n" + T.r("Made by Dayscape with AI, for every time of day"))
         .contextMenu { if theme != nil { Button(T.r("Move to Trash")) { m.remove(id) } } }
     }
 }
@@ -563,7 +563,7 @@ struct Main: View {
                 Hero(m: m)
                 VStack(alignment: .leading, spacing: 14) {
                     if let t = m.shown { Strip(m: m, theme: t).padding(.bottom, 6) }
-                    Text("Dayscape Originals 2026").font(.title2.bold())
+                    Text("Dayscape Originals 2026").font(.title2.bold()).help(T.r("Made by Dayscape with AI, for every time of day"))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 18) {
                         ForEach(Landscape.all) { l in Card(m: m, id: l.id, name: l.name, land: l, theme: m.themes.first { $0.id == l.id }).id("\(l.id) \(m.themes.first { $0.id == l.id }?.stamp ?? 0)") }
                     }

@@ -148,7 +148,7 @@ T = {
     "Lock screen": "Экран блокировки",
     "Follows your wallpaper automatically": "Автоматически следует за обоями",
     "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME показывает ваши обои, слегка размытые, за экраном блокировки",
-    "Drawn by Dayscape for every time of day": "Нарисовано Dayscape для каждого времени суток",
+    "Made by Dayscape with AI, for every time of day": "Создано Dayscape с помощью ИИ, для любого времени суток",
     "Dayscape Originals": "Dayscape Originals",
     "Report a problem": "Сообщить о проблеме",
     "Update": "Обновить",

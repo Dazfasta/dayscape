@@ -148,7 +148,7 @@ T = {
     "Lock screen": "Ekran blokady",
     "Follows your wallpaper automatically": "Automatycznie podąża za tapetą",
     "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME pokazuje tapetę, lekko rozmytą, za ekranem blokady",
-    "Drawn by Dayscape for every time of day": "Narysowane przez Dayscape na każdą porę dnia",
+    "Made by Dayscape with AI, for every time of day": "Stworzone przez Dayscape z pomocą AI, na każdą porę dnia",
     "Dayscape Originals": "Dayscape Originals",
     "Report a problem": "Zgłoś problem",
     "Update": "Aktualizuj",

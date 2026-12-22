@@ -148,7 +148,7 @@ T = {
     "Lock screen": "Pantalla de bloqueo",
     "Follows your wallpaper automatically": "Sigue tu fondo automáticamente",
     "GNOME shows your wallpaper, softly blurred, behind the lock screen": "GNOME muestra tu fondo, ligeramente difuminado, tras la pantalla de bloqueo",
-    "Drawn by Dayscape for every time of day": "Dibujado por Dayscape para cada momento del día",
+    "Made by Dayscape with AI, for every time of day": "Hecho por Dayscape con IA, para cada momento del día",
     "Dayscape Originals": "Dayscape Originals",
     "Report a problem": "Informar de un problema",
     "Update": "Actualizar",

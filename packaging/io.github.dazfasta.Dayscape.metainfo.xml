@@ -8,7 +8,7 @@
   <developer id="io.github.dazfasta"><name>Dazfasta</name></developer>
   <description>
     <p>Dayscape turns your desktop into a dynamic wallpaper: bright at noon, warm at sunset, dark at night – with slow, smooth fades in between, worked out for where you live.</p>
-    <p>Use Apple's dynamic wallpapers in full 6K, any .heic or .ddw file, photos of one place at different times, or turn a single photo into a whole day. Every screen gets its own theme and a picture made for its exact size. Works on GNOME and KDE Plasma, lock screen included.</p>
+    <p>Ten landscapes of its own in 8K, made with AI, with tonight's real moon. Or use any .heic or .ddw file, photos of one place at different times, or turn a single photo into a whole day. Every screen gets its own theme and a picture made for its exact size. Works on GNOME and KDE Plasma, lock screen included.</p>
   </description>
   <launchable type="desktop-id">io.github.dazfasta.Dayscape.desktop</launchable>
   <url type="homepage">https://github.com/Dazfasta/dayscape</url>

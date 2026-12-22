@@ -748,7 +748,7 @@ class Window(Adw.ApplicationWindow):
                         "Community": _("Dynamic wallpapers made by other people"),
                         "WinDynamicDesktop": _("Themes made for the Windows app WinDynamicDesktop"),
                         "My photos": _("Themes you made from your own photos"),
-                        "Dayscape Originals": _("Drawn by Dayscape for every time of day")}
+                        "Dayscape Originals": _("Made by Dayscape with AI, for every time of day")}
                 self.cats.append(Gtk.Label(label=core.HEADINGS.get(cat) or _(cat), xalign=0, css_classes=["title-4"], margin_top=6,
                                            tooltip_text=tips.get(cat, _("Apple's wallpapers from {}").format(cat))))
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True, min_children_per_line=3,
@@ -819,7 +819,7 @@ class Window(Adw.ApplicationWindow):
         child.tid = None
         child.gallery = (g["name"], pic, icon, bar)
         self.on_its_way(child, child.gallery)
-        child.set_tooltip_text(_("Drawn by Dayscape for every time of day") + "\n"
+        child.set_tooltip_text(_("Made by Dayscape with AI, for every time of day") + "\n"
                                + _("{} pictures · {}").format(g["count"], f"8K · {g['mb']} MB") + "\n" + _("Click to download"))
         return child
 

@@ -132,7 +132,7 @@ def moon_code(when, lat, lon):
         q = math.floor(4 * _ease(2, 14, alt) * _ease(.1, .5, lit / 40) + .5)
         return q + 5 * (lit + 41 * (tilt + 72 * 5)) if q else 0
     night = _ease(2, 9, -high)
-    q = math.floor(4 * _ease(-.5, 7, alt) * (.55 + .45 * night) + .5) if lit else 0
+    q = math.floor(4 * _ease(-.5, 7, alt) * (.15 + .85 * night) + .5) if lit else 0
     dark = math.floor(4 * night * (1 - q / 4 * (lit / 40) ** .6) + .5)
     return q + 5 * ((lit + 41 * tilt if q else 0) + 41 * 72 * dark)
 
@@ -294,7 +294,7 @@ def category(name, source):
             "originals": "Dayscape Originals"}.get(source, "Community")
 
 
-def _finish(dest, name, kind, entries, count, source, file=None):
+def _finish(dest, name, kind, entries, count, source, file=None, more=None):
     from PIL import Image
 
     def small(i):
@@ -309,7 +309,7 @@ def _finish(dest, name, kind, entries, count, source, file=None):
     with open(os.path.join(dest, "theme.json"), "w", encoding="utf-8") as f:
         json.dump({"name": name, "kind": kind, "entries": entries, "count": count, "source": source,
                    "category": category(name if not file else os.path.basename(file), source), "file": file,
-                   "fp": fingerprint(file) if file else None}, f, indent=1)
+                   "fp": fingerprint(file) if file else None, **(more or {})}, f, indent=1)
     return os.path.basename(dest)
 
 
@@ -527,17 +527,22 @@ def import_single(path, name=None):
 
 # ---------- gallery: fetched when you pick one ----------
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
-ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/"
-ORIGINAL_PICTURES = 116
+ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.8/"
+ORIGINAL_PICTURES = 95
+EDITION = 2               # a higher number: those with older pictures are offered the new ones
 ORIGINALS = {   # name: (MB, key)
-    "Oasis": (336, "oasis"),
-    "Fjord": (213, "fjord"),
-    "Canyon": (235, "canyon"),
-    "Winter Lake": (418, "winter-lake"),
-    "Fuji": (413, "fuji"),
-    "Pyramids": (173, "pyramids"),
+    "Chichén Itzá": (415, "chichen-itza"),
+    "Victoria Falls": (471, "victoria-falls"),
+    "Everbay": (315, "everbay"),
+    "Great Wall": (389, "great-wall"),
+    "Fuji": (585, "fuji"),
+    "Oasis": (508, "oasis"),
+    "Fjord": (403, "fjord"),
+    "Canyon": (429, "canyon"),
+    "Winter Lake": (515, "winter-lake"),
+    "Pyramids": (378, "pyramids"),
 }
-THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/{k}-{p}.jpg" for p in ("day", "night"))
+THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.8/themes/{k}-{p}.jpg" for p in ("day", "night"))
           for n, (_mb, k) in ORIGINALS.items()}   # small previews, shown before anything big is downloaded
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
@@ -582,7 +587,7 @@ def card(t):
 
 def gallery_thumb(name):
     """Day on the left, night on the right – one small picture, fetched once and kept in the cache."""
-    out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + "-2.jpg")
+    out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + f"-{EDITION + 1}.jpg")
     if os.path.exists(out):
         return out
     import io, urllib.request
@@ -635,7 +640,8 @@ def _from_dayscape(name, progress):
                 if progress:
                     progress(0.9 + 0.1 * (i + 1) / count)
         os.remove(z)
-        _finish(pics, name, meta["kind"], meta["entries"], count, "originals")
+        _finish(pics, name, meta["kind"], meta["entries"], count, "originals",
+                more={k: meta[k] for k in ("moon", "water", "edition") if k in meta})
         dest = os.path.join(THEMES, "dayscape-" + key)
         old = original_dir(name)
         if old:
@@ -660,8 +666,8 @@ def original_dir(name):
 
 
 def is_old(t):
-    """One of Dayscape's own landscapes from before the light could wander: new pictures are waiting."""
-    return t.get("source") == "originals" and t["kind"] != "light" and t["name"] in ORIGINALS
+    """One of Dayscape's own landscapes with older pictures: new ones are waiting."""
+    return t.get("source") == "originals" and t.get("edition", 1) < EDITION and t["name"] in ORIGINALS
 
 
 def gallery_get(name, progress=None):

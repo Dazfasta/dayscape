@@ -87,8 +87,9 @@ namespace Dayscape
         public Dictionary<string, int[]> Phases = new Dictionary<string, int[]>();
         public List<string> Light = new List<string>();              // where in the day each picture belongs, see Moments
         public bool IsLight { get { return Kind == "light"; } }
-        /// <summary>One of Dayscape's own landscapes from before the light could wander: new pictures are waiting.</summary>
-        public bool IsOld { get { return Category == "Dayscape Originals" && !IsLight; } }
+        /// <summary>One of Dayscape's own landscapes with older pictures: new ones are waiting.</summary>
+        public bool IsOld { get { return Category == "Dayscape Originals" && Edition < Gallery.Edition; } }
+        public int Edition = 1;
 
         /// <summary>Where the moon is in a landscape of ours: x, y, radius (parts of the width, height, width). Null = none here.</summary>
         public double[] Moon;
@@ -174,6 +175,7 @@ namespace Dayscape
                 t.Category = d.ContainsKey("category") && d["category"] != null ? Convert.ToString(d["category"]) : "";
                 if (d.ContainsKey("moon")) { t.Moon = ((object[])d["moon"]).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(); if (t.Moon.Length != 3) t.Moon = null; }
                 if (t.Moon != null && d.ContainsKey("water")) t.Moon = t.Moon.Concat(((object[])d["water"]).SelectMany(q => ((object[])q).Take(3)).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture))).ToArray();     // … and its glints
+                if (d.ContainsKey("edition")) t.Edition = Convert.ToInt32(d["edition"]);
                 if (d.ContainsKey("source")) t.Source = Convert.ToString(d["source"]);
                 if (d.ContainsKey("file") && d["file"] != null) t.FileName = Path.GetFileName(Convert.ToString(d["file"]));
                 if (t.Kind == "phases")
@@ -766,7 +768,7 @@ namespace Dayscape
                 return d > 0 ? d + 5 * (l + 41 * (t + 72 * 5)) : 0;
             }
             double night = Ease(2, 9, -high);
-            int q = l > 0 ? Near(4 * Ease(-.5, 7, alt) * (.55 + .45 * night)) : 0;
+            int q = l > 0 ? Near(4 * Ease(-.5, 7, alt) * (.15 + .85 * night)) : 0;
             int dark = Near(4 * night * (1 - q / 4.0 * Math.Pow(l / 40.0, .6)));
             return q + 5 * ((q > 0 ? l + 41 * t : 0) + 41 * 72 * dark);
         }
@@ -997,20 +999,25 @@ namespace Dayscape
     static class Gallery
     {
         public class Item { public string Name; public int MB; public string Day, Night, Res, Own; }
-        // Dayscape's own landscapes: 116 pictures each in 8K, in a zip that belongs to the release
-        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.7/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.7/themes/";
+        // Dayscape's own landscapes: 95 pictures each in 8K, in a zip that belongs to the release
+        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.8/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.8/themes/";
+        public const int Edition = 2;                // a higher number: those with older pictures are offered the new ones
         static Item Mine(string name, int mb, string key)
         {
             return new Item { Name = name, MB = mb, Res = "8K", Own = key, Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
         }
         public static readonly Item[] All =
         {
-            Mine("Oasis", 336, "oasis"),
-            Mine("Fjord", 213, "fjord"),
-            Mine("Canyon", 235, "canyon"),
-            Mine("Winter Lake", 418, "winter-lake"),
-            Mine("Fuji", 413, "fuji"),
-            Mine("Pyramids", 173, "pyramids"),
+            Mine("Chichén Itzá", 415, "chichen-itza"),
+            Mine("Victoria Falls", 471, "victoria-falls"),
+            Mine("Everbay", 315, "everbay"),
+            Mine("Great Wall", 389, "great-wall"),
+            Mine("Fuji", 585, "fuji"),
+            Mine("Oasis", 508, "oasis"),
+            Mine("Fjord", 403, "fjord"),
+            Mine("Canyon", 429, "canyon"),
+            Mine("Winter Lake", 515, "winter-lake"),
+            Mine("Pyramids", 378, "pyramids"),
         };
 
         static readonly string[] Mac = { "Tahoe", "Sequoia", "Sonoma", "Ventura", "Monterey", "Big Sur", "Catalina", "Mojave" };
@@ -1038,7 +1045,7 @@ namespace Dayscape
         static readonly object oneThumb = new object();
         public static string Thumb(Item it)
         {
-            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + "-2.jpg");
+            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + "-" + (Edition + 1) + ".jpg");
             if (File.Exists(out_)) return out_;
             Directory.CreateDirectory(dir);
             lock (oneThumb)                                         // big pictures: one at a time, so it stays light
@@ -2886,7 +2893,7 @@ namespace Dayscape
                 var card = new Card { Item = it, ForeColor = Fluent.Text };
                 var gi = it;
                 card.Click += (s, a) => Download(gi);
-                tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB));
+                tip.SetToolTip(card, it.Res + " · " + string.Format(T.R("Click to download and use it ({0} MB)"), it.MB) + "\n" + T.R("Made by Dayscape with AI, for every time of day"));
                 Put("Dayscape Originals", card);
                 Load(card, () => Gallery.Thumb(gi));             // small picture from the web, only the first time
             }
@@ -2897,6 +2904,7 @@ namespace Dayscape
             foreach (var g in groups.OrderBy(x => { int i = Array.IndexOf(Gallery.Order, x.Key); return i < 0 ? 99 : i; }).ThenBy(x => x.Key))
             {
                 var h = new Label { Text = (g.Key == "Dayscape Originals" ? g.Key + " 2026" : T.R(g.Key)), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
+                if (g.Key == "Dayscape Originals") tip.SetToolTip(h, T.R("Made by Dayscape with AI, for every time of day"));
                 cards.Controls.Add(h);
                 cards.Controls.AddRange(g.Value.ToArray());
             }

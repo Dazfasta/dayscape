@@ -1,17 +1,19 @@
 # Dayscape
 
-**Wallpapers that follow the sun – on GNOME and KDE Plasma.**
+**Wallpapers that follow the sun – and the moon. For Linux (GNOME and KDE Plasma), Windows and Mac.**
 
 Bright at noon, warm at sunset, dark at night – with slow, smooth fades in between, worked out for where you live.
 Like the dynamic wallpapers on a Mac, but with every resolution, every screen, and your own photos too.
 
 ![Dayscape – drag through the day and watch your desktop change](docs/demo.gif)
 
-## Six landscapes of its own, in 8K
+## Ten landscapes of its own, in 8K
 
-![Fjord, Oasis, Winter Lake, Canyon, Fuji and Pyramids](docs/originals.jpg)
+![Chichén Itzá, Everbay, Great Wall, Victoria Falls, Fuji, Oasis, Fjord, Canyon, Winter Lake and Pyramids](docs/originals.jpg)
 
-Drawn for Dayscape, 116 pictures each. The light wanders like the real sun: first on the tops, then across the land, and the shadows glide along. How high it gets and when depends on where you live. Click one in the app and it downloads.
+Made by Dayscape with AI, 95 pictures each. The light follows the real sun, from the first red on the tops to the last glow. When and how high depends on where you live. Click one in the app and it downloads.
+
+**And the real moon.** Is it up where you live tonight? Then it is up in your landscape, with the shape it has today: thin, half or full, with its light on the water.
 
 ## Why Dayscape
 
@@ -20,7 +22,7 @@ Drawn for Dayscape, 116 pictures each. The light wanders like the real sun: firs
 - **Every screen, exactly.** Each monitor gets a picture made for its exact size and shape – ultrawide, portrait, HiDPI, mixed sizes. Plug in a new screen and the wallpaper fits it a moment later.
 - **One theme per screen** – or the same everywhere. Your real monitor names, not "left" and "right".
 - **Leave a screen alone:** want Dayscape on your second screen only? The others keep their own wallpaper.
-- **Dayscape's own landscapes in 8K** – Oasis, Fjord, Canyon, Winter Lake, Fuji and Pyramids, where light and shadows move all day.
+- **Dayscape's own landscapes in 8K** – ten of them, where the light changes all day and the moon comes up at night.
 - **Bring your own:** `.heic` from a Mac, `.ddw` themes for WinDynamicDesktop, photos of one place at different times – or **one photo, made dynamic**: Dayscape paints dawn, golden hour, dusk and night onto it.
 - **Lock screen too.**
 - **Light as air.** On GNOME the desktop itself does the fading – Dayscape doesn't even run. A tiny helper only wakes up when something changes.
@@ -28,7 +30,7 @@ Drawn for Dayscape, 116 pictures each. The light wanders like the real sun: firs
 ## Use it
 
 1. Pick a theme (click a card – the grey ones download first).
-2. Drag the slider to watch your day.
+2. Press play to watch your day in ten seconds, or drag the slider.
 3. Press **Use as wallpaper**. Done – it keeps going after a restart.
 
 - **Double-click** a theme to use it straight away.
@@ -74,6 +76,12 @@ No admin rights needed. It is then in your Start menu and in Windows' list of in
 Pick a theme and press **Use as wallpaper**. **Quit** gives your old wallpaper back; uninstall it in Dayscape's or Windows' settings and everything is removed.
 Windows 10 and 11. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
 
+## Mac
+
+Download **Dayscape-macOS.zip** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest), open it and move **Dayscape** to Applications.
+For Intel and Apple silicon, macOS 13 or later. The app isn't registered with Apple, so the first time macOS stops it: open **System Settings →
+Privacy & Security**, scroll down and press **Open Anyway**. After that it opens like any other app and lives in the menu bar.
+
 ## Support
 
 Dayscape is free, without ads or tracking. If it makes your day a little nicer: [ko-fi.com/dazfasta](https://ko-fi.com/dazfasta) ❤️
@@ -81,12 +89,12 @@ Dayscape is free, without ads or tracking. If it makes your day a little nicer: 
 ## How it works
 
 On GNOME, Dayscape writes a time-based wallpaper (the same kind GNOME's own wallpapers use) for today, with
-the fades centred on each change. A timer redoes it just after midnight, because the sun moves a little every day.
+the fades centred on each change. A timer redoes it just after midnight and at noon, because the sun and the moon move a little every day.
 On KDE Plasma, the small helper sets each picture at the right moment and steps through the fades.
 
 ## Pictures and credits
 
-The landscapes are Dayscape's own. Dayscape does not offer anyone else's wallpapers: what you add yourself stays on your computer,
+The landscapes are Dayscape's own, made with AI: an image model paints seven times of day from our own descriptions, and Dayscape's tools turn them into 95 pictures with the right light for every moment. The moon is drawn by the app. Dayscape does not offer anyone else's wallpapers: what you add yourself stays on your computer,
 and the rights to it stay with whoever made it.
 
 ## License
