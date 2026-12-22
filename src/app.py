@@ -50,11 +50,48 @@ PREVIEW_W = 1400
 CARD_W, CARD_H = 200, 138
 
 
+class Glide:
+    """Counts softly from 0 to 1 in 0.4 s and redraws its widget on the way."""
+    def __init__(self, widget, end):
+        self.w, self.end, self.f, self.on, self.t0 = widget, end, 1.0, False, None
+
+    def start(self):
+        self.f, self.t0 = 0.0, None
+        if not self.on:
+            self.on = True
+            self.w.add_tick_callback(self.step)
+
+    def step(self, _w, clock):
+        now = clock.get_frame_time() / 1e6
+        self.t0 = self.t0 or now
+        x = min(1.0, (now - self.t0) / 0.4)
+        self.f = x * x * (3 - 2 * x)
+        if x >= 1:
+            self.on = False
+            self.end()
+        self.w.queue_draw()
+        return x < 1
+
+
 class Preview(Gtk.Picture):
     """A picture that is always exactly as tall as the desktop's shape needs for its width."""
     def __init__(self, ratio, **kw):
         super().__init__(**kw)
         self.ratio = ratio
+        self.was, self.glide = None, None
+
+    def follow(self, old):
+        """Fade in over the picture that stood in this place."""
+        self.was, self.glide = old, Glide(self, lambda: setattr(self, "was", None))
+        self.glide.start()
+
+    def do_snapshot(self, s):
+        if self.was is None or not self.glide.on:
+            return Gtk.Picture.do_snapshot(self, s)
+        self.was.snapshot(s, self.get_width(), self.get_height())
+        s.push_opacity(self.glide.f)
+        Gtk.Picture.do_snapshot(self, s)
+        s.pop()
 
     def do_get_request_mode(self):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
@@ -91,6 +128,7 @@ class Stage(Gtk.Widget):
     def __init__(self, scr, **kw):
         super().__init__(overflow=Gtk.Overflow.HIDDEN, **kw)
         self.scr, self.a, self.b, self.f = scr, None, None, 0
+        self.below, self.glide, self.jumped = [], Glide(self, lambda: self.below.clear()), 0      # what is being faded away from
         self.x0, self.y0 = min(s["x"] for s in scr), min(s["y"] for s in scr)
         self.W, self.H = max(s["x"] + s["w"] for s in scr) - self.x0, max(s["y"] + s["h"] for s in scr) - self.y0
         by_x = sorted(scr, key=lambda s: s["x"])
@@ -126,6 +164,13 @@ class Stage(Gtk.Widget):
         return out
 
     def put(self, a, b=None, f=0):
+        """Going on to the next picture is seamless; another landscape or time of day fades in over the one before."""
+        if self.a is not None and not any(n is not None and (n is self.a or n is self.b) for n in (a, b)):
+            now = time.monotonic()
+            quick, self.jumped = now - self.jumped < 0.12, now       # dragging: straight to the picture
+            if not quick and self.get_mapped() and self.get_settings().get_property("gtk-enable-animations"):
+                self.below.append((self.a, self.b, self.f, self.glide.f if self.below else 1.0))
+                self.glide.start()
         self.a, self.b, self.f = a, b, f
         self.queue_draw()
 
@@ -135,13 +180,19 @@ class Stage(Gtk.Widget):
                 s.append_scaled_texture(t[k], Gsk.ScalingFilter.TRILINEAR, r)
             else:
                 s.append_texture(t[k], r)
-        if self.b is None or self.f <= 0:
-            return one(self.a)
-        s.push_cross_fade(self.f)
-        one(self.a)
-        s.pop()
-        one(self.b)
-        s.pop()
+        for a, b, f, see in self.below + [(self.a, self.b, self.f, self.glide.f if self.below else 1.0)]:
+            if see < 1:
+                s.push_opacity(see)
+            if b is None or f <= 0:
+                one(a)
+            else:
+                s.push_cross_fade(f)
+                one(a)
+                s.pop()
+                one(b)
+                s.pop()
+            if see < 1:
+                s.pop()
 
     def do_snapshot(self, s):
         w, h = self.get_width(), self.get_height()
@@ -605,6 +656,8 @@ class Window(Adw.ApplicationWindow):
              "macOS Catalina", "macOS Mojave", "Anime and games", "Community", "WinDynamicDesktop", "My photos"]
 
     def fill_strip(self):
+        was = [b.pic.get_paintable() for b in getattr(self, "strip_btns", [])]
+        smooth = self.get_settings().get_property("gtk-enable-animations")
         while (ch := self.strip.get_first_child()) is not None:
             self.strip.remove(ch)
         self.strip_btns = []
@@ -641,7 +694,10 @@ class Window(Adw.ApplicationWindow):
                         else _("Shown when the sun is high – in summer at your place") if summer
                         else _("The sun doesn't get there today at your place – it shows in other seasons"))
             b.append(v)
-            b.idx = i
+            b.idx, b.pic = i, pic
+            n = len(self.strip_btns)
+            if smooth and n < len(was) and was[n] is not None:
+                pic.follow(was[n])
             dbl = Gtk.GestureClick(button=1)
             dbl.connect("pressed", lambda g, n, _x, _y, tid=t["id"], i=i: n == 2 and self.lock_picture(tid, i))
             b.add_controller(dbl)

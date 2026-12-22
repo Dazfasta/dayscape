@@ -2073,8 +2073,80 @@ namespace Dayscape
         }
     }
 
+    /// <summary>Counts softly from 0 to 1 in 0.4 s and repaints its control on the way.</summary>
+    class Glide : IDisposable
+    {
+        readonly Control c; readonly System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 15 };
+        readonly Stopwatch w = new Stopwatch(); readonly Action end;
+        public Glide(Control c, Action end)
+        {
+            this.c = c; this.end = end;
+            t.Tick += (s, e) => { if (w.ElapsedMilliseconds >= 400) { t.Stop(); w.Reset(); on = false; if (this.end != null) this.end(); } c.Invalidate(); };
+        }
+        bool on;
+        public void Start() { on = true; w.Reset(); t.Start(); }
+        public bool On { get { return on; } }
+        /// <summary>The clock starts when the first step is painted: a slow start takes nothing away from the fade.</summary>
+        public double F { get { if (!on) return 1; if (!w.IsRunning) w.Start(); double x = Math.Min(1, w.Elapsed.TotalMilliseconds / 400); return x * x * (3 - 2 * x); } }
+        public void Dispose() { t.Dispose(); }
+    }
+
     class Preview : Control
     {
+        // what stood here before another landscape or time was chosen, and what comes: both ready-made, so Windows only has to blend them
+        IntPtr was, then; Size of; Glide glide; DateTime jumped;
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int x2, int y2, int how);
+        [DllImport("msimg32.dll")] static extern bool AlphaBlend(IntPtr to, int x, int y, int w, int h, IntPtr from, int x2, int y2, int w2, int h2, int how);
+        static void Drop(ref IntPtr p) { if (p != IntPtr.Zero) DeleteObject(p); p = IntPtr.Zero; }
+        /// <summary>Everything as it looks now, as a bitmap Windows can blend.</summary>
+        IntPtr Photo() { using (var b = new Bitmap(Width, Height, PixelFormat.Format32bppRgb)) { using (var g = Graphics.FromImage(b)) Draw(g); return b.GetHbitmap(); } }
+        void Blend(Graphics g)
+        {
+            IntPtr to = g.GetHdc(), dc = CreateCompatibleDC(to);
+            try
+            {
+                var o = SelectObject(dc, was);
+                BitBlt(to, 0, 0, Width, Height, dc, 0, 0, 0x00CC0020);
+                SelectObject(dc, then);
+                AlphaBlend(to, 0, 0, Width, Height, dc, 0, 0, Width, Height, (int)Math.Round(glide.F * 255) << 16);
+                SelectObject(dc, o);
+            }
+            finally { DeleteDC(dc); g.ReleaseHdc(to); }
+        }
+        static readonly Func<Mon, object[]> Look = m => new object[] { m.Pic, m.Over, m.Soft, m.SoftOver, m.Alpha };
+        /// <summary>Changes the pictures. Going on to the next one is seamless; anything else fades in over what was there.</summary>
+        public void Change(Action put)
+        {
+            var old = Mons.Select(Look).ToList();
+            put();
+            Drop(ref then);
+            bool jump = false;
+            for (int i = 0; i < Mons.Count && i < old.Count; i++)
+            {
+                object a = old[i][0], b = old[i][1]; var m = Mons[i];
+                if (a != null && m.Pic != null && m.Pic != a && m.Pic != b && (m.Over == null || (m.Over != a && m.Over != b))) jump = true;
+            }
+            if (!jump) return;
+            bool quick = (DateTime.UtcNow - jumped).TotalMilliseconds < 120;      // dragging: straight to the picture
+            jumped = DateTime.UtcNow;
+            if (quick || !Visible || Width < 9 || Height < 9) return;
+            var now = Mons.Select(Look).ToList();
+            IntPtr before;
+            try { Wear(old); before = Photo(); }
+            catch { return; }
+            finally { Wear(now); }
+            Drop(ref was);
+            was = before; of = Size;
+            if (glide == null) glide = new Glide(this, () => { Drop(ref was); Drop(ref then); });
+            glide.Start();
+        }
+        void Wear(List<object[]> l) { for (int i = 0; i < Mons.Count && i < l.Count; i++) { var m = Mons[i]; m.Pic = (Image)l[i][0]; m.Over = (Image)l[i][1]; m.Soft = (Image)l[i][2]; m.SoftOver = (Image)l[i][3]; m.Alpha = (double)l[i][4]; } }
+        protected override void Dispose(bool disposing) { if (disposing) { if (glide != null) glide.Dispose(); Drop(ref was); Drop(ref then); } base.Dispose(disposing); }
+
         /// <summary>One of your screens: where it stands, and the pictures on it (they belong to the window's cache).</summary>
         public class Mon { public string Id, Name = ""; public Rectangle Real, At; public Image Pic, Over, Soft, SoftOver; public double Alpha; public bool Alone; public string Own; }
         public List<Mon> Mons = new List<Mon>();
@@ -2147,7 +2219,17 @@ namespace Dayscape
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
+            if (glide != null && glide.On && was != IntPtr.Zero && of == Size)
+            {
+                if (then == IntPtr.Zero) then = Photo();
+                Blend(e.Graphics);
+            }
+            else Draw(e.Graphics);
+            base.OnPaint(e);
+        }
+
+        void Draw(Graphics g)
+        {
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var full = new Rectangle(0, 0, Width - 1, Height - 1);
@@ -2204,7 +2286,6 @@ namespace Dayscape
                 using (var b = new SolidBrush(BackColor)) g.FillRegion(b, out_);
                 using (var pen = new Pen(BackColor, 1.5f)) g.DrawPath(pen, path);
             }
-            base.OnPaint(e);
         }
 
         public static GraphicsPath Round(Rectangle r, int rad)
@@ -2328,10 +2409,13 @@ namespace Dayscape
     class Thumb : Control
     {
         public Image Pic;
-        Bitmap fit;
+        Bitmap fit, was; Glide glide;
+        /// <summary>Takes over the picture that stood in this place, until its own is here and fades in.</summary>
+        public void Follow(Thumb t) { if (t == null || t.IsAdd || IsAdd) return; was = t.fit ?? t.was; if (t.fit != null) t.fit = null; else t.was = null; }
+        public void Come(Image im) { Pic = im; if (was != null) { glide = new Glide(this, () => { if (was != null) was.Dispose(); was = null; }); glide.Start(); } Invalidate(); }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { if (fit != null) fit.Dispose(); if (Pic != null) Pic.Dispose(); fit = null; Pic = null; }
+            if (disposing) { if (glide != null) glide.Dispose(); if (was != null) was.Dispose(); if (fit != null) fit.Dispose(); if (Pic != null) Pic.Dispose(); was = fit = null; Pic = null; }
             base.Dispose(disposing);
         }
         public string When = "";
@@ -2347,12 +2431,13 @@ namespace Dayscape
             var r = new Rectangle(3, 3, Width - 6, (int)((Width - 6) * 9 / 16.0));
             using (var path = Preview.Round(r, 7))
             {
+                if (was != null) Pics.Paint(g, was, r.Location, path);
                 if (Pic != null)
                 {
                     if (fit == null || fit.Width != r.Width) { if (fit != null) fit.Dispose(); fit = Pics.Cover(Pic, r.Width, r.Height); }
-                    Pics.Paint(g, fit, r.Location, path);
+                    Pics.Paint(g, fit, r.Location, path, was != null && glide != null ? glide.F : 1);
                 }
-                else if (!IsAdd) using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
+                else if (!IsAdd && was == null) using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
                 if (IsAdd)
                 {
                     using (var pen = new Pen(Fluent.Sub) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, path);
@@ -2807,7 +2892,7 @@ namespace Dayscape
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
                 if (c && live) strip.ScrollControlIntoView(th);
             }
-            PutAll(sec, a, b, f);
+            preview.Change(() => PutAll(sec, a, b, f));
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
             preview.SmallText = playing != null ? T.R("Playing your day") : following ? T.R("Now") : T.R("Preview");
@@ -2835,7 +2920,6 @@ namespace Dayscape
             strip.SuspendLayout();
             var gone = strip.Controls.Cast<Control>().ToList();
             strip.Controls.Clear();
-            foreach (var c in gone) c.Dispose();
             var where = en.Place();
             var show = selected.IsLight ? selected.KeyPictures(selPlan.Day0, where.Lat, where.Lon).Select(x => new Seg { Start = (int)x.Key, Pic = x.Value }).ToList() : selPlan.Segs;
             for (int i = 0; i < show.Count; i++)
@@ -2855,6 +2939,7 @@ namespace Dayscape
                     following = true; Sync();
                 };
                 tip.SetToolTip(th, T.R("Click to see this picture, double-click to keep it all day"));
+                if (i < gone.Count) th.Follow(gone[i] as Thumb);
                 strip.Controls.Add(th);
             }
             var plus = new Thumb { IsAdd = true, When = T.R("Your own"), Index = -1, Tag = null };
@@ -2863,6 +2948,7 @@ namespace Dayscape
             strip.Controls.Add(plus);
             FitStrip();
             strip.ResumeLayout();
+            foreach (var c in gone) c.Dispose();
             var wait = strip.Controls.Cast<Thumb>().Where(x => !x.IsAdd).ToList();
             var of = selected; var ui = SynchronizationContext.Current;
             ThreadPool.QueueUserWorkItem(_ =>                        // the pictures come one by one, the window never waits
@@ -2872,7 +2958,7 @@ namespace Dayscape
                     if (th.IsDisposed) return;
                     Image im = null; var to = th;
                     try { im = Pics.Cover(of.Small(th.Index), 240, 135); } catch { }
-                    if (im != null) ui.Post(__ => { if (to.IsDisposed) { im.Dispose(); return; } to.Pic = im; to.Invalidate(); }, null);
+                    if (im != null) ui.Post(__ => { if (to.IsDisposed) { im.Dispose(); return; } to.Come(im); }, null);
                 }
             });
         }
