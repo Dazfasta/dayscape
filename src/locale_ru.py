@@ -212,4 +212,9 @@ T = {
     "Couldn't send – check your internet connection": "Не удалось отправить – проверьте интернет",
     "Donate": "Поддержать",
     "Dayscape is free – a small gift keeps it going": "Dayscape бесплатен – небольшой подарок помогает его развивать",
+    "Leave a screen alone": "Не трогать экран",
+    "Dayscape doesn't change the wallpaper on the screens you switch on here": "Dayscape не меняет обои на экранах, включённых здесь",
+    "On: this screen keeps its own wallpaper. Off: it follows the sun.": "Вкл.: экран сохраняет свои обои. Выкл.: он следует за солнцем.",
+    "Choose picture…": "Выбрать картинку…",
+    "Another picture for this screen, instead of the wallpaper you had": "Другая картинка для этого экрана вместо прежних обоев",
 }

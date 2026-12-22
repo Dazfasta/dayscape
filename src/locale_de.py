@@ -212,4 +212,9 @@ T = {
     "Couldn't send – check your internet connection": "Senden fehlgeschlagen – Internet prüfen",
     "Donate": "Spenden",
     "Dayscape is free – a small gift keeps it going": "Dayscape ist kostenlos – eine kleine Spende hilft weiter",
+    "Leave a screen alone": "Einen Bildschirm in Ruhe lassen",
+    "Dayscape doesn't change the wallpaper on the screens you switch on here": "Dayscape ändert den Hintergrund auf den hier eingeschalteten Bildschirmen nicht",
+    "On: this screen keeps its own wallpaper. Off: it follows the sun.": "An: Dieser Bildschirm behält seinen eigenen Hintergrund. Aus: Er folgt der Sonne.",
+    "Choose picture…": "Bild auswählen…",
+    "Another picture for this screen, instead of the wallpaper you had": "Ein anderes Bild für diesen Bildschirm statt deines bisherigen Hintergrunds",
 }

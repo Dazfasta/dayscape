@@ -337,6 +337,25 @@ class Window(Adw.ApplicationWindow):
         g.add(self.upd_row)
         sbox.append(g)
 
+        self.alone_rows = {}
+        if len(self.scr) > 1:
+            ag = Adw.PreferencesGroup(title=_("Leave a screen alone"),
+                                      description=_("Dayscape doesn't change the wallpaper on the screens you switch on here"))
+            for i, sc in enumerate(self.scr):
+                r = Adw.SwitchRow(title=self.screen_name(i), subtitle=f"{sc['w']}×{sc['h']} · {sc['name']}", use_markup=False,
+                                  tooltip_text=_("On: this screen keeps its own wallpaper. Off: it follows the sun."))
+                r.add_prefix(Gtk.Image(icon_name="video-display-symbolic"))
+                b = None
+                if core.desktop() != "kde":                   # Plasma has a wallpaper per screen of its own
+                    b = Gtk.Button(label=_("Choose picture…"), valign=Gtk.Align.CENTER,
+                                   tooltip_text=_("Another picture for this screen, instead of the wallpaper you had"))
+                    b.connect("clicked", lambda _b, n=sc["name"]: self.choose_own(n))
+                    r.add_suffix(b)
+                self.alone_rows[sc["name"]] = (r, b)
+                r.connect("notify::active", lambda row, _p, n=sc["name"]: self.leave_alone(n, row.get_active()))
+                ag.add(r)
+            sbox.append(ag)
+
         look = Adw.PreferencesGroup(title=_("Appearance"))
         styles = [("system", _("Follow system")), ("light", _("Light")), ("dark", _("Dark"))]
         st = Adw.ComboRow(title=_("Style"), model=Gtk.StringList.new([t for _k, t in styles]),
@@ -450,6 +469,11 @@ class Window(Adw.ApplicationWindow):
         self.status_row.set_title(_("Dayscape is on") if on else _("Dayscape is off"))
         self.status_row.set_subtitle(_("Your wallpaper follows the sun in {}").format(loc["name"]) if on
                                      else _("Pick a theme and press “Use as wallpaper”"))
+        for n, (row, b) in self.alone_rows.items():
+            on = n in (self.c.get("alone") or [])
+            row.set_active(on)
+            if b:
+                b.set_visible(on)
         self.select_card()
         self.fill_strip()
         locked = self.c.get("mode", "dynamic") != "dynamic" or self.locked_here()
@@ -726,6 +750,8 @@ class Window(Adw.ApplicationWindow):
     def current_for_target(self):
         if self.c.get("same", True) or len(self.scr) < 2:
             return core.daily_theme(self.c)
+        if self.scr[self.target]["name"] in (self.c.get("alone") or []):
+            return ""
         return self.c["screens"].get(self.scr[self.target]["name"]) or self.c.get("theme")
 
     def select_card(self):
@@ -970,6 +996,29 @@ class Window(Adw.ApplicationWindow):
         for i, b in enumerate(self.screen_btns):
             (b.add_css_class if same or i == self.target else b.remove_css_class)("ds-on")
 
+    def leave_alone(self, name, on):
+        """A screen that keeps its own wallpaper."""
+        names = [n for n in self.c.get("alone") or [] if n != name] + ([name] if on else [])
+        if set(names) != set(self.c.get("alone") or []):
+            self.c["alone"] = names
+            self.changed()
+
+    def choose_own(self, name):
+        f = Gtk.FileFilter(name=_("Photos"))
+        f.add_mime_type("image/*")
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(f)
+
+        def got(d, res):
+            try:
+                p = d.open_finish(res).get_path()
+            except GLib.Error:
+                return
+            if p:
+                self.c.setdefault("own", {})[name] = p
+                self.changed()
+        Gtk.FileDialog(title=_("Choose picture…"), filters=store).open(self, None, got)
+
     def on_card(self, _fb, child):
         if getattr(child, "gallery", None):
             self.download(child)
@@ -983,7 +1032,9 @@ class Window(Adw.ApplicationWindow):
             self.c["theme"] = child.tid
             self.c["shuffle"] = False                     # choosing one yourself beats the daily pick
         else:
-            self.c["screens"][self.scr[self.target]["name"]] = child.tid
+            name = self.scr[self.target]["name"]
+            self.c["screens"][name] = child.tid
+            self.c["alone"] = [n for n in self.c.get("alone") or [] if n != name]     # you just chose one for it
         self.changed()
 
     def set_opt(self, key, val):

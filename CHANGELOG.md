@@ -2,6 +2,8 @@
 
 ## 0.1.8
 
+- **Leave a screen alone.** Got several screens? Settings now has a switch for each one: switched on, it keeps its own wallpaper and Dayscape only changes the others. On GNOME you can also pick another picture for it.
+- **Choosing a landscape is instant.** The picture for right now is shown at once, the rest of the day is made quietly afterwards (Linux).
 - **Windows: a real installation.** Open the downloaded file and press Install. Dayscape is then in the Start menu under All apps and in
   Windows' list of installed apps, where it can be uninstalled too. Still no admin rights.
 - **Windows: the same settings as on Linux**, all behind the gear: find my location, icon by the clock, new theme every day, lock screen,

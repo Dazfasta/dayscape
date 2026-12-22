@@ -484,21 +484,47 @@ namespace Dayscape
             try { return (IDesktopWallpaper)new DesktopWallpaperClass(); } catch { return null; }
         }
 
-        public static void Set(string path)
+        /// <summary>The picture on every screen, except those left alone.</summary>
+        public static void Set(string path, ICollection<string> alone)
         {
             var w = Com();
             if (w != null)
             {
                 try
                 {
-                    w.SetPosition(4);                       // fill: covers every screen, nothing stretched
-                    w.SetWallpaper(null, path);
+                    if (w.GetPosition() != 4) w.SetPosition(4);          // fill: covers every screen, nothing stretched
+                    if (alone.Count == 0) w.SetWallpaper(null, path);
+                    else foreach (var s in Screens()) if (!alone.Contains(s.Key)) w.SetWallpaper(s.Key, path);
                     Marshal.ReleaseComObject(w);
                     return;
                 }
                 catch { }
             }
+            if (alone.Count > 0) return;                    // the old way below can't tell screens apart
             SystemParametersInfo(0x14, 0, path, 3);        // SPI_SETDESKWALLPAPER, save + tell everyone
+        }
+
+        /// <summary>The screens plugged in right now, from left to right: Windows' own name for each and where it is.</summary>
+        public static List<KeyValuePair<string, Rectangle>> Screens()
+        {
+            var list = new List<KeyValuePair<string, Rectangle>>();
+            var w = Com();
+            if (w == null) return list;
+            try
+            {
+                uint n = w.GetMonitorDevicePathCount();
+                for (uint i = 0; i < n; i++)
+                    try
+                    {
+                        string id = w.GetMonitorDevicePathAt(i);
+                        var r = w.GetMonitorRECT(id);                     // fails for one that isn't plugged in any more
+                        if (!string.IsNullOrEmpty(id) && r.Right > r.Left) list.Add(new KeyValuePair<string, Rectangle>(id, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)));
+                    }
+                    catch { }
+            }
+            catch { }
+            Marshal.ReleaseComObject(w);
+            return list.OrderBy(x => x.Value.X).ThenBy(x => x.Value.Y).ToList();
         }
 
         /// <summary>The wallpaper you had, per screen, so Quit can give it back.</summary>
@@ -1303,7 +1329,7 @@ namespace Dayscape
             Me = this;
             this.removing = removing;
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
-            C = Store.Load();
+            C = Store.Load(); alone = Alone();
             Fluent.Style = Store.Str(C, "style", "system");
             Fluent.Load();
             ToolStripManager.Renderer = new FMenu();
@@ -1705,13 +1731,57 @@ namespace Dayscape
             Refresh();
         }
 
+        // ---------- screens left alone ----------
+        List<string> alone;                       // read when a picture is ready, not when it was begun: you may have chosen since
+        public List<string> Alone()
+        {
+            object o;
+            return C.TryGetValue("alone", out o) && o is object[] ? ((object[])o).Select(x => Convert.ToString(x)).ToList() : new List<string>();
+        }
+
+        /// <summary>The wallpapers from before Dayscape: { screen, picture }.</summary>
+        List<string[]> Before()
+        {
+            object o;
+            return C.TryGetValue("previous", out o) && o is object[] ? ((object[])o).Select(p => ((object[])p).Select(x => Convert.ToString(x)).ToArray()).ToList() : new List<string[]>();
+        }
+
+        /// <summary>This screen keeps its own wallpaper (and gets it back now) – or follows the sun again.</summary>
+        public void LeaveAlone(string id, bool on)
+        {
+            var list = Alone(); list.Remove(id);
+            if (on) list.Add(id);
+            lock (gate)
+            {
+                if (On)
+                {
+                    var old = Before();
+                    if (on)                                                 // plugged in later: the same one your other screen had
+                    {
+                        var had = old.FirstOrDefault(x => x[0] == id) ?? old.FirstOrDefault(x => x[0] != "position");
+                        if (had != null) Wall.Restore(new List<string[]> { new[] { id, had[1] } });
+                    }
+                    else                                                    // what it shows now is what Quit gives back later
+                    {
+                        var now = Wall.Current().Where(x => x[0] == id && !x[1].StartsWith(Store.Data, StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (now.Count > 0) C["previous"] = old.Where(x => x[0] != id).Concat(now).Select(x => (object)x).ToArray();
+                    }
+                }
+                C["alone"] = list.Select(x => (object)x).ToArray();
+                alone = list;
+            }
+            Store.Save(C);
+            shownKey = null;
+            Refresh();
+        }
+
         public void TurnOff()
         {
             timer.Stop();
             lock (gate) off = true;
             object prev;
             if (C.TryGetValue("previous", out prev) && prev is object[])
-                Wall.Restore(((object[])prev).Select(o => ((object[])o).Select(x => Convert.ToString(x)).ToArray()).ToList());
+                Wall.Restore(Before().Where(x => !alone.Contains(x[0])).ToList());       // those left alone have the one you want already
             C.Remove("previous");
             GiveBackStyle(); Accent(false); GiveBackLock();
             C["active"] = "False";
@@ -1855,7 +1925,7 @@ namespace Dayscape
                             Pics.SaveJpg(m, path, 92);
                         }
                     }
-                    lock (gate) if (!off) Wall.Set(path);
+                    lock (gate) if (!off) Wall.Set(path, alone);
                     if (lockToo) try { if (first) oldLock = LockPic.Get(); LockPic.Set(path); } catch { }
                 }
                 catch { path = null; }
@@ -2865,6 +2935,22 @@ namespace Dayscape
             Switch("accent", T.R("Accent colour from the picture"), T.R("Buttons and highlights match your wallpaper"));
             Space();
             Updates();
+
+            var screens = Wall.Screens();
+            if (screens.Count > 1)
+            {
+                Head(T.R("Leave a screen alone"));
+                var alone = en.Alone();
+                for (int i = 0; i < screens.Count; i++)
+                {
+                    var sc = screens[i];
+                    string about = T.R("Dayscape doesn't change the wallpaper on the screens you switch on here");
+                    var on = new FToggle { Checked = alone.Contains(sc.Key) };
+                    Row(string.Format(T.R("Screen {0}"), i + 1) + " · " + sc.Value.Width + "×" + sc.Value.Height + (sc.Value.X == 0 && sc.Value.Y == 0 ? " · " + T.R("Main screen") : ""),
+                        T.R("On: this screen keeps its own wallpaper. Off: it follows the sun."), on, about).Click += (s, a) => on.Checked = !on.Checked;
+                    on.CheckedChanged += (s, a) => en.LeaveAlone(sc.Key, on.Checked);
+                }
+            }
 
             Head(T.R("Appearance"));
             var styles = new[] { "system", "light", "dark" };

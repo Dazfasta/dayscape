@@ -96,6 +96,17 @@ def restore(prev):
              "d.currentConfigGroup=['Wallpaper','org.kde.image','General'];d.writeConfig('Image',m[k]);}")
 
 
+def leave_alone(c, scr):
+    """Screens Dayscape leaves alone: give back their wallpaper if ours is still there, else note the one they have now."""
+    alone = [str(s["plasma"]) for s in scr if s["name"] in (c.get("alone") or [])]
+    if not alone:
+        return
+    prev, now = c.setdefault("previous_kde", {}), read_images()
+    ours = [k for k in alone if core.RENDER in (now.get(k) or {}).get("image", "")]
+    restore({k: prev[k] for k in ours if k in prev})
+    prev.update({k: now[k] for k in alone if k in now and k not in ours})
+
+
 LOCK_KEYS = ["--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper", "--group", "org.kde.image",
              "--group", "General", "--key", "Image"]
 
@@ -127,7 +138,7 @@ def frame(pair, s, c):
 
 def write_plan(c, segs, scr, day0, at=None, progress=None):
     """Make the day's pictures for every screen (in parallel), and leave the plan for the helper."""
-    jobs = {(i, tuple(k[i])) for _s, k in segs for i in range(len(scr))}
+    jobs = {(i, tuple(k[i])) for _s, k in segs for i in range(len(scr)) if k[i][0][0] != "="}
     files = set(core.make_all([lambda j=j: frame(j[1], scr[j[0]], c) for j in jobs], progress))
     plan = {"day0": day0.isoformat(), "segs": [[s, [list(p) for p in k]] for s, k in segs], "scr": scr,
             "smooth": core.fade(c), "at": at, "lock": c.get("lockscreen", True)}
@@ -166,6 +177,8 @@ def files_for(plan, want, c):
     a, b, q = want
     out = {}
     for i, s in enumerate(plan["scr"]):
+        if a[i][0][0] == "=":                     # left alone
+            continue
         pa = frame(a[i], s, c)
         if b is not None and b[i] != a[i]:
             pa = core.blend_file(pa, frame(b[i], s, c), q / STEPS)

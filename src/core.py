@@ -93,10 +93,14 @@ def themes():
 
 
 def theme(tid):
+    if tid and tid[0] == "=":                    # a screen left alone: its own picture, all day
+        return {"id": tid, "file": tid[1:], "kind": "own", "count": 1, "entries": [], "name": ""}
     return next((t for t in themes() if t["id"] == tid), None)
 
 
 def image(t, i, small=False):
+    if "file" in t:
+        return _small_own(t["file"]) if small else t["file"]
     return os.path.join(t["dir"], f"{'small' if small else 'img'}-{i}.jpg")
 
 
@@ -487,6 +491,8 @@ def _split(day, night, W=640, H=360):
 def day_night(t):
     """(brightest picture, darkest picture) of a theme."""
     e = t["entries"]
+    if t["kind"] == "own":
+        return 0, 0
     if t["kind"] == "light":
         return (min((i for i, p in enumerate(e) if p[:3] == "d1:"), key=lambda i: abs(float(e[i][3:]))),
                 min((i for i, p in enumerate(e) if p[0] == "n"), key=lambda i: abs(float(e[i][1:]) - .5)))
@@ -855,6 +861,8 @@ def _fit_day(entries, top, low):
 
 def pick(t, when, loc, times=None):
     """Picture index for theme t at the aware datetime 'when'."""
+    if t["kind"] == "own":
+        return 0
     if t["kind"] == "light":
         return _pick_light(t, when, loc)
     e = t["entries"]
@@ -942,8 +950,109 @@ def daily_theme(c):
 def screen_themes(c, scr):
     """Theme id per screen, in screen order."""
     if c.get("same", True) or len(scr) < 2:
-        return [daily_theme(c)] * len(scr)
-    return [c["screens"].get(s["name"]) or c.get("theme") for s in scr]
+        ts = [daily_theme(c)] * len(scr)
+    else:
+        ts = [c["screens"].get(s["name"]) or c.get("theme") for s in scr]
+    alone = c.get("alone") or []
+    return ["=" + own_picture(c, s, scr) if s["name"] in alone else t for s, t in zip(scr, ts)]
+
+
+# ---------- screens left alone ----------
+OWN = os.path.join(DATA_DIR, "own")              # their pictures, when they had to be converted or cut out
+
+
+def own_picture(c, s, scr):
+    """What a screen Dayscape leaves alone shows: the picture chosen for it, else the wallpaper you had.
+    GNOME has one wallpaper for all screens together, so there it is drawn into Dayscape's; Plasma's stays untouched."""
+    p = (c.get("own") or {}).get(s["name"])
+    if p and os.path.isfile(p):
+        return _readable(p)
+    if desktop() == "kde":
+        import kde
+        try:
+            now = c.get("previous_kde") or kde.read_images()
+            return _readable(_plain((now.get(str(s.get("plasma"))) or {}).get("image") or ""))
+        except Exception:
+            return _readable("")
+    old = c.get("previous") or {}
+    bg = Gio.Settings.new(BG)
+    get = lambda k: old[k].strip("'") if old.get(k) else bg.get_string(k)
+    dark = "color-scheme" in _gs("list-keys", IFACE).split() and Gio.Settings.new(IFACE).get_string("color-scheme") == "prefer-dark"
+    p = _plain((get("picture-uri-dark") if dark else "") or get("picture-uri"))
+    return _readable(p, s if get("picture-options") == "spanned" else None, scr)
+
+
+def _small_own(p):
+    """A light copy for the preview, so the slider stays quick next to a big picture."""
+    from PIL import Image
+    out = os.path.join(OWN, hashlib.sha1(f"{p}{_stamp('=' + p)}".encode()).hexdigest()[:16] + "-small.jpg")
+    if not os.path.exists(out):
+        os.makedirs(OWN, exist_ok=True)
+        with Image.open(p) as im:
+            im.draft("RGB", (1280, 1280))
+            im = im.convert("RGB")
+            im.thumbnail((1920, 1280))
+            im.save(out + ".tmp.jpg", quality=90)
+        os.replace(out + ".tmp.jpg", out)
+    return out
+
+
+def _plain(uri):
+    """A picture file from what a desktop calls its wallpaper: a file, a time-based .xml or a Plasma folder."""
+    p = Gio.File.new_for_uri(uri).get_path() if uri.startswith("file:") else uri
+    if not p or p.startswith(DATA_DIR + os.sep):              # one of Dayscape's own: not what you had
+        return ""
+    if p.endswith(".xml"):
+        try:
+            with open(p, encoding="utf-8") as f:
+                m = re.search(r"<file>\s*(?:<size[^>]*>)?\s*([^<]+?)\s*<", f.read())
+            p = m[1] if m else ""
+        except (OSError, ValueError):
+            p = ""
+    elif os.path.isdir(p):
+        p = max(glob.glob(os.path.join(p, "contents", "images", "*.*")), key=os.path.getsize, default="")
+    return p
+
+
+def _readable(p, cut=None, scr=()):
+    """The picture as a file we can draw: converted if it's a kind Pillow can't read, cut out if it spans the screens."""
+    from PIL import Image, ImageOps
+    try:
+        tag = [p, os.path.getmtime(p), [[x["x"], x["y"], x["w"], x["h"]] for x in [cut, *scr]] if cut else 0]
+    except OSError:
+        tag = ["none"]
+    out = os.path.join(OWN, hashlib.sha1(json.dumps(tag).encode()).hexdigest()[:16] + ".png")
+    if os.path.exists(out):
+        return out
+    im = None
+    if tag != ["none"]:
+        try:
+            im = Image.open(p)
+            if not cut and im.format in ("JPEG", "PNG", "WEBP") and im.getexif().get(274, 1) == 1 and im.mode in ("RGB", "L"):
+                return p
+            im = ImageOps.exif_transpose(im).convert("RGB")
+        except Exception:
+            try:
+                import gi
+                gi.require_version("GdkPixbuf", "2.0")
+                from gi.repository import GdkPixbuf
+                b = GdkPixbuf.Pixbuf.new_from_file(p)
+                im = Image.frombytes("RGBA" if b.get_has_alpha() else "RGB", (b.get_width(), b.get_height()), b.get_pixels(), "raw",
+                                     "RGBA" if b.get_has_alpha() else "RGB", b.get_rowstride()).convert("RGB")
+            except Exception:
+                im = None
+    if im is None:                               # no picture at all: a plain, dark screen
+        im = Image.new("RGB", (64, 36), (24, 24, 28))
+    elif cut:
+        x0, y0 = min(x["x"] for x in scr), min(x["y"] for x in scr)
+        W, H = max(x["x"] + x["w"] for x in scr) - x0, max(x["y"] + x["h"] for x in scr) - y0
+        k = max(W / im.width, H / im.height)
+        ox, oy = (im.width * k - W) / 2 + cut["x"] - x0, (im.height * k - H) / 2 + cut["y"] - y0
+        im = im.resize((cut["w"], cut["h"]), Image.LANCZOS, box=(ox / k, oy / k, min(im.width, (ox + cut["w"]) / k), min(im.height, (oy + cut["h"]) / k)))
+    os.makedirs(OWN, exist_ok=True)
+    im.save(out + ".tmp.png", compress_level=1)
+    os.replace(out + ".tmp.png", out)
+    return out
 
 
 def timeline(c, scr, day0):
@@ -1073,6 +1182,8 @@ def scale_for(c, scr, key):
         from PIL import Image
         f = 99.0
         for s, (tid, i) in zip(scr, key):
+            if tid[0] == "=":
+                continue
             with Image.open(image(theme(tid), i)) as im:
                 W, H = im.size
             # the part of the original a screen shows: full width if the screen is wider, else full height
@@ -1109,7 +1220,7 @@ def frame_path(key, scr, f=1.0):
 
 def _stamp(tid):
     try:
-        return int(os.path.getmtime(os.path.join(THEMES, tid, "theme.json")))
+        return int(os.path.getmtime(tid[1:] if tid[0] == "=" else os.path.join(THEMES, tid, "theme.json")))
     except OSError:
         return 0
 
@@ -1146,7 +1257,7 @@ def ensure_frame(key, scr, c=None):
     p = frame_path(key, scr, f)
     if not os.path.exists(p):
         os.makedirs(RENDER, exist_ok=True)
-        q = 95 if all(is_light(t) for t, _i in key) else 98                          # near-lossless, full colour detail
+        q = 95 if all(t[0] == "=" or is_light(t) for t, _i in key) else 98                          # near-lossless, full colour detail
         render(key, scr, scale=f).save(p + ".tmp.jpg", quality=q, subsampling=0)
         os.replace(p + ".tmp.jpg", p)
     else:
@@ -1209,7 +1320,7 @@ def _gs(*a):
 def changed_since(c):
     """The pictures took a few seconds: has something else been chosen, or Dayscape turned off, in the meantime?"""
     new = load()
-    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle"))
+    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "alone", "own"))
 
 
 def show_now(c):
@@ -1232,6 +1343,10 @@ def show_now(c):
                 c["previous_kde"], c["previous_lock"] = kde.read_images(), kde.lock_image()
             except Exception:
                 pass
+        try:
+            kde.leave_alone(c, scr)
+        except Exception:
+            pass
         plan = {"segs": segs, "scr": scr, "smooth": fade(c), "at": at}
         kde.set_images(kde.files_for(plan, kde.wanted(plan, sec), c))
     else:
@@ -1300,7 +1415,7 @@ def _apply_kde(c, segs, scr, day0, progress=None):
     now = sun.now()
     shown = kde.files_for(plan, kde.wanted(plan, now.hour * 3600 + now.minute * 60 + now.second), c)
     kde.set_images(shown)                        # right away – the helper takes over from here
-    if c.get("lockscreen", True):
+    if c.get("lockscreen", True) and shown:
         kde.set_lock(next(iter(shown.values())))
     c["active"] = True
     save(c)
@@ -1403,7 +1518,8 @@ def turn_off(c=None):
     if desktop() == "kde":
         import kde
         try:
-            kde.restore(c.pop("previous_kde", None))
+            skip = {str(s["plasma"]) for s in screens() if s["name"] in (c.get("alone") or [])}      # may have a newer one by now
+            kde.restore({k: v for k, v in (c.pop("previous_kde", None) or {}).items() if k not in skip})
             lock = c.pop("previous_lock", None)
             kde.set_lock(lock.replace("file://", "") if lock else None)
             os.remove(kde.PLAN)
@@ -1421,6 +1537,7 @@ def turn_off(c=None):
     _timer(False)
     tray(False)
     _tidy(keep=set(), spare=0)
+    shutil.rmtree(OWN, ignore_errors=True)
 
 
 def _tidy(keep, spare=400_000_000):

@@ -241,4 +241,9 @@ T = {
     "Couldn't send – check your internet connection": "Kunde inte skicka – kolla internet",
     "Donate": "Donera",
     "Dayscape is free – a small gift keeps it going": "Dayscape är gratis – en liten gåva håller den igång",
+    "Leave a screen alone": "Låt en skärm vara i fred",
+    "Dayscape doesn't change the wallpaper on the screens you switch on here": "Dayscape ändrar inte bakgrunden på skärmarna du slår på här",
+    "On: this screen keeps its own wallpaper. Off: it follows the sun.": "På: skärmen behåller sin egen bakgrund. Av: den följer solen.",
+    "Choose picture…": "Välj bild…",
+    "Another picture for this screen, instead of the wallpaper you had": "En annan bild för den här skärmen, i stället för bakgrunden du hade",
 }

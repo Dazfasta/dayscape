@@ -72,7 +72,7 @@ def tick():
     try:
         files = kde.files_for(plan, kde.wanted(plan, sec), core.load())
         kde.set_images(files)
-        if plan.get("lock", True):
+        if plan.get("lock", True) and files:
             kde.set_lock(next(iter(files.values())))
     except Exception as e:
         print("dayscape:", e, file=sys.stderr)
