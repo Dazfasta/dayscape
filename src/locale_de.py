@@ -22,7 +22,6 @@ T = {
     "Theme for:": "Thema für:",
     "All screens": "Alle Bildschirme",
     "The same theme everywhere": "Überall dasselbe Thema",
-    "Turn it off any time in the menu (☰) or with Quit on the top-bar icon": "Jederzeit ausschalten im Menü (☰) oder mit Beenden am Symbol in der oberen Leiste",
     "Settings": "Einstellungen",
     "Sunrise and sunset are worked out for this place": "Sonnenauf- und -untergang werden für diesen Ort berechnet",
     "Find my location": "Meinen Standort finden",
@@ -225,4 +224,5 @@ T = {
     "Follow the sun again": "Wieder der Sonne folgen",
     "left alone": "in Ruhe",
     "Click to choose a landscape just for this screen · Right-click for more": "Klicken, um nur für diesen Bildschirm eine Landschaft zu wählen · Rechtsklick für mehr",
+    "Turns Dayscape off and brings back your old wallpaper": "Schaltet Dayscape aus und bringt deinen alten Hintergrund zurück",
 }

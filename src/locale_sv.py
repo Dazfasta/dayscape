@@ -154,7 +154,6 @@ T = {
     "Themes made for the Windows app WinDynamicDesktop": "Teman gjorda för Windows-appen WinDynamicDesktop",
     "Themes you made from your own photos": "Teman du gjort av dina egna foton",
     "Apple's wallpapers from {}": "Apples bakgrunder från {}",
-    "Turn it off any time in the menu (☰) or with Quit on the top-bar icon": "Stäng av när du vill i menyn (☰) eller med Avsluta på ikonen i systemfältet",
     "Double-click to set as wallpaper · Right-click to remove": "Dubbelklicka för att sätta som bakgrund · Högerklicka för att ta bort",
     "Wallpaper set": "Bakgrund satt",
     "Locked: day": "Låst: dag",
@@ -254,4 +253,5 @@ T = {
     "Follow the sun again": "Följ solen igen",
     "left alone": "i fred",
     "Click to choose a landscape just for this screen · Right-click for more": "Klicka för att välja landskap bara för den här skärmen · Högerklicka för mer",
+    "Turns Dayscape off and brings back your old wallpaper": "Stänger av Dayscape och ger tillbaka din gamla bakgrund",
 }

@@ -243,7 +243,6 @@ class Window(Adw.ApplicationWindow):
         add.set_menu_model(m)
         hb.pack_start(add)
         menu = Gio.Menu()
-        menu.append(_("Turn off Dayscape"), "win.off")
         menu.append(_("Feedback"), "win.report")
         if updater.DONATE_URL:
             menu.append(_("Donate"), "win.donate")
@@ -355,8 +354,11 @@ class Window(Adw.ApplicationWindow):
         sbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=28,
                        margin_start=24, margin_end=24)
         self.status_row = Adw.ActionRow(title="", subtitle="",
-                                        tooltip_text=_("Turn it off any time in the menu (☰) or with Quit on the top-bar icon"))
+                                        tooltip_text=_("Turns Dayscape off and brings back your old wallpaper"))
         self.status_row.add_prefix(Gtk.Image(icon_name="weather-clear-symbolic"))
+        self.off_btn = Gtk.Button(label=_("Turn off Dayscape"), valign=Gtk.Align.CENTER)
+        self.off_btn.connect("clicked", lambda *_a: self.on_off())
+        self.status_row.add_suffix(self.off_btn)
         sg = Adw.PreferencesGroup()
         sg.add(self.status_row)
         sbox.append(sg)
@@ -558,6 +560,7 @@ class Window(Adw.ApplicationWindow):
         self.show_target()
         self.use.set_visible(not self.c.get("active") and bool(core.theme(self.c.get("theme") or "")))
         on = self.c.get("active")
+        self.off_btn.set_visible(bool(on))
         self.status_row.set_title(_("Dayscape is on") if on else _("Dayscape is off"))
         self.status_row.set_subtitle(_("Your wallpaper follows the sun in {}").format(loc["name"]) if on
                                      else _("Pick a theme and press “Use as wallpaper”"))

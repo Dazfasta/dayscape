@@ -22,7 +22,6 @@ T = {
     "Theme for:": "Тема для:",
     "All screens": "Все экраны",
     "The same theme everywhere": "Одна тема везде",
-    "Turn it off any time in the menu (☰) or with Quit on the top-bar icon": "Выключить можно в любой момент в меню (☰) или через «Выйти» на значке в верхней панели",
     "Settings": "Настройки",
     "Sunrise and sunset are worked out for this place": "Восход и закат рассчитываются для этого места",
     "Find my location": "Найти моё местоположение",
@@ -225,4 +224,5 @@ T = {
     "Follow the sun again": "Снова следовать за солнцем",
     "left alone": "не трогать",
     "Click to choose a landscape just for this screen · Right-click for more": "Нажмите, чтобы выбрать пейзаж только для этого экрана · Правый клик — ещё",
+    "Turns Dayscape off and brings back your old wallpaper": "Выключает Dayscape и возвращает прежние обои",
 }
