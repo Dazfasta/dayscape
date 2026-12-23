@@ -650,13 +650,19 @@ extension NSScreen {
     }
 }
 
-/// macOS swaps wallpapers in a blink. So the new picture first fades in on a thin window between the wallpaper and the
-/// icons; then the real wallpaper is changed underneath and the window is gone. The graphics card does the work.
+/// macOS swaps wallpapers in a blink, and it keeps a copy (17 MB on a MacBook) of every single picture it has ever been given.
+/// So Dayscape shows its picture on a thin window between the wallpaper and the icons, where it can fade. A still window costs
+/// no power. The real wallpaper underneath, seen on the lock screen, only gets a few small pictures: always the same files.
 enum Veil {
     static var on: [String: (win: NSWindow, url: URL)] = [:]
     static let time = 0.9
     static func open(_ u: URL) -> CGImage? {
         CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) }
+    }
+    /// Screens that were moved, or are gone.
+    static func follow() {
+        let now = Dictionary(NSScreen.screens.map { ($0.key, $0.frame) }, uniquingKeysWith: { a, _ in a })
+        for (k, v) in on { if let f = now[k] { if v.win.frame != f { v.win.setFrame(f, display: true) } } else { off(k) } }
     }
     static func off(_ key: String) { on.removeValue(forKey: key)?.win.orderOut(nil) }
     static func show(_ url: URL, _ im: CGImage?, _ s: NSScreen, _ change: @escaping () -> Void) {
@@ -673,7 +679,6 @@ enum Veil {
             old?.orderOut(nil)
             guard on[key]?.win === w else { return }      // you have chosen another one meanwhile
             change()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if on[key]?.win === w { off(key) } }      // macOS needs a moment to open it
         }
         let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0; a.toValue = 1; a.duration = time; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         l.opacity = 1; l.add(a, forKey: "in")
@@ -756,6 +761,7 @@ final class Engine {
             has.append((key: s.key, frame: s.frame, theme: id))
         }
         let shares = Moon.shares(has)
+        Veil.follow()
         for s in NSScreen.screens {
             if (c.alone ?? []).contains(s.key) { giveBack(c, s); continue }
             guard let id = Self.themeID(c, s.key), let t = theme(id) else { continue }
@@ -770,10 +776,14 @@ final class Engine {
             let a = Fit.dir.appendingPathComponent(name(l.a)), b = Fit.dir.appendingPathComponent(name(l.b))
             let bare = l.step == 0 ? a : Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(l.a)-\(l.b)-\(l.step)of\(l.of)-\(tail)"), key = s.key
             let url = l.moon == 0 ? bare : bare.deletingPathExtension().appendingPathExtension("m\(l.moon).jpg")
-            shown[key] = url; parts[key] = [a, b, bare, url]
-            if have != url, Veil.on[key]?.url != url {
+            // what macOS itself gets: every fourth picture of a landscape with many, at most 1920 wide
+            let near = l.step * 2 > l.of ? l.b : l.a, few = t.count > 48 ? near / 4 * 4 : near, k = min(1, 1920 / max(1, px.width))
+            let small = CGSize(width: (px.width * k).rounded(), height: (px.height * k).rounded())
+            let base = Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(few)-lock-\(Int(small.width))x\(Int(small.height)).jpg")
+            shown[key] = url; parts[key] = [a, b, bare, url, base]
+            if Veil.on[key]?.url != url || have != base {
                 work.async { [weak self] in
-                    guard Fit.make(t.image(l.a), a, px), l.step == 0 || (Fit.make(t.image(l.b), b, px) && Fit.mix(a, b, Double(l.step) / Double(l.of), bare)), l.moon == 0 || Fit.moon(bare, l.moon, t.moon, url) else { return }
+                    guard Fit.make(t.image(l.a), a, px), l.step == 0 || (Fit.make(t.image(l.b), b, px) && Fit.mix(a, b, Double(l.step) / Double(l.of), bare)), l.moon == 0 || Fit.moon(bare, l.moon, t.moon, url), Fit.make(t.image(few), base, small) else { return }
                     let im = Veil.open(url)
                     DispatchQueue.main.async {
                         let ok = { [weak self] () -> NSScreen? in
@@ -781,9 +791,13 @@ final class Engine {
                             return NSScreen.screens.first { $0.key == key }
                         }
                         guard let s = ok() else { return }
-                        Veil.show(url, im, s) {
-                            if let s = ok() { try? NSWorkspace.shared.setDesktopImageURL(url, for: s, options: [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true]) }
+                        let set = {
+                            guard let s = ok(), NSWorkspace.shared.desktopImageURL(for: s) != base else { return }
+                            // the same name and the same date every day: then macOS uses the copy it already has
+                            try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)], ofItemAtPath: base.path)
+                            try? NSWorkspace.shared.setDesktopImageURL(base, for: s, options: [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true])
                         }
+                        if Veil.on[key]?.url == url { set() } else { Veil.show(url, im, s, set) }
                     }
                 }
             }
@@ -808,6 +822,7 @@ final class Engine {
     }
     func putBack(_ c: Config) {
         timer?.invalidate(); timer = nil; shown = [:]; parts = [:]
+        for k in Array(Veil.on.keys) { Veil.off(k) }
         for s in NSScreen.screens where !(c.alone ?? []).contains(s.key) {
             if let p = c.before[s.key], FileManager.default.fileExists(atPath: p) { try? NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: p), for: s, options: [:]) }
         }

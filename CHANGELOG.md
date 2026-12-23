@@ -1,5 +1,11 @@
 # Changelog
 
+## Next version
+
+- Mac: **no more hidden copies.** macOS keeps a copy of every picture it is given as a wallpaper, and Dayscape gave it a new one every few
+  minutes. Now it gets a few small ones that are used again, and Dayscape draws the desktop itself, in full sharpness
+- Mac: the lock screen follows the time of day with those pictures, without the moon
+
 ## 0.1.12
 
 - **The moon sits in a different place on each screen.** The same landscape on two screens or more used to show the same moon in the same
