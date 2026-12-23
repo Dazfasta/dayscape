@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import ImageIO
 
-let VERSION = "0.1.14"
+let VERSION = "0.1.15"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {

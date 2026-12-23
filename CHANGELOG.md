@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.1.15
 
 - Windows: **the lock screen shows your landscape too, from the start.** Rather not? Switch off **Lock screen too** in Settings, and what you
   had comes back – also Windows Spotlight, which used to stay off. Already switched it off yourself? Then it stays off
