@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.12.0")]
-[assembly: AssemblyFileVersion("0.1.12.0")]
+[assembly: AssemblyVersion("0.1.13.0")]
+[assembly: AssemblyFileVersion("0.1.13.0")]
 
 namespace Dayscape
 {

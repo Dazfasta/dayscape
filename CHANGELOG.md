@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.1.13
 
 - **One screen day, the other night.** Click on a screen and drag the slider: only that screen changes, and it stays there. The others go on
   as they were, also with the same landscape on both. **Automatic** lets go of just the chosen screen, and the slider remembers each one's time
