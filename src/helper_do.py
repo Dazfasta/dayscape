@@ -3,8 +3,8 @@
   mode <m>     dynamic / day / night
   refit        screens changed: make the pictures fit (only if they really changed)
   tick         Plasma: show the picture for now, print the seconds until the next one
-  today        make the rest of the day's pictures, gently, after the window has shown the first one
-import json, os, sys"""
+  today        make the rest of the day's pictures, gently, after the window has shown the first one"""
+import json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
