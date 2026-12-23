@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.10.0")]
-[assembly: AssemblyFileVersion("0.1.10.0")]
+[assembly: AssemblyVersion("0.1.11.0")]
+[assembly: AssemblyFileVersion("0.1.11.0")]
 
 namespace Dayscape
 {
@@ -88,7 +88,7 @@ namespace Dayscape
         public List<string> Light = new List<string>();              // where in the day each picture belongs, see Moments
         public bool IsLight { get { return Kind == "light"; } }
         /// <summary>One of Dayscape's own landscapes with older pictures: new ones are waiting.</summary>
-        public bool IsOld { get { return Category == "Dayscape Originals" && Edition < Gallery.Edition; } }
+        public bool IsOld { get { return Category == "Dayscape Originals" && Edition < Gallery.Edition(Name); } }
         public int Edition = 1;
         /// <summary>The name to show: a landscape that still has its older pictures says so.</summary>
         public string Title { get { return IsOld ? Name + " (old)" : Name; } }
@@ -1121,16 +1121,18 @@ namespace Dayscape
     {
         public class Item { public string Name; public int MB; public string Day, Night, Res, Own; }
         // Dayscape's own landscapes: 95 pictures each in 8K, in a zip that belongs to the release
-        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.9/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.9/themes/";
-        public const int Edition = 3;                // a higher number: those with older pictures are offered the new ones
+        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/", Raw = "https://raw.githubusercontent.com/Dazfasta/dayscape/";
+        static bool Newer(string name) { return name == "Petra" || name == "Angkor Wat"; }                 // new pictures since 0.1.9
+        public static int Edition(string name) { return Newer(name) ? 4 : 3; }                             // a higher number: those with older pictures are offered the new ones
+        static string From(string name) { return Newer(name) ? "v0.1.11/" : "v0.1.9/"; }                   // the release they are in
         static Item Mine(string name, int mb, string key)
         {
-            return new Item { Name = name, MB = mb, Res = "8K", Own = key, Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
+            return new Item { Name = name, MB = mb, Res = "8K", Own = key, Day = Raw + From(name) + "themes/" + key + "-day.jpg", Night = Raw + From(name) + "themes/" + key + "-night.jpg" };
         }
         public static readonly Item[] All =
         {
             Mine("Petra", 375, "petra"),
-            Mine("Angkor Wat", 349, "angkor-wat"),
+            Mine("Angkor Wat", 350, "angkor-wat"),
             Mine("Maja", 415, "maja"),
             Mine("Victoria Falls", 472, "victoria-falls"),
             Mine("Everbay", 315, "everbay"),
@@ -1168,7 +1170,7 @@ namespace Dayscape
         static readonly object oneThumb = new object();
         public static string Thumb(Item it)
         {
-            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + "-" + (Edition + 1) + ".jpg");
+            string dir = Path.Combine(Store.Cache, "thumbs"), out_ = Path.Combine(dir, Regex.Replace(it.Name.ToLowerInvariant(), "[^a-z0-9]+", "-") + "-" + (Edition(it.Name) + 1) + ".jpg");
             if (File.Exists(out_)) return out_;
             Directory.CreateDirectory(dir);
             lock (oneThumb)                                         // big pictures: one at a time, so it stays light
@@ -1202,7 +1204,7 @@ namespace Dayscape
             {
                 string zip = Path.Combine(tmp, "t.zip");
                 using (var w = Engine.Web())
-                using (var src = w.OpenRead(Rel + "theme-" + it.Own + ".zip"))
+                using (var src = w.OpenRead(Rel + From(it.Name) + "theme-" + it.Own + ".zip"))
                 using (var dst = File.Create(zip))
                 {
                     long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);

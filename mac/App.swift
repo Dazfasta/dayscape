@@ -314,7 +314,7 @@ struct Card: View {
             }
             .aspectRatio(16 / 9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(on ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: on ? 3 : 1))
-            .overlay { if p == nil, let l = land, let t = theme, t.edition < Landscape.edition { NewPictures(m: m, l: l) } }
+            .overlay { if p == nil, let l = land, let t = theme, t.edition < Landscape.edition(t.name) { NewPictures(m: m, l: l) } }
             .overlay(alignment: .topTrailing) {
                 if p != nil, let l = land {
                     Button { m.stop(l) } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.white, .black.opacity(0.5)) }

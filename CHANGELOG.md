@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.11
+
+- **Light in the night in Angkor Wat and Petra.** Angkor Wat's towers are lit from below in soft gold, as in real life, and you see them in
+  the water too. In Petra a faint torch burns far inside. It comes on slowly at dusk and goes out in the morning, and it is dim enough to
+  work in front of all night. Already have them? Press **New pictures** on the card; until then they are called "(old)" and work as before.
+
 ## 0.1.10
 
 - **New theme every day: a different one on each screen.** With two screens or more, every screen gets its own landscape each morning.

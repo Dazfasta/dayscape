@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import ImageIO
 
-let VERSION = "0.1.10"
+let VERSION = "0.1.11"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
@@ -224,7 +224,7 @@ struct Theme: Identifiable, Equatable {
     /// Made by Dayscape, also when it isn't in the list of this version.
     var ours: Bool { source == "originals" }
     /// The name to show: a landscape that still has its older pictures says so.
-    var title: String { ours && edition < Landscape.edition ? name + " (old)" : name }
+    var title: String { ours && edition < Landscape.edition(name) ? name + " (old)" : name }
     func image(_ i: Int) -> URL { dir.appendingPathComponent("img-\(i).jpg") }
     func small(_ i: Int) -> URL { dir.appendingPathComponent("small-\(i).jpg") }
 
@@ -421,9 +421,11 @@ enum Light {
 struct Landscape: Identifiable {
     let name: String, mb: Int, key: String
     var id: String { "dayscape-" + key }
-    static let from = "v0.1.9", edition = 3              // a higher number: those with older pictures are offered the new ones
+    private static let newer = ["Petra", "Angkor Wat"]                                              // new pictures since 0.1.9
+    static func edition(_ name: String) -> Int { newer.contains(name) ? 4 : 3 }                     // a higher number: those with older pictures are offered the new ones
+    private var from: String { Self.newer.contains(name) ? "v0.1.11" : "v0.1.9" }                   // the release they are in
     static let all = [Landscape(name: "Petra", mb: 375, key: "petra"),
-                      Landscape(name: "Angkor Wat", mb: 349, key: "angkor-wat"),
+                      Landscape(name: "Angkor Wat", mb: 350, key: "angkor-wat"),
                       Landscape(name: "Maja", mb: 415, key: "maja"),
                       Landscape(name: "Victoria Falls", mb: 472, key: "victoria-falls"),
                       Landscape(name: "Everbay", mb: 315, key: "everbay"),
@@ -434,8 +436,8 @@ struct Landscape: Identifiable {
                       Landscape(name: "Canyon", mb: 430, key: "canyon"),
                       Landscape(name: "Winter Lake", mb: 515, key: "winter-lake"),
                       Landscape(name: "Pyramids", mb: 378, key: "pyramids")]
-    var zip: URL { URL(string: "https://github.com/Dazfasta/dayscape/releases/download/\(Self.from)/theme-\(key).zip")! }
-    func thumb(_ part: String) -> URL { URL(string: "https://raw.githubusercontent.com/Dazfasta/dayscape/\(Self.from)/themes/\(key)-\(part).jpg")! }
+    var zip: URL { URL(string: "https://github.com/Dazfasta/dayscape/releases/download/\(from)/theme-\(key).zip")! }
+    func thumb(_ part: String) -> URL { URL(string: "https://raw.githubusercontent.com/Dazfasta/dayscape/\(from)/themes/\(key)-\(part).jpg")! }
 }
 
 // MARK: - what you have chosen, kept in one small file

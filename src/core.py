@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.10"
+VERSION = "0.1.11"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -549,12 +549,19 @@ def import_single(path, name=None):
 
 # ---------- gallery: fetched when you pick one ----------
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
-ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.9/"
+ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/"
 ORIGINAL_PICTURES = 95
-EDITION = 3               # a higher number: those with older pictures are offered the new ones
+EDITIONS = {"Petra": (4, "v0.1.11"), "Angkor Wat": (4, "v0.1.11")}      # new pictures since: a higher number, and the release they are in
+
+
+def edition(name):
+    """(number, release) of a landscape's newest pictures: those with a lower number are offered them."""
+    return EDITIONS.get(name, (3, "v0.1.9"))
+
+
 ORIGINALS = {   # name: (MB, key)
     "Petra": (375, "petra"),
-    "Angkor Wat": (349, "angkor-wat"),
+    "Angkor Wat": (350, "angkor-wat"),
     "Maja": (415, "maja"),
     "Victoria Falls": (472, "victoria-falls"),
     "Everbay": (315, "everbay"),
@@ -566,7 +573,7 @@ ORIGINALS = {   # name: (MB, key)
     "Winter Lake": (515, "winter-lake"),
     "Pyramids": (378, "pyramids"),
 }
-THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.9/themes/{k}-{p}.jpg" for p in ("day", "night"))
+THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/{edition(n)[1]}/themes/{k}-{p}.jpg" for p in ("day", "night"))
           for n, (_mb, k) in ORIGINALS.items()}   # small previews, shown before anything big is downloaded
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 
@@ -611,7 +618,7 @@ def card(t):
 
 def gallery_thumb(name):
     """Day on the left, night on the right – one small picture, fetched once and kept in the cache."""
-    out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + f"-{EDITION + 1}.jpg")
+    out = os.path.join(CACHE, "thumbs", re.sub(r"[^a-z0-9]+", "-", name.lower()) + f"-{edition(name)[0] + 1}.jpg")
     if os.path.exists(out):
         return out
     import io, urllib.request
@@ -640,7 +647,7 @@ def _from_dayscape(name, progress):
     tmp = tempfile.mkdtemp(prefix=".get-", dir=THEMES)          # same disk, so the move at the end is instant
     try:
         z = os.path.join(tmp, "theme.zip")
-        req = urllib.request.Request(f"{ORIGINALS_URL}theme-{key}.zip", headers={"User-Agent": f"Dayscape/{VERSION}"})
+        req = urllib.request.Request(f"{ORIGINALS_URL}{edition(name)[1]}/theme-{key}.zip", headers={"User-Agent": f"Dayscape/{VERSION}"})
         with urllib.request.urlopen(req, timeout=60) as r, open(z, "wb") as w:
             size, got = int(r.headers.get("Content-Length") or 0), 0
             total = size or mb * 1000000
@@ -691,7 +698,7 @@ def original_dir(name):
 
 def is_old(t):
     """One of Dayscape's own landscapes with older pictures: new ones are waiting."""
-    return t.get("source") == "originals" and t.get("edition", 1) < EDITION and t["name"] in ORIGINALS
+    return t.get("source") == "originals" and t.get("edition", 1) < edition(t["name"])[0] and t["name"] in ORIGINALS
 
 
 def title(t):
