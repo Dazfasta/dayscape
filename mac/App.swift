@@ -52,6 +52,7 @@ final class Model: ObservableObject {
     func blend(_ t: Theme, _ sec: Double) -> (a: Int, b: Int, f: Double, long: Double) { t.blend(moments(t), sec, config.slow) }
     /// The moon as it is at that time of day, 0 when there is none to see.
     func moon(_ t: Theme, _ sec: Double, on key: String) -> Int { t.moon.isEmpty || !config.moon(on: key) ? 0 : Moon.share(Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon), part(key)) }
+    func moon(_ t: Theme, _ h: Held, on key: String) -> Int { t.moon.isEmpty || !config.moon(on: key) ? 0 : Moon.share(h.moon ?? 0, part(key)) }
     /// Which part of the moon's way is this screen's, when others show the same landscape?
     private func part(_ key: String) -> (k: Int, of: Int)? {
         guard mons.count > 1 else { return nil }
@@ -102,7 +103,7 @@ final class Model: ObservableObject {
     func stopHere() {
         stopPlay()
         guard config.on, let t = shown, chosen(t.id) else { return }
-        config.held = (config.held ?? [:]).merging([spot: Held(theme: t.id, pic: t.light ? Theme.pick(moments(t), at).pic : { $0.f < 0.5 ? $0.a : $0.b }(blend(t, at)))]) { $1 }
+        config.held = (config.held ?? [:]).merging([spot: Held(theme: t.id, pic: t.light ? Theme.pick(moments(t), at).pic : { $0.f < 0.5 ? $0.a : $0.b }(blend(t, at)), moon: t.moon.isEmpty ? nil : Moon.code(Calendar.current.startOfDay(for: Date()), at, place.lat, place.lon))]) { $1 }
         engine.update()
     }
     /// This screen keeps its own wallpaper – or follows the sun again, remembering what it shows now for later.
@@ -408,8 +409,11 @@ struct Stage: View {
         if (m.config.alone ?? []).contains(s.key) {
             if let n = NSScreen.screens.first(where: { $0.key == s.key }), let u = NSWorkspace.shared.desktopImageURL(for: n) { Pic(url: u, side: side) } else { Color(white: 0.12) }
         } else if let t = m.theme(on: s.key) {
-            if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side) }
-            else { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, m.at, on: s.key)) }
+            if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side, moon: m.moon(t, h, on: s.key)) }
+            else {                                         // the line is the chosen screen's: the others stay as they are now
+                let at = m.config.on && !m.config.same && m.mons.count > 1 && s.key != m.screen && !m.playing ? Model.nowSeconds() : m.at
+                let q = m.blend(t, at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, at, on: s.key))
+            }
         }
     }
     var body: some View {
@@ -746,6 +750,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--browse") { browse(); return }
         if a.contains("--veil") { veil(); return }
         if a.contains("--lights") { lights(); return }
+        if a.contains("--split") { split(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }
         #endif
         let app = NSApplication.shared, d = Delegate()

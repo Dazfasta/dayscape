@@ -642,12 +642,14 @@ class Window(Adw.ApplicationWindow):
             row.set_active(on)
             if b:
                 b.set_visible(on)
+        self.split()
         self.select_card()
         self.fill_strip()
         locked = self.c.get("mode", "dynamic") != "dynamic" or self.locked_here()
         self.now_btn.set_tooltip_text(_("Back to now – the wallpaper follows the sun again") if locked
                                       else _("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."))
-        if self.c.get("mode") == "at":
+        stopped = self.stopped_at()
+        if stopped is not None:
             self.follow = False
         self.segs = core.timeline(self.c, self.scr, day0)
         self.frames.clear()
@@ -657,9 +659,9 @@ class Window(Adw.ApplicationWindow):
             self.show_at(self.scale.get_value())
         elif self.follow:
             self.go_now()
-        elif self.c.get("mode") == "at":
+        elif stopped is not None:
             self._setting = True
-            self.scale.set_value(self.c.get("at", 43200))
+            self.scale.set_value(stopped)
             self._setting = False
             self.show_at(self.scale.get_value())
         else:
@@ -725,7 +727,8 @@ class Window(Adw.ApplicationWindow):
         if not key or not getattr(self, "strip_btns", None):
             return
         tid = self.current_for_target()
-        cur = next((i % core.MOON for t_, i in key if t_ == tid), None)
+        mine = key[self.target:self.target + 1] if self.each_alone() else ()      # two screens can show the same landscape at different times
+        cur = next((i % core.MOON for t_, i in (*mine, *key) if t_ == tid), None)
         if cur is not None and core.is_light(tid):            # ring the nearest of the few that are shown
             loc, day0 = self.c["location"], sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
             at = {i: s for s, i in core.moments(tuple(core.theme(tid)["entries"]), day0, loc["lat"], loc["lon"])}
@@ -1038,7 +1041,15 @@ class Window(Adw.ApplicationWindow):
         lk = core.locked_key(self.c, segs[0][1])
         if lk:
             return lk, None, 0
-        return core.blend(segs, sec, core.fade(self.c))
+        a, b, f = core.blend(segs, sec, core.fade(self.c))
+        if self.each_alone() and not self.follow:            # the slider is the chosen screen's: the others stay as they are now
+            n = sun.now()
+            a0, b0, f0 = core.blend(segs, n.hour * 3600 + n.minute * 60 + n.second, core.fade(self.c))
+            rest = b0 if b0 is not None and f0 > 0.5 else a0
+            a, b = (k and tuple(k[i] if i == self.target else rest[i] for i in range(len(rest))) for k in (a, b))
+            if a == b:
+                b, f = None, 0
+        return a, b, f
 
     def show_at(self, sec):
         a, b, f = self.blend_at(sec)
@@ -1058,7 +1069,7 @@ class Window(Adw.ApplicationWindow):
         if getattr(self, "_stop_timer", None):
             mode = "dynamic"                                 # still dragging: say what the light is like there
         elif mode == "dynamic" and self.locked_here():
-            mood = _("Locked picture")
+            mood = _("Locked picture") if self.stopped_at() is None else _("Stopped here")
         if mode != "dynamic":
             mood = {"day": _("Locked: day"), "night": _("Locked: night"), "at": _("Stopped here")}.get(mode, _("Locked picture"))
         if self.playing:
@@ -1092,12 +1103,45 @@ class Window(Adw.ApplicationWindow):
         self.show_at(self.scale.get_value())
         return False
 
+    def each_alone(self):
+        """Is the slider for one screen only?"""
+        return not self.c.get("same", True) and len(self.scr) > 1
+
+    def stopped_at(self):
+        """The time the chosen screen (or all of them) was stopped at, None when it follows the sun."""
+        if self.c.get("mode") == "at":
+            return self.c.get("at", 43200)
+        if not self.each_alone() or self.c.get("mode", "dynamic") != "dynamic":
+            return None
+        k = (self.c.get("locks") or {}).get(self.scr[self.target]["name"]) or []
+        return k[2] if len(k) > 2 and k[0] == self.current_for_target() else None
+
+    def split(self):
+        """Every screen was stopped at one time, but now they are chosen one by one: each gets a stop of its own."""
+        if self.c.get("mode") != "at" or not self.each_alone():
+            return
+        sec = self.c.get("at", 43200)
+        day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        a, b, f = core.blend(core.timeline(self.c, self.scr, day0), sec, core.fade(self.c))
+        if a is None:
+            return
+        locks = self.c["locks"] = dict(self.c.get("locks") or {})
+        for x, (tid, i) in zip(self.scr, b if b is not None and f > 0.5 else a):
+            if tid[0] != "=" and (locks.get(x["name"]) or [None])[0] != tid:
+                locks[x["name"]] = [tid, i, sec]
+        self.c["mode"] = "dynamic"
+
+    def join(self, name):
+        """All screens the same again: they stop where this one is stopped, or follow the sun like it."""
+        k = (self.c.get("locks") or {}).get(name) or []
+        self.c["locks"] = {x["name"]: k for x in self.scr} if len(k) == 2 else {}
+        if len(k) > 2 and self.c.get("mode", "dynamic") == "dynamic":
+            self.c["mode"], self.c["at"] = "at", k[2]
+
     def let_go(self):
-        """Dragging always moves the picture: a locked picture (or day/night) is released first.
-        Another screen's lock stays, unless every screen is locked – then nothing could move."""
+        """Dragging always moves the picture: a locked picture (or day/night) is released first. Another screen's stays."""
         locks = self.c.get("locks") or {}
-        names = [s["name"] for s in self.scr]
-        free = names if all(n in locks for n in names) else self.target_screens()
+        free = self.target_screens()
         held = [n for n in free if n in locks]
         if not held and self.c.get("mode", "dynamic") in ("dynamic", "at"):
             return
@@ -1128,6 +1172,15 @@ class Window(Adw.ApplicationWindow):
         if self.follow or not self.c.get("active"):    # off: dragging only looks, it changes nothing
             return False
         sec = int(self.scale.get_value())
+        if self.each_alone():                          # just this screen; the others go on as they are
+            a, b, f = self.blend_at(sec)
+            if a is None or a[self.target][0][0] == "=":
+                return False
+            tid, i = (b if b is not None and f > 0.5 else a)[self.target]
+            self.c.setdefault("locks", {})[self.scr[self.target]["name"]] = [tid, i, sec]
+            self.c["mode"] = "dynamic"
+            self.changed()
+            return False
         if self.c.get("mode") == "at" and abs(self.c.get("at", -1) - sec) < 60:
             return False
         self.c["mode"], self.c["at"] = "at", sec
@@ -1226,7 +1279,15 @@ class Window(Adw.ApplicationWindow):
             self.show_target()
             self.select_card()
             self.fill_strip()
-            self.show_at(self.scale.get_value())
+            stopped = self.stopped_at()
+            if stopped is None:
+                self.go_now()
+            else:                                         # the slider goes to where this screen was stopped
+                self.follow = False
+                self._setting = True
+                self.scale.set_value(stopped)
+                self._setting = False
+                self.show_at(stopped)
 
     def show_target(self):
         same = self.c.get("same", True) or len(self.scr) < 2
@@ -1269,7 +1330,10 @@ class Window(Adw.ApplicationWindow):
         """This screen's landscape on all of them."""
         shown = dict(zip([s["name"] for s in self.scr], core.daily_themes(self.c, self.scr))) if self.c.get("shuffle") else {}
         tid = shown[name] if name in shown else self.c.get("theme") if self.c.get("same", True) else self.c["screens"].get(name) or self.c.get("theme")
+        if not self.c.get("same", True):
+            self.join(name)
         self.c["theme"], self.c["same"], self.c["shuffle"] = tid, True, False
+        self.c["screens"] = {}                            # clicking on a screen later must not bring back what it had before
         self.changed()
 
     def moon_here(self, name, on):
@@ -1322,6 +1386,8 @@ class Window(Adw.ApplicationWindow):
                 self.c["screens"] = dict(zip([s["name"] for s in self.scr], core.daily_themes(self.c, self.scr)))
                 self.c["shuffle"] = False
             self.c["screens"][name] = child.tid
+            (self.c.get("locks") or {}).pop(name, None)
+            self.follow = True
             self.c["alone"] = [n for n in self.c.get("alone") or [] if n != name]     # you just chose one for it
         self.changed()
 
@@ -1330,6 +1396,8 @@ class Window(Adw.ApplicationWindow):
             return
         if key == "moon":
             self.c["moonless"] = []                       # the switch is for every screen
+        if key == "same" and val and self.each_alone():
+            self.join(self.scr[self.target]["name"])
         self.c[key] = val
         if key == "same" and not val:
             for s in self.scr:                            # start every screen from the current theme

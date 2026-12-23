@@ -33,7 +33,7 @@ Everything is worked out on your own computer.
 - **Smooth like a Mac.** The light changes slowly – fades of up to an hour, not a sudden switch.
 - **Follows *your* sun.** Sunrise and sunset for your city, anywhere in the world. In winter the summer pictures rest; at midsummer the night ones do.
 - **Every screen, exactly.** Each monitor gets a picture made for its exact size and shape – ultrawide, portrait, HiDPI, mixed sizes. Plug in a new screen and the wallpaper fits it a moment later.
-- **One theme per screen** – or the same everywhere. Your real monitor names, not "left" and "right".
+- **One theme per screen, and one time** – click a screen and drag: day on one, night on the other. Or the same everywhere. Your real monitor names, not "left" and "right".
 - **Leave a screen alone:** want Dayscape on your second screen only? The others keep their own wallpaper.
 - **Dayscape's own landscapes in 8K** – twelve of them, where the light changes all day and the moon comes up at night.
 - **Bring your own:** `.heic` from a Mac, `.ddw` themes for WinDynamicDesktop, photos of one place at different times – or **one photo, made dynamic**: Dayscape paints dawn, golden hour, dusk and night onto it.

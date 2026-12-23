@@ -1127,7 +1127,7 @@ def timeline(c, scr, day0):
     if not all(ts):
         return []
     times = _sun_times(day0, loc)
-    locks = c.get("locks") or {}                 # screen -> [theme, picture]: that screen keeps one picture
+    locks = c.get("locks") or {}                 # screen -> [theme, picture(, second it was stopped at)]: that screen keeps one picture
     held = [locks.get(s["name"]) if (locks.get(s["name"]) or [None])[0] == t["id"] else None for s, t in zip(scr, ts)]
     share = moon_shares(c, scr, ts, held)
     segs = []
@@ -1137,8 +1137,8 @@ def timeline(c, scr, day0):
         # one and the same night on both sides of midnight: before noon the end is yesterday's, after noon the start is tomorrow's
         sky = when + timedelta(days=1 if late and m < 600 else -1 if not late and m >= 1320 else 0)
         extra = moon_code(sky, loc["lat"], loc["lon"]) if any(share) else 0
-        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times) + (MOON * moon_share(extra, *m) if m else 0))
-                    for t, h, m in zip(ts, held, share))
+        key = tuple((t["id"], (h[1] if moon_on(c, s["name"]) else h[1] % MOON) if h else pick(t, when, loc, times) + (MOON * moon_share(extra, *m) if m else 0))
+                    for s, t, h, m in zip(scr, ts, held, share))
         if not segs or segs[-1][1] != key:
             segs.append((m * 60, key))
     # a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour

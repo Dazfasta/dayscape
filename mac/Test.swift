@@ -212,4 +212,30 @@ func lights() {
     func go(_ k: Int) { guard k < steps.count else { return }; DispatchQueue.main.asyncAfter(deadline: .now() + steps[k].0) { steps[k].1(); go(k + 1) } }
     go(0); app.run()
 }
+/// One screen day and the other night: what the choices become, and the window's own pictures of it. Never touches the wallpaper.  --split
+func split() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    let m = Model(), ok = { (b: Bool, t: String) in print(b ? "OK   " : "FEL  ", t) }
+    let k = { (n: String, x: Double) in Mon(key: n, name: n, frame: CGRect(x: x, y: 0, width: 2560, height: 1440), builtin: false) }
+    m.mons = [k("A", 0), k("B", 2560)]; m.config.on = true; m.config.same = true; m.config.screens = [:]; m.config.held = nil; m.config.theme = m.themes.first { !$0.moon.isEmpty }?.id; m.preview = m.config.theme
+    func shot(_ n: String, _ then: @escaping () -> Void) {
+        let w = makeWindow(m); w.setContentSize(NSSize(width: 820, height: 560)); w.setFrameOrigin(NSPoint(x: -4000, y: -4000)); w.orderBack(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            let v = w.contentView!.superview!, r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+            try! r.representation(using: .png, properties: [:])!.write(to: Store.dir.appendingPathComponent(n + ".png")); w.close(); then()
+        }
+    }
+    m.choose("A"); m.at = 12 * 3600; m.stopHere(); let a = m.config.held?["A"]
+    ok(a != nil && m.config.held?["B"] == nil, "A stannar på dag, B följer solen")
+    shot("dag") {
+        m.choose("B"); m.at = 23 * 3600; m.stopHere(); let b = m.config.held?["B"]
+        ok(m.config.held?["A"] == a && b != nil && b!.pic != a!.pic, "B natt, A orörd: \(a!.pic) och \(b!.pic)")
+        ok(b?.moon == Moon.code(Calendar.current.startOfDay(for: Date()), 23 * 3600, m.place.lat, m.place.lon), "månen följer med: \(b?.moon ?? -1)")
+        shot("dagnatt") {
+            m.choose("A"); ok(abs(m.at - 12 * 3600) < 1800, "reglaget går tillbaka till A:s tid"); m.automatic(); ok(m.config.held?["A"] == nil && m.config.held?["B"] == b, "Automatiskt släpper bara A")
+            m.sameEverywhere("B"); ok(m.config.same && m.config.held?["*"] == b, "samma på alla: båda natt"); exit(0)
+        }
+    }
+    app.run()
+}
 #endif

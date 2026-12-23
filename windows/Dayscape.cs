@@ -1973,20 +1973,30 @@ namespace Dayscape
             win.Activate();
         }
 
-        /// <summary>The picture for a non-dynamic mode: "day", "night" or "pic:N" (one picture kept all day).</summary>
+        /// <summary>The picture for a non-dynamic mode: "day", "night" or "pic:N" (one picture kept all day). "pic:N@M" = stopped with the slider
+        /// at minute M; the number then has that night's moon in it, before it is shared between screens.</summary>
         public static int Fixed(Theme t, string mode)
         {
             int d, n; t.DayNight(out d, out n);
-            if (mode.StartsWith("pic:")) { int k; if (int.TryParse(mode.Substring(4), out k) && k >= 0 && k < t.Count) return k; return d; }
+            if (mode.StartsWith("pic:")) { int k; if (int.TryParse(mode.Substring(4).Split('@')[0], out k) && k >= 0 && k % 1000 < t.Count) return t.Moon != null ? k : k % 1000; return d; }
             return mode == "night" ? n : d;
         }
 
+        /// <summary>The minute the slider was stopped at, -1 when it wasn't.</summary>
+        public static int StoppedAt(string mode) { int m, i = mode.IndexOf('@'); return i > 0 && mode.StartsWith("pic:") && int.TryParse(mode.Substring(i + 1), out m) ? m : -1; }
+
         /// <summary>Keep one picture of a theme all day (turns Dayscape on with that theme if needed).</summary>
-        public void Keep(Theme t, int pic, string on = null)
+        public void Keep(Theme t, int pic, string on = null, int minute = -1)
         {
-            if (on != null) { UseOn(on, t, "|pic:" + pic); return; }
+            string how = "pic:" + pic + (minute >= 0 ? "@" + minute : "");
+            if (on != null)
+            {
+                string m = Store.Str(C, "mode", "dynamic");
+                if (m == "day" || m == "night") C["mode"] = "dynamic";
+                UseOn(on, t, "|" + how); return;
+            }
             if (!On || CurrentTheme() == null || CurrentTheme().Id != t.Id) Use(t);
-            SetMode("pic:" + pic);
+            SetMode(how);
         }
 
         public void SetMode(string m)
@@ -2063,8 +2073,9 @@ namespace Dayscape
         /// <summary>A kept picture on this screen (or on all of them) is let go: it follows the sun again.</summary>
         public void Release(string id)
         {
-            object v;
-            if (id == null || !Own().TryGetValue(id, out v)) { SetMode("dynamic"); return; }
+            object v; string all = Store.Str(C, "mode", "dynamic");
+            if (id == null || all == "day" || all == "night") { SetMode("dynamic"); if (id == null) return; }
+            if (!Own().TryGetValue(id, out v)) { string how; if (all.StartsWith("pic:")) UseOn(id, ThemeOn(id, out how)); return; }      // the others stay stopped
             Own()[id] = Convert.ToString(v).Split('|')[0];
             Store.Save(C); shownKey = null; Refresh();
         }
@@ -2235,7 +2246,7 @@ namespace Dayscape
             var jobs = new List<Job>();
             string mode;
             var there = Wall.Screens(); var shares = new Dictionary<string, int[]>();
-            if (there.Count > 1) shares = Moon.Shares(there.Where(x => !alone.Contains(x.Key) && MoonOn(x.Key)).Select(x => { string how; var th = ThemeOn(x.Key, out how); return Tuple.Create(x.Key, x.Value, th.Moon != null && th.IsLight && how == "dynamic" ? th.Id : null); }).Where(x => x.Item3 != null));
+            if (there.Count > 1) shares = Moon.Shares(there.Where(x => !alone.Contains(x.Key) && MoonOn(x.Key)).Select(x => { string how; var th = ThemeOn(x.Key, out how); return Tuple.Create(x.Key, x.Value, th.Moon != null && th.IsLight && (how == "dynamic" || Fixed(th, how) >= 1000) ? th.Id : null); }).Where(x => x.Item3 != null));
             if (!Differ && Moonless().Count == 0 && shares.Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
             else
                 foreach (var sc in there.OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
@@ -2881,6 +2892,7 @@ namespace Dayscape
         Theme selected;
         Plan selPlan;
         bool following = true;
+        readonly System.Windows.Forms.Timer rest = new System.Windows.Forms.Timer { Interval = 700 };      // the slider has been still for a moment
         System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 30000 };
         Dictionary<string, Image> smalls = new Dictionary<string, Image>();
 
@@ -2933,11 +2945,18 @@ namespace Dayscape
             tip.SetToolTip(preview, T.R("Your desktop at the time below") + (Screen.AllScreens.Length > 1 ? "\n" + T.R("Click to choose a landscape just for this screen · Right-click for more") : ""));
 
             now.Text = T.R("Automatic"); now.Fit();
-            now.Click += (s, a_) => { StopPlay(false); following = true; UpdatePreview(); };
+            now.Click += (s, a_) =>
+            {
+                StopPlay(false); rest.Stop(); following = true;
+                string how; en.ThemeOn(on, out how);
+                if (en.On && how != "dynamic") { en.Release(on); Sync(); } else UpdatePreview();
+            };
             tip.SetToolTip(now, T.R("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."));
             slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.SmallChange = 15; slider.LargeChange = 60;
-            slider.Scroll += (s, a_) => { StopPlay(false); following = false; UpdatePreview(); };
-            tip.SetToolTip(slider, T.R("Drag to see the day – your wallpaper isn't changed"));
+            slider.Scroll += (s, a_) => { StopPlay(false); following = false; UpdatePreview(); rest.Stop(); rest.Start(); };
+            rest.Tick += (s, a_) => { rest.Stop(); StopHere(); };
+            Disposed += (s, a_) => rest.Dispose();
+            tip.SetToolTip(slider, T.R("Drag to see the whole day. The wallpaper stays where you let go"));
             sunLbl.AutoSize = true; sunLbl.ForeColor = Fluent.Sub;
             tip.SetToolTip(sunLbl, T.R("Sunrise and sunset where you are"));
 
@@ -2967,6 +2986,7 @@ namespace Dayscape
             FillCards();
             ready = true;
             Sync();
+            LookThere();
         }
 
         /// <summary>Everything placed by hand from the window size – the same on any screen and any scaling.</summary>
@@ -3120,20 +3140,49 @@ namespace Dayscape
         }
         string ScreenName(string id) { var m = preview.Mons.FirstOrDefault(x => x.Id == id); return m == null ? "" : m.Name; }
 
+        /// <summary>You let go of the slider: the wallpaper stays there, on the chosen screen or on all of them, until you press Automatic.</summary>
+        void StopHere()
+        {
+            string how; var cur = en.ThemeOn(on, out how);
+            if (!en.On || following || playing != null || selected == null || selPlan == null || cur == null || cur.Id != selected.Id || (on != null && en.Alone().Contains(on))) return;
+            int a, b; double f, x, y;
+            selPlan.At(slider.Value * 60, en.Cap(), out a, out b, out f, out x, out y);
+            en.Keep(selected, b >= 0 && f > 0.5 ? b : a, on, slider.Value);
+            Sync();
+        }
+
+        /// <summary>The slider goes to where this screen was stopped, or to now.</summary>
+        void LookThere()
+        {
+            string how; var cur = en.ThemeOn(on, out how);
+            int m = en.On && cur != null && selected != null && cur.Id == selected.Id ? Engine.StoppedAt(how) : -1;
+            following = m < 0;
+            if (m >= 0) slider.Value = m;
+            UpdatePreview();
+        }
+
         void ChooseScreen(string id)
         {
-            StopPlay(false);
+            StopPlay(false); rest.Stop();
             on = id == on && !en.Differ ? null : id;             // once more: all of them again
             string mode; var t = en.ThemeOn(on, out mode);
             Sync();
             if (t != null && en.On) Select(t);
+            LookThere();
         }
 
         void ScreenMenu(Preview.Mon m, Point at)
         {
             var cm = new ContextMenuStrip();
             cm.Items.Add(string.Format(T.R("Choose a landscape for {0}"), m.Name), null, (s, a) => { if (on != m.Id) ChooseScreen(m.Id); });
-            if (!m.Alone) cm.Items.Add(T.R("Same on all screens"), null, (s, a) => { string mode; var t = en.On ? en.ThemeOn(m.Id, out mode) : selected; if (t == null) return; on = null; en.Use(t); following = true; Select(t); Sync(); });
+            if (!m.Alone) cm.Items.Add(T.R("Same on all screens"), null, (s, a) =>
+            {
+                string mode = "dynamic"; var t = en.On ? en.ThemeOn(m.Id, out mode) : selected;
+                if (t == null) return;
+                on = null; en.Use(t);
+                if (mode.StartsWith("pic:")) en.SetMode(mode);          // stopped: then they all are
+                Select(t); Sync(); LookThere();
+            });
             cm.Items.Add(new ToolStripSeparator());
             cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
             bool moon = en.MoonOn(m.Id);
@@ -3228,14 +3277,14 @@ namespace Dayscape
                 string mode = "dynamic"; var t = on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out mode) ?? selected;
                 int[] part; shares.TryGetValue(m.Id, out part);
                 Func<int, int> sky = i => en.MoonOn(m.Id) ? Moon.Share(i, part) : i % 1000;            // without the moon: the plain pictures
-                if (on == null || on == m.Id || t == selected) { Put(m, selected.SmallAt(sky(a)), b >= 0 ? selected.SmallAt(sky(b)) : null, f); continue; }
+                if (on == null || on == m.Id || !en.On) { Put(m, selected.SmallAt(sky(a)), b >= 0 ? selected.SmallAt(sky(b)) : null, f); continue; }
                 int a2, b2 = -1; double f2 = 0, x, y;
-                if (mode != "dynamic" && following && playing == null) a2 = Engine.Fixed(t, mode);
+                if (mode != "dynamic" && playing == null) a2 = Engine.Fixed(t, mode);
                 else
                 {
                     Plan p;
                     if (!others.TryGetValue(t.Id, out p) || !p.Fits(DateTime.Today)) others[t.Id] = p = en.PlanFor(t, DateTime.Today);
-                    p.At(sec, en.Cap(), out a2, out b2, out f2, out x, out y);
+                    p.At(playing != null ? sec : DateTime.Now.TimeOfDay.TotalSeconds, en.Cap(), out a2, out b2, out f2, out x, out y);
                 }
                 Put(m, t.SmallAt(sky(a2)), b2 >= 0 ? t.SmallAt(sky(b2)) : null, f2);
             }
@@ -3276,7 +3325,7 @@ namespace Dayscape
             bool keptHere = en.On && cur != null && cur.Id == selected.Id && mode.StartsWith("pic:");
             foreach (Thumb th in strip.Controls)
             {
-                int keptPic = keptHere ? Engine.Fixed(selected, mode) : -1;
+                int keptPic = keptHere ? Engine.Fixed(selected, mode) % 1000 : -1;
                 bool c = keptHere && live ? th.Index == keptPic : th.Tag is int && (int)th.Tag == curSeg;
                 bool k = keptHere && th.Index == keptPic;
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }

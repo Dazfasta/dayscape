@@ -458,7 +458,7 @@ struct Landscape: Identifiable {
 
 // MARK: - what you have chosen, kept in one small file
 struct Place: Codable, Equatable { var name: String, lat: Double, lon: Double }
-struct Held: Codable, Equatable { var theme: String, pic: Int }
+struct Held: Codable, Equatable { var theme: String, pic: Int, moon: Int? = nil }      // the moon of that moment, before it is shared between screens
 struct Config: Codable {
     var on = false
     var theme: String?                    // every screen …
@@ -757,7 +757,7 @@ final class Engine {
         }
         var has: [(key: String, frame: CGRect, theme: String)] = []
         for s in NSScreen.screens where !(c.alone ?? []).contains(s.key) && c.moon(on: s.key) {
-            guard let id = Self.themeID(c, s.key), let t = theme(id), !t.moon.isEmpty, (c.held ?? [:])[c.same ? "*" : s.key]?.theme != id else { continue }
+            guard let id = Self.themeID(c, s.key), let t = theme(id), !t.moon.isEmpty, { $0 == nil || $0!.theme != id || $0!.moon != nil }((c.held ?? [:])[c.same ? "*" : s.key]) else { continue }
             has.append((key: s.key, frame: s.frame, theme: id))
         }
         let shares = Moon.shares(has)
@@ -766,7 +766,7 @@ final class Engine {
             if (c.alone ?? []).contains(s.key) { giveBack(c, s); continue }
             guard let id = Self.themeID(c, s.key), let t = theme(id) else { continue }
             let hit: (look: Look, left: Double)
-            if let h = (c.held ?? [:])[c.same ? "*" : s.key], h.theme == id, (0..<t.count).contains(h.pic) { hit = (Look(a: h.pic, b: h.pic, step: 0, of: 1), 3600) }
+            if let h = (c.held ?? [:])[c.same ? "*" : s.key], h.theme == id, (0..<t.count).contains(h.pic) { var l = Look(a: h.pic, b: h.pic, step: 0, of: 1); if c.moon(on: s.key), !t.moon.isEmpty { l.moon = Moon.share(h.moon ?? 0, shares[s.key]) }; hit = (l, 3600) }
             else { let moon = c.moon(on: s.key), part = shares[s.key], k = id + (moon ? "" : " -") + (part.map { " \($0.k)/\($0.of)" } ?? ""); hit = cache[k] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { moon ? Moon.share(Moon.code(day0, $0, place.lat, place.lon), part) : 0 }; cache[k] = hit }
             let have = NSWorkspace.shared.desktopImageURL(for: s)
             if let h = have, before[s.key] == nil, !h.path.hasPrefix(Store.dir.path) { before[s.key] = h.path }
