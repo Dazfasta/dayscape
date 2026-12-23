@@ -33,9 +33,15 @@ extension Model {
     // another landscape every day: the same one all day, the next one tomorrow
     func today(_ d: Int) {
         guard config.shuffle == true, !themes.isEmpty else { return }
-        let ids = themes.map { $0.id }.sorted(); var pick = ids[d % ids.count]
-        if pick == config.theme, ids.count > 1 { pick = ids[(d + 1) % ids.count] }
-        var c = config; c.day = d; c.theme = pick; c.same = true; c.screens = [:]; c.held = nil; config = c; preview = pick
+        let ids = themes.map { $0.id }.sorted(); var d0 = d
+        if ids[d % ids.count] == config.theme { d0 += 1 }
+        var c = config; c.day = d; c.theme = ids[d0 % ids.count]; c.same = true; c.screens = [:]; c.held = nil
+        let all = mons.sorted { a, b in (a.frame.origin == .zero ? 0 : 1, a.key) < (b.frame.origin == .zero ? 0 : 1, b.key) }.map { $0.key }     // the main one first
+        if config.oneForAll != true, all.count > 1 {                    // each screen its own, as far apart in the list as they can be
+            let step = max(1, ids.count / all.count); c.same = false
+            for (i, k) in all.enumerated() { c.screens[k] = ids[(d0 + i * step) % ids.count] }
+        }
+        config = c; preview = Engine.themeID(c, screen)
     }
     /// For one screen (you right-clicked it), or for all of them (the switch in Settings).
     func showMoon(_ on: Bool, on key: String? = nil) {
@@ -44,6 +50,7 @@ extension Model {
         let none = key == nil ? !on : off.count == mons.count          // hidden on every screen = switched off
         config.noMoon = none ? true : nil; config.moonless = none || off.isEmpty ? nil : off; engine.update()
     }
+    func each(_ on: Bool) { config.oneForAll = on ? nil : true; shuffle(true) }
     func shuffle(_ on: Bool) { stopPlay(); config.day = nil; config.shuffle = on ? true : nil; engine.update(); if on { at = Model.nowSeconds() } }
 
     // dark at night, light by day
@@ -321,6 +328,7 @@ struct Settings: View {
                     Line(T.r("The real moon"), T.r("In your landscape when it is up where you live, with tonight's shape")) { flag(m.config.noMoon != true) { m.showMoon($0) } }
                         .help(T.r("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.") + "\n" + T.r("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
                     Line(T.r("New landscape every day"), T.r("Picks one of yours each morning")) { flag(m.config.shuffle == true) { m.shuffle($0) } }
+                    if m.config.shuffle == true, m.mons.count > 1 { Line(T.r("Different on each screen"), T.r("Off: the same one on all screens")) { flag(m.config.oneForAll != true) { m.each($0) } } }
                     Line(T.r("Picture size"), T.r("Same as your screens is sharpest and lightest")) {
                         choice(m.config.size ?? 0, [(0, T.r("Same as my screens")), (1080, "1080p"), (1440, "1440p"), (2160, "4K"), (2880, "5K"), (-1, T.r("As big as they come"))]) { m.config.size = $0 == 0 ? nil : $0; m.engine.update() }
                     }

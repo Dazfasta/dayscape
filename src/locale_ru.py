@@ -35,6 +35,8 @@ T = {
     "A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays.": "Маленький значок для быстрой смены обоев. «Выйти» там закрывает значок, обои остаются.",
     "New theme every day": "Новая тема каждый день",
     "Picks one of your themes each morning": "Каждое утро выбирает одну из ваших тем",
+    "Different on each screen": "На каждом экране своя",
+    "Off: the same one on all screens": "Выкл.: одна и та же на всех экранах",
     "Each day another of your themes – the same one all day": "Каждый день другая из ваших тем – одна и та же весь день",
     "Dark style at night": "Тёмный стиль ночью",
     "Apps turn dark at sunset and light at sunrise": "Приложения темнеют на закате и светлеют на рассвете",

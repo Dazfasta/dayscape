@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10
+
+- **New theme every day: a different one on each screen.** With two screens or more, every screen gets its own landscape each morning.
+  Want the same one everywhere? Switch off **Different on each screen** under it in the settings.
+- Linux: choosing a landscape yourself now also shows in the settings that the daily pick is off.
+
 ## 0.1.9
 
 - **Two new landscapes: Petra and Angkor Wat.** The Treasury between dark cliffs, and the temple that mirrors itself in the water. In

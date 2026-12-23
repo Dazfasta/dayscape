@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import ImageIO
 
-let VERSION = "0.1.9"
+let VERSION = "0.1.10"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
@@ -453,6 +453,7 @@ struct Config: Codable {
     // everything below may be missing in the file from an older version
     var fade: Int?                        // seconds one picture takes to turn into the next (nothing = an hour)
     var shuffle: Bool?, day: Int?         // another landscape every day, and the day the last one was picked
+    var oneForAll: Bool?                  // … the same one on every screen (nothing = one of its own for each)
     var size: Int?                        // height of the pictures made (nothing = the screen's own, -1 = as big as they come)
     var dark: Bool?, wasDark: Bool?       // the Mac turns dark at sunset
     var style: String?, language: String?, hideIcon: Bool?, noMoon: Bool?

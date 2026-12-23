@@ -50,6 +50,8 @@ T = {
     "Pick one photo – Dayscape paints the rest of the day": "Välj ett foto – Dayscape målar resten av dygnet",
     "Pick photos of one place at different times": "Välj foton av ett ställe vid olika tider",
     "Picks one of your themes each morning": "Väljer ett av dina teman varje morgon",
+    "Different on each screen": "Olika på varje skärm",
+    "Off: the same one on all screens": "Av: samma på alla skärmar",
     "Picks the GNOME accent colour closest to the picture shown": "Väljer GNOME-accentfärgen som liknar bilden mest",
     "Preparing your pictures…": "Förbereder dina bilder…",
     "Remove “{}”": "Ta bort ”{}”",

@@ -67,6 +67,7 @@ final class Model: ObservableObject {
     func sameEverywhere(_ key: String) {
         stopPlay()
         config.theme = Engine.themeID(config, key) ?? preview; config.held = config.held?[config.same ? "*" : key].map { ["*": $0] }
+        if config.shuffle == true { config.oneForAll = true }           // tomorrow's too
         config.same = true; config.screens = [:]; preview = config.theme; engine.update(); lookThere()
     }
     /// The slider where this screen is: now, or where it was stopped.

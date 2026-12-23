@@ -35,6 +35,8 @@ T = {
     "A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays.": "Une petite icône pour changer vite de fond d'écran. Quitter là ferme l'icône, le fond d'écran reste.",
     "New theme every day": "Un nouveau thème chaque jour",
     "Picks one of your themes each morning": "Choisit un de tes thèmes chaque matin",
+    "Different on each screen": "Un thème différent sur chaque écran",
+    "Off: the same one on all screens": "Désactivé : le même sur tous les écrans",
     "Each day another of your themes – the same one all day": "Chaque jour un autre de tes thèmes – le même toute la journée",
     "Dark style at night": "Style sombre la nuit",
     "Apps turn dark at sunset and light at sunrise": "Les apps passent en sombre au coucher du soleil et en clair au lever",

@@ -874,6 +874,24 @@ let TEXTS = #"""
 "Каждое утро выбирает один из ваших",
 "Väljer ett av dina varje morgon"
 ],
+"Different on each screen": [
+"Auf jedem Bildschirm ein anderes",
+"Uno distinto en cada pantalla",
+"Un thème différent sur chaque écran",
+"Inny na każdym ekranie",
+"Um diferente em cada tela",
+"На каждом экране своя",
+"Olika på varje skärm"
+],
+"Off: the same one on all screens": [
+"Aus: dasselbe auf allen Bildschirmen",
+"Desactivado: el mismo en todas las pantallas",
+"Désactivé : le même sur tous les écrans",
+"Wyłączone: ten sam na wszystkich ekranach",
+"Desligado: o mesmo em todas as telas",
+"Выкл.: одна и та же на всех экранах",
+"Av: samma på alla skärmar"
+],
 "Picture size": [
 "Bildgröße",
 "Tamaño de imagen",

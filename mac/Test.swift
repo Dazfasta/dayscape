@@ -28,6 +28,15 @@ func selftest() {
         }
     }
     let m = Model(); m.config.on = true; m.message = ""
+    let two = { (n: String, x: Double) in Mon(key: n, name: n, frame: CGRect(x: x, y: 0, width: 1470, height: 956), builtin: false) }, real = m.mons      // another landscape every day, on one screen and on two
+    let count = Set(m.themes.map { $0.id }).count; var was: String?
+    for each in [true, false] {
+        m.config.shuffle = true; m.config.oneForAll = each ? nil : true; m.mons = [two("B", 1470), two("A", 0)]; var good = count > 1, seen = Set<String>()
+        for d in 740_000..<(740_000 + count) { m.today(d); let a = Engine.themeID(m.config, "A")!, b = Engine.themeID(m.config, "B")!; good = good && (a != b) == each && a != was; was = a; seen.insert(b) }
+        print(good && seen.count > 1 ? "OK  " : "FEL ", "nytt varje dag, olika per skärm: \(each), \(seen.count) av \(count)")
+        if each { m.use(m.themes[0].id); print(m.config.shuffle == nil ? "OK  " : "FEL ", "eget val stänger av") }
+    }
+    m.config.shuffle = true; m.config.oneForAll = nil; _ = real
     let sheets: [(String, AnyView)] = [("installningar", AnyView(Settings(m: m))), ("feedback", AnyView(Feedback(m: m))), ("egnabilder", AnyView(OwnSheet(m: m, start: (CommandLine.arguments.dropFirst(3)).map { OwnPic(url: URL(fileURLWithPath: $0)) })))]
     func sheet(_ k: Int) {
         guard k < sheets.count else { return next(0) }

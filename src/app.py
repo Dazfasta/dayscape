@@ -443,7 +443,7 @@ class Window(Adw.ApplicationWindow):
         g.add(self.loc_row)
 
         def switch(key, title, sub, tip):
-            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen", "moon"))))
+            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen", "moon", "each"))))
             r.set_tooltip_text(tip)
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
@@ -460,8 +460,11 @@ class Window(Adw.ApplicationWindow):
                                _("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.") + "\n" + _("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
         switch("tray", _("Icon in the top bar"), _("Right-click it for Day, Night or Dynamic"),
                _("A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays."))
-        switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
-               _("Each day another of your themes – the same one all day"))
+        self.daily_row = switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
+                                _("Each day another of your themes – the same one all day"))
+        self.each_row = switch("each", _("Different on each screen"), _("Off: the same one on all screens"),
+                               _("Off: the same one on all screens"))
+        self.sync_daily()
         if core.desktop() == "kde":
             switch("lockscreen", _("Lock screen too"), _("The lock screen shows the same picture"),
                    _("Plasma's lock screen follows the sun with your desktop"))
@@ -627,6 +630,7 @@ class Window(Adw.ApplicationWindow):
             if s is not None:
                 self.scale.add_mark(s, Gtk.PositionType.BOTTOM, f"{label} {hm(s)}")
         self.show_target()
+        self.sync_daily()
         self.use.set_visible(not self.c.get("active") and bool(core.theme(self.c.get("theme") or "")))
         on = self.c.get("active")
         self.off_btn.set_visible(bool(on))
@@ -918,11 +922,21 @@ class Window(Adw.ApplicationWindow):
                 self.changed()
         threading.Thread(target=work, daemon=True).start()
 
+    def sync_daily(self):
+        """The two switches for a new theme every day follow what you chose elsewhere."""
+        self._setting = True
+        self.daily_row.set_active(bool(self.c.get("shuffle")))
+        self._setting = False
+        self.each_row.set_visible(len(self.scr) > 1 and bool(self.c.get("shuffle")))
+
     def current_for_target(self):
-        if self.c.get("same", True) or len(self.scr) < 2:
-            return core.daily_theme(self.c)
-        if self.scr[self.target]["name"] in (self.c.get("alone") or []):
+        same = self.c.get("same", True) or len(self.scr) < 2
+        if not same and self.scr[self.target]["name"] in (self.c.get("alone") or []):
             return ""
+        if self.c.get("shuffle"):
+            return core.daily_themes(self.c, self.scr)[self.target if self.target < len(self.scr) else 0]
+        if same:
+            return self.c.get("theme")
         return self.c["screens"].get(self.scr[self.target]["name"]) or self.c.get("theme")
 
     def select_card(self):
@@ -1253,7 +1267,8 @@ class Window(Adw.ApplicationWindow):
 
     def same_everywhere(self, name):
         """This screen's landscape on all of them."""
-        tid = self.c.get("theme") if self.c.get("same", True) else self.c["screens"].get(name) or self.c.get("theme")
+        shown = dict(zip([s["name"] for s in self.scr], core.daily_themes(self.c, self.scr))) if self.c.get("shuffle") else {}
+        tid = shown[name] if name in shown else self.c.get("theme") if self.c.get("same", True) else self.c["screens"].get(name) or self.c.get("theme")
         self.c["theme"], self.c["same"], self.c["shuffle"] = tid, True, False
         self.changed()
 
@@ -1303,14 +1318,17 @@ class Window(Adw.ApplicationWindow):
             self.c["shuffle"] = False                     # choosing one yourself beats the daily pick
         else:
             name = self.scr[self.target]["name"]
+            if self.c.get("shuffle"):                     # the others keep what they show today
+                self.c["screens"] = dict(zip([s["name"] for s in self.scr], core.daily_themes(self.c, self.scr)))
+                self.c["shuffle"] = False
             self.c["screens"][name] = child.tid
             self.c["alone"] = [n for n in self.c.get("alone") or [] if n != name]     # you just chose one for it
         self.changed()
 
     def set_opt(self, key, val):
+        if key in ("moon", "shuffle") and getattr(self, "_setting", False):       # the switch only follows what you chose elsewhere
+            return
         if key == "moon":
-            if getattr(self, "_setting", False):          # the switch only follows what you chose for a screen
-                return
             self.c["moonless"] = []                       # the switch is for every screen
         self.c[key] = val
         if key == "same" and not val:

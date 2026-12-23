@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.9"
+VERSION = "0.1.10"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -966,10 +966,21 @@ def daily_theme(c):
     return ts[sun.now().date().toordinal() % len(ts)]
 
 
+def daily_themes(c, scr):
+    """The daily pick for each screen: different ones, as far apart in your list as they can be – or the same one on all."""
+    ts = [t["id"] for t in themes()]
+    if not ts or not c.get("each", True):
+        return [daily_theme(c)] * len(scr)
+    day, step = sun.now().date().toordinal(), max(1, len(ts) // max(1, len(scr)))
+    return [ts[(day + i * step) % len(ts)] for i in range(len(scr))]
+
+
 def screen_themes(c, scr):
     """Theme id per screen, in screen order."""
-    if c.get("same", True) or len(scr) < 2:
-        ts = [daily_theme(c)] * len(scr)
+    if c.get("shuffle"):
+        ts = daily_themes(c, scr)
+    elif c.get("same", True) or len(scr) < 2:
+        ts = [c.get("theme")] * len(scr)
     else:
         ts = [c["screens"].get(s["name"]) or c.get("theme") for s in scr]
     alone = c.get("alone") or []
@@ -1396,7 +1407,7 @@ def _gs(*a):
 def changed_since(c):
     """The pictures took a few seconds: has something else been chosen, or Dayscape turned off, in the meantime?"""
     new = load()
-    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "alone", "own", "moon", "moonless"))
+    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "each", "alone", "own", "moon", "moonless"))
 
 
 def show_now(c):

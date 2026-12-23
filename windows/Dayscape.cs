@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.9.0")]
-[assembly: AssemblyFileVersion("0.1.9.0")]
+[assembly: AssemblyVersion("0.1.10.0")]
+[assembly: AssemblyFileVersion("0.1.10.0")]
 
 namespace Dayscape
 {
@@ -1748,7 +1748,7 @@ namespace Dayscape
             if (scroll >= 0) win.BeginInvoke((Action)(() => win.OpenSettings(scroll)));
         }
 
-        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" ? "True" : "False") == "True"; }
+        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" || k == "each" ? "True" : "False") == "True"; }
 
         /// <summary>A setting was changed: save it and let it show at once.</summary>
         public void SetOpt(string k, object v)
@@ -1760,6 +1760,7 @@ namespace Dayscape
             if (k == "accent") Accent(On && Opt(k));
             if (k == "lockscreen" && !Opt(k)) GiveBackLock();
             if (k == "shuffle" && Opt(k) && Store.Str(C, "mode", "dynamic").StartsWith("pic:")) C["mode"] = "dynamic";
+            if (k == "shuffle" && Opt(k)) C.Remove("screens");        // it picks for every screen, until you choose one yourself
             Store.Save(C);
             shownKey = null; night = null;
             Refresh();
@@ -1872,6 +1873,29 @@ namespace Dayscape
             if (all.Count == 0) return id;
             dailyFor = DateTime.Today;
             return daily = all[(int)(DateTime.Today.Ticks / TimeSpan.TicksPerDay % all.Count)].Id;
+        }
+
+        /// <summary>Does every screen get its own daily pick?</summary>
+        public bool Each { get { return Opt("shuffle") && Opt("each") && Screen.AllScreens.Length > 1; } }
+
+        /// <summary>Do the screens show different landscapes?</summary>
+        public bool Differ { get { return Own().Count > 0 || Each; } }
+
+        Dictionary<string, Theme> dailyOn; DateTime dailyOnFor;
+        /// <summary>Today's pick for this screen: as far from the others in your list as it can be. The main screen has the usual one.</summary>
+        Theme DailyOn(string id)
+        {
+            if (dailyOn == null || dailyOnFor != DateTime.Today)
+            {
+                var all = Store.AllThemes();
+                var sc = Wall.Screens().OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1).Select(x => x.Key).ToList();
+                if (all.Count == 0 || sc.Count == 0) return null;
+                long day = DateTime.Today.Ticks / TimeSpan.TicksPerDay; int step = Math.Max(1, all.Count / sc.Count);
+                dailyOnFor = DateTime.Today;
+                dailyOn = sc.Select((x, i) => new { x, i }).ToDictionary(p => p.x, p => all[(int)((day + p.i * step) % all.Count)]);
+            }
+            Theme t;
+            return dailyOn.TryGetValue(id, out t) ? t : null;
         }
 
         void Later() { ui.Post(_ => { settle.Stop(); settle.Start(); }, null); }
@@ -2002,7 +2026,7 @@ namespace Dayscape
         {
             mode = Store.Str(C, "mode", "dynamic");
             object v;
-            if (id == null || !Own().TryGetValue(id, out v)) return CurrentTheme();
+            if (id == null || !Own().TryGetValue(id, out v)) return (id != null && Each ? DailyOn(id) : null) ?? CurrentTheme();
             var part = Convert.ToString(v).Split('|');
             Theme t;
             if (!known.TryGetValue(part[0], out t)) known[part[0]] = t = Store.AllThemes().FirstOrDefault(x => x.Id == part[0]);
@@ -2168,7 +2192,7 @@ namespace Dayscape
 
         public void Refresh()
         {
-            theme = null; plan = null; daily = null;
+            theme = null; plan = null; daily = null; dailyOn = null;
             known.Clear(); plans.Clear();
             hurry = true;
             Tick();
@@ -2187,7 +2211,7 @@ namespace Dayscape
             Sky(now);
             var jobs = new List<Job>();
             string mode;
-            if (Own().Count == 0 && Moonless().Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
+            if (!Differ && Moonless().Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
             else
                 foreach (var sc in Wall.Screens().OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
                 {
@@ -3061,7 +3085,7 @@ namespace Dayscape
             if (now_.Count == 0) now_ = Screen.AllScreens.Select(x => new KeyValuePair<string, Rectangle>(x.DeviceName, x.Bounds)).ToList();
             if (on != null && now_.All(x => x.Key != on)) on = null;
             if (now_.Count < 2) on = null;
-            else if (on == null && en.On && en.Own().Count > 0) on = (now_.Where(x => x.Value.X == 0 && x.Value.Y == 0).Concat(now_)).First().Key;      // they differ: you see one of them
+            else if (on == null && en.On && en.Differ) on = (now_.Where(x => x.Value.X == 0 && x.Value.Y == 0).Concat(now_)).First().Key;      // they differ: you see one of them
             var had = preview.Mons;
             preview.Mons = now_.Select((x, i) => { var old = had.FirstOrDefault(m => m.Id == x.Key) ?? new Preview.Mon { Id = x.Key }; old.Real = x.Value; old.Name = string.Format(T.R("Screen {0}"), i + 1); old.Alone = alone.Contains(x.Key); return old; }).ToList();
             preview.Chosen = on;
@@ -3072,7 +3096,7 @@ namespace Dayscape
         void ChooseScreen(string id)
         {
             StopPlay(false);
-            on = id == on && en.Own().Count == 0 ? null : id;             // once more: all of them again
+            on = id == on && !en.Differ ? null : id;             // once more: all of them again
             string mode; var t = en.ThemeOn(on, out mode);
             Sync();
             if (t != null && en.On) Select(t);
@@ -3557,12 +3581,27 @@ namespace Dayscape
             return r;
         }
 
-        void Switch(string key, string title, string sub, string more = null)
+        FRow Switch(string key, string title, string sub, string more = null)
         {
             var t = new FToggle { Checked = en.Opt(key) };
             var r = Row(title, sub, t, more ?? sub);
             r.Click += (s, a) => t.Checked = !t.Checked;
             t.CheckedChanged += (s, a) => en.SetOpt(key, t.Checked);
+            return r;
+        }
+
+        /// <summary>'r' is only there while the switch 'on' is on: the rows below move up or down.</summary>
+        void Under(FRow on, FRow r)
+        {
+            var t = (FToggle)on.Ctl;
+            if (!t.Checked) { r.Visible = false; y -= 66; }
+            t.CheckedChanged += (s, a) =>
+            {
+                box.SuspendLayout();
+                foreach (Control c in box.Controls) if (c != r && c.Top >= r.Top + (t.Checked ? 0 : 1)) c.Top += t.Checked ? 66 : -66;
+                r.Visible = t.Checked;
+                box.ResumeLayout();
+            };
         }
 
         FCombo Choice(string title, string sub, string help, string[] items, int sel, Action<int> done)
@@ -3603,7 +3642,8 @@ namespace Dayscape
             string atext = T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun");
             Row(T.R("Start with Windows"), atext, auto, atext).Click += (s, a) => auto.Checked = !auto.Checked;
             auto.CheckedChanged += (s, a) => Store.Autostart = auto.Checked;
-            Switch("shuffle", T.R("New theme every day"), T.R("Picks one of your themes each morning"));
+            var daily = Switch("shuffle", T.R("New theme every day"), T.R("Picks one of your themes each morning"));
+            if (Screen.AllScreens.Length > 1) Under(daily, Switch("each", T.R("Different on each screen"), T.R("Off: the same one on all screens")));
             Switch("lockscreen", T.R("Lock screen too"), T.R("The lock screen shows the same picture"));
             Switch("dark_night", T.R("Dark style at night"), T.R("Apps turn dark at sunset and light at sunrise"));
             var sizes = new[] { "screen", "1080", "1440", "2160", "2880", "max" };
