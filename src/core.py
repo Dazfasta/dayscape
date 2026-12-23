@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.11"
+VERSION = "0.1.12"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -1104,6 +1104,22 @@ def set_moon(c, name, on, names):
     c["moonless"] = sorted(off) if c["moon"] else []
 
 
+def moon_share(code, k, of):
+    """The same landscape on several screens: each moon keeps to its own part of the way across the sky, number k from the left,
+    so it doesn't look like one picture copied."""
+    if of < 2 or code % 5 == 0:
+        return code
+    step = 5 * 42 * 24 * 6 * 5                               # where 'how far along its way' starts in the number
+    return code % step + step * (10 * k // (of - 1) + code // step * 4 // 14)
+
+
+def moon_shares(c, scr, ts, held):
+    """(number from the left, how many) of the screens that show the same landscape with a moon, per screen."""
+    has = [t["id"] if t.get("moon") and not h and moon_on(c, s["name"]) else None for s, t, h in zip(scr, ts, held)]
+    order = sorted(range(len(scr)), key=lambda i: (scr[i]["x"], scr[i]["y"]))
+    return [([j for j in order if has[j] == t].index(i), has.count(t)) if t else None for i, t in enumerate(has)]
+
+
 def timeline(c, scr, day0):
     """Today's pictures as [(start_second, key)], key = ((theme, index) per screen)."""
     loc = c["location"]
@@ -1113,15 +1129,16 @@ def timeline(c, scr, day0):
     times = _sun_times(day0, loc)
     locks = c.get("locks") or {}                 # screen -> [theme, picture]: that screen keeps one picture
     held = [locks.get(s["name"]) if (locks.get(s["name"]) or [None])[0] == t["id"] else None for s, t in zip(scr, ts)]
+    share = moon_shares(c, scr, ts, held)
     segs = []
     late = (sun.now() - day0).total_seconds() >= 43200
     for m in range(0, 24 * 60, 2):
         when = day0 + timedelta(minutes=m)
         # one and the same night on both sides of midnight: before noon the end is yesterday's, after noon the start is tomorrow's
         sky = when + timedelta(days=1 if late and m < 600 else -1 if not late and m >= 1320 else 0)
-        extra = MOON * moon_code(sky, loc["lat"], loc["lon"]) if any(t.get("moon") and moon_on(c, s["name"]) for s, t in zip(scr, ts)) else 0
-        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times) + (extra if t.get("moon") and moon_on(c, s["name"]) else 0))
-                    for s, t, h in zip(scr, ts, held))
+        extra = moon_code(sky, loc["lat"], loc["lon"]) if any(share) else 0
+        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times) + (MOON * moon_share(extra, *m) if m else 0))
+                    for t, h, m in zip(ts, held, share))
         if not segs or segs[-1][1] != key:
             segs.append((m * 60, key))
     # a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour

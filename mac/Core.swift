@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import ImageIO
 
-let VERSION = "0.1.11"
+let VERSION = "0.1.12"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
@@ -120,6 +120,22 @@ enum Moon {
         return q + 9 * ((q > 0 ? n : 0) + turn * dark)
     }
     private static let turn = 42 * 24, look = 42 * 24 * 10 * 5      // where 'how much darker' and 'how far along' start in the code
+    /// The same landscape on several screens: each moon keeps to its own part of the way across the sky, so it doesn't look like one picture copied.
+    /// 'part' = number from the left, how many.
+    static func share(_ code: Int, _ part: (k: Int, of: Int)?) -> Int {
+        guard let p = part, p.of > 1, code % 9 > 0 else { return code }
+        let step = 9 * look, way = code / step
+        return code % step + step * (10 * p.k / (p.of - 1) + way * 4 / 14)
+    }
+    /// The parts of the screens that show the same landscape with a moon. 'has' = screen, where it is, landscape.
+    static func shares(_ has: [(key: String, frame: CGRect, theme: String)]) -> [String: (k: Int, of: Int)] {
+        var all: [String: (k: Int, of: Int)] = [:]
+        for (_, g) in Dictionary(grouping: has, by: { $0.theme }) where g.count > 1 {
+            let row = g.sorted { $0.frame.minX != $1.frame.minX ? $0.frame.minX < $1.frame.minX : $0.frame.maxY > $1.frame.maxY }
+            for (i, s) in row.enumerated() { all[s.key] = (k: i, of: row.count) }
+        }
+        return all
+    }
     static func isDay(_ code: Int) -> Bool { code / 9 / turn % 10 == 9 }
     static func isRed(_ code: Int) -> Bool { code / 9 % 42 > 40 && !isDay(code) }
     /// Its size compared with the place made for it.
@@ -733,12 +749,18 @@ final class Engine {
             night(down)
             for x in [rise, set] { if let x = x, x > sec { next = min(next, x - sec) } }
         }
+        var has: [(key: String, frame: CGRect, theme: String)] = []
+        for s in NSScreen.screens where !(c.alone ?? []).contains(s.key) && c.moon(on: s.key) {
+            guard let id = Self.themeID(c, s.key), let t = theme(id), !t.moon.isEmpty, (c.held ?? [:])[c.same ? "*" : s.key]?.theme != id else { continue }
+            has.append((key: s.key, frame: s.frame, theme: id))
+        }
+        let shares = Moon.shares(has)
         for s in NSScreen.screens {
             if (c.alone ?? []).contains(s.key) { giveBack(c, s); continue }
             guard let id = Self.themeID(c, s.key), let t = theme(id) else { continue }
             let hit: (look: Look, left: Double)
             if let h = (c.held ?? [:])[c.same ? "*" : s.key], h.theme == id, (0..<t.count).contains(h.pic) { hit = (Look(a: h.pic, b: h.pic, step: 0, of: 1), 3600) }
-            else { let moon = c.moon(on: s.key), k = id + (moon ? "" : " -"); hit = cache[k] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { moon ? Moon.code(day0, $0, place.lat, place.lon) : 0 }; cache[k] = hit }
+            else { let moon = c.moon(on: s.key), part = shares[s.key], k = id + (moon ? "" : " -") + (part.map { " \($0.k)/\($0.of)" } ?? ""); hit = cache[k] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { moon ? Moon.share(Moon.code(day0, $0, place.lat, place.lon), part) : 0 }; cache[k] = hit }
             let have = NSWorkspace.shared.desktopImageURL(for: s)
             if let h = have, before[s.key] == nil, !h.path.hasPrefix(Store.dir.path) { before[s.key] = h.path }
             var px = s.convertRectToBacking(NSRect(origin: .zero, size: s.frame.size)).size

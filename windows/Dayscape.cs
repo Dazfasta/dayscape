@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.11.0")]
-[assembly: AssemblyFileVersion("0.1.11.0")]
+[assembly: AssemblyVersion("0.1.12.0")]
+[assembly: AssemblyFileVersion("0.1.12.0")]
 
 namespace Dayscape
 {
@@ -878,6 +878,27 @@ namespace Dayscape
             int q = l > 0 ? Near(4 * Ease(-.5, 7, alt) * (.15 + .85 * night)) : 0;
             int dark = Near(4 * night * (1 - q / 4.0 * Math.Pow(l / 40.0, .6)));
             return q + 5 * ((q > 0 ? n + 42 * (t + 24 * 6 * extra) : 0) + 42 * 24 * dark);
+        }
+
+        /// <summary>The same landscape on several screens: each moon keeps to its own part of the way across the sky, so it doesn't look like
+        /// one picture copied. Takes the picture's number and { number from the left, how many }.</summary>
+        public static int Share(int pic, int[] s)
+        {
+            const int step = 5 * 42 * 24 * 6 * 5;                     // where 'how far along its way' starts in the number
+            int c = pic / 1000;
+            if (pic < 1000 || s == null || s[1] < 2 || c % 5 == 0) return pic;
+            return pic % 1000 + 1000 * (c % step + step * (10 * s[0] / (s[1] - 1) + c / step * 4 / 14));
+        }
+        /// <summary>{ number from the left, how many } of the screens that show the same landscape with a moon. 'has' = screen, where it is, landscape.</summary>
+        public static Dictionary<string, int[]> Shares(IEnumerable<Tuple<string, Rectangle, string>> has)
+        {
+            var all = new Dictionary<string, int[]>();
+            foreach (var g in has.GroupBy(x => x.Item3))
+            {
+                var row = g.OrderBy(x => x.Item2.X).ThenBy(x => x.Item2.Y).ToList();
+                if (row.Count > 1) for (int i = 0; i < row.Count; i++) all[row[i].Item1] = new[] { i, row.Count };
+            }
+            return all;
         }
 
         /// <summary>No moonlight: darker, but not the lamps.</summary>
@@ -2213,14 +2234,17 @@ namespace Dayscape
             Sky(now);
             var jobs = new List<Job>();
             string mode;
-            if (!Differ && Moonless().Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
+            var there = Wall.Screens(); var shares = new Dictionary<string, int[]>();
+            if (there.Count > 1) shares = Moon.Shares(there.Where(x => !alone.Contains(x.Key) && MoonOn(x.Key)).Select(x => { string how; var th = ThemeOn(x.Key, out how); return Tuple.Create(x.Key, x.Value, th.Moon != null && th.IsLight && how == "dynamic" ? th.Id : null); }).Where(x => x.Item3 != null));
+            if (!Differ && Moonless().Count == 0 && shares.Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
             else
-                foreach (var sc in Wall.Screens().OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
+                foreach (var sc in there.OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
                 {
                     if (alone.Contains(sc.Key)) continue;
                     var th = ThemeOn(sc.Key, out mode);
-                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode && x.Moon == MoonOn(sc.Key));
-                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, Moon = MoonOn(sc.Key), On = new List<string>() });
+                    int[] part; shares.TryGetValue(sc.Key, out part);
+                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode && x.Moon == MoonOn(sc.Key) && x.Part == null && part == null);
+                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, Moon = MoonOn(sc.Key), Part = part, On = new List<string>() });
                     same.On.Add(sc.Key);
                 }
             double wait = 86400 - sec + 5;                            // midnight: a new day, new times
@@ -2231,6 +2255,7 @@ namespace Dayscape
                 else if (!plans.TryGetValue(x.T.Id, out p)) plans[x.T.Id] = p = PlanFor(x.T, now.Date);
                 wait = Math.Min(wait, Moment(x, p, sec));
                 if (!x.Moon) { x.A %= 1000; if (x.B >= 0) x.B %= 1000; if (x.B == x.A) x.B = -1; }
+                else if (x.Part != null) { x.A = Moon.Share(x.A, x.Part); if (x.B >= 0) x.B = Moon.Share(x.B, x.Part); if (x.B == x.A) x.B = -1; }
             }
             hurry = false;
             if (Opt("dark_night")) foreach (int e in new[] { plan.Rise, plan.Set }) if (e > sec - 60 && e + 90 - sec < wait) wait = Math.Max(5, e + 90 - sec);
@@ -2242,7 +2267,7 @@ namespace Dayscape
         bool hurry;                               // you just chose something: one whole picture at once, the exact mix a few seconds later
 
         /// <summary>One wallpaper to make, and the screens it is for (null = all).</summary>
-        class Job { public Theme T; public string Mode; public bool Moon; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
+        class Job { public Theme T; public string Mode; public bool Moon; public int[] Part; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
 
         /// <summary>Works out the picture for right now. Returns the seconds until the next change.</summary>
         double Moment(Job x, Plan p, double sec)
@@ -3189,6 +3214,8 @@ namespace Dayscape
         /// <summary>Every screen as it will look at this time.</summary>
         void PutAll(double sec, int a, int b, double f)
         {
+            string how;
+            var shares = Moon.Shares(preview.Mons.Where(m => !m.Alone && en.MoonOn(m.Id)).Select(m => Tuple.Create(m.Id, m.Real, (on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out how) ?? selected).Id)));
             foreach (var m in preview.Mons)
             {
                 if (m.Alone)
@@ -3199,8 +3226,9 @@ namespace Dayscape
                 }
                 m.Own = null;
                 string mode = "dynamic"; var t = on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out mode) ?? selected;
-                int bare = en.MoonOn(m.Id) ? int.MaxValue : 1000;            // without the moon: the plain pictures
-                if (on == null || on == m.Id || t == selected) { Put(m, selected.SmallAt(a % bare), b >= 0 ? selected.SmallAt(b % bare) : null, f); continue; }
+                int[] part; shares.TryGetValue(m.Id, out part);
+                Func<int, int> sky = i => en.MoonOn(m.Id) ? Moon.Share(i, part) : i % 1000;            // without the moon: the plain pictures
+                if (on == null || on == m.Id || t == selected) { Put(m, selected.SmallAt(sky(a)), b >= 0 ? selected.SmallAt(sky(b)) : null, f); continue; }
                 int a2, b2 = -1; double f2 = 0, x, y;
                 if (mode != "dynamic" && following && playing == null) a2 = Engine.Fixed(t, mode);
                 else
@@ -3209,7 +3237,7 @@ namespace Dayscape
                     if (!others.TryGetValue(t.Id, out p) || !p.Fits(DateTime.Today)) others[t.Id] = p = en.PlanFor(t, DateTime.Today);
                     p.At(sec, en.Cap(), out a2, out b2, out f2, out x, out y);
                 }
-                Put(m, t.SmallAt(a2 % bare), b2 >= 0 ? t.SmallAt(b2 % bare) : null, f2);
+                Put(m, t.SmallAt(sky(a2)), b2 >= 0 ? t.SmallAt(sky(b2)) : null, f2);
             }
         }
 

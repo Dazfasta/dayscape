@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12
+
+- **The moon sits in a different place on each screen.** The same landscape on two screens or more used to show the same moon in the same
+  spot, like one picture copied. Now each screen has its own part of the sky: further left on the left screen, further right on the right
+  one, with the glints in the water below it. The phase and the size are the same. Hide it on a screen with a right-click, as before.
+
 ## 0.1.11
 
 - **Light in the night in Angkor Wat and Petra.** Angkor Wat's towers are lit from below in soft gold, as in real life, and you see them in

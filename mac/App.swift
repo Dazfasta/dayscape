@@ -51,7 +51,14 @@ final class Model: ObservableObject {
     }
     func blend(_ t: Theme, _ sec: Double) -> (a: Int, b: Int, f: Double, long: Double) { t.blend(moments(t), sec, config.slow) }
     /// The moon as it is at that time of day, 0 when there is none to see.
-    func moon(_ t: Theme, _ sec: Double, on key: String) -> Int { t.moon.isEmpty || !config.moon(on: key) ? 0 : Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon) }
+    func moon(_ t: Theme, _ sec: Double, on key: String) -> Int { t.moon.isEmpty || !config.moon(on: key) ? 0 : Moon.share(Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon), part(key)) }
+    /// Which part of the moon's way is this screen's, when others show the same landscape?
+    private func part(_ key: String) -> (k: Int, of: Int)? {
+        guard mons.count > 1 else { return nil }
+        var has: [(key: String, frame: CGRect, theme: String)] = []
+        for s in mons where !(config.alone ?? []).contains(s.key) && config.moon(on: s.key) { if let t = theme(on: s.key), !t.moon.isEmpty { has.append((key: s.key, frame: s.frame, theme: t.id)) } }
+        return Moon.shares(has)[key]
+    }
     // MARK: your screens
     func theme(on key: String) -> Theme? {
         if config.same || key == screen || !config.on { return shown }
