@@ -245,9 +245,9 @@ struct MoonView: View {
     var body: some View {
         GeometryReader { g in
             if Moon.dark(code) > 0 { Color(red: 0.02, green: 0.03, blue: 0.09).opacity(0.0375 * Double(Moon.dark(code))) }
-            if code % 9 > 0, let p = Moon.spot(place, g.size), let i = Moon.image(code) {
-                let w = Moon.water(code, place, g.size)
-                Path { q in for s in w.shapes { q.addLines(s); q.closeSubpath() } }.fill(Color(red: 236 / 255, green: 238 / 255, blue: 232 / 255).opacity(w.strength))
+            if code % 9 > 0, let p = Moon.spot(place, g.size, code), let i = Moon.image(code) {
+                let w = Moon.water(code, place, g.size), s = Moon.shine(code)
+                Path { q in for l in w.shapes { q.addLines(l); q.closeSubpath() } }.fill(Color(red: s[0], green: s[1], blue: s[2]).opacity(w.strength))
                 Image(decorative: i, scale: 1).resizable().interpolation(.high).frame(width: 12 * p.r, height: 12 * p.r).position(x: p.x, y: p.y)
             }
         }

@@ -319,7 +319,7 @@ struct Settings: View {
                         choice(m.config.fade ?? 3600, [(3600, T.r("Slow (1 hour)")), (1200, T.r("Medium (20 min)")), (0, T.r("Quick"))]) { m.config.fade = $0 == 3600 ? nil : $0; m.engine.update() }
                     }
                     Line(T.r("The real moon"), T.r("In your landscape when it is up where you live, with tonight's shape")) { flag(m.config.noMoon != true) { m.showMoon($0) } }
-                        .help(T.r("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
+                        .help(T.r("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.") + "\n" + T.r("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
                     Line(T.r("New landscape every day"), T.r("Picks one of yours each morning")) { flag(m.config.shuffle == true) { m.shuffle($0) } }
                     Line(T.r("Picture size"), T.r("Same as your screens is sharpest and lightest")) {
                         choice(m.config.size ?? 0, [(0, T.r("Same as my screens")), (1080, "1080p"), (1440, "1440p"), (2160, "4K"), (2880, "5K"), (-1, T.r("As big as they come"))]) { m.config.size = $0 == 0 ? nil : $0; m.engine.update() }

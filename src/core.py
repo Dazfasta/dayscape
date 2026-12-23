@@ -102,7 +102,12 @@ def theme(tid):
 # A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up where you live: bright at night,
 # pale in the daytime. "water": [[x, y, half width], …] are the glints it makes, and a night without a moon is a little darker.
 # All that rides along in the picture's number:
-# number + MOON * (strength 0–4 + 5 * (lit part 0–40 + 41 * (tilt / 5° + 72 * (how much darker 0–4, or 5 = in the daytime))))
+# number + MOON * (strength 0–4 + 5 * (lit part 0–40, or 41 = a blood moon, + 42 * (tilt / 15° + 24 * (how much darker 0–4, or 5 = in the
+#                  daytime, + 6 * (size 0–4, from how far away it is, + 5 * (how far along its way 0–13))))))
+# "arc": [left, right] in theme.json says how far it may wander from its place through the night.
+# Every total eclipse of the moon until 2050, in minutes since 1970 (from NASA's list): a blood moon where the moon is up then.
+BLOOD = (29542294, 31031573, 31285643, 31541683, 32775314, 33028983, 33285313, 33539696, 34773013, 35028172, 35283721,
+         37027426, 37281304, 38515112, 38770671, 39025178, 39281000, 40514486, 40768475, 41024573, 42258152, 42511881)
 MOON = 1000
 PASS = 1200                                      # seconds
 
@@ -114,27 +119,39 @@ def _moon_up(k, lat, lon):
 
 @functools.lru_cache(maxsize=4000)
 def _moon_look(k, lat, lon):
-    """-> (how much of it is lit in 40ths, tilt in 5° steps) when it stands highest: the same from moonrise to moonset, so it never jumps."""
+    """-> (how much of it is lit in 40ths, 41 = red, tilt in 15° steps, size) when it stands highest: the same from moonrise to moonset,
+    so it never jumps. Then when it rises and sets, in seconds."""
     h = _moon_up(k, lat, lon)
     for n in (k + 1, k - 1):
         if _moon_up(n, lat, lon) > h:
             return _moon_look(n, lat, lon)
-    _a, lit, tilt = sun.moon(datetime.fromtimestamp(k * PASS, timezone.utc), lat, lon)
-    return math.floor(lit * 40 + .5), math.floor(tilt / 5 + .5) % 72
+    t = datetime.fromtimestamp(k * PASS, timezone.utc)
+    alt, lit, tilt = sun.moon(t, lat, lon)
+    far = sun.moon_far(t) - 6371 * math.sin(math.radians(alt))          # from where you stand; the difference is drawn twice as big as it is
+    size = max(0, min(4, math.floor((378000 / far - 1) * 2 / .07 + 2.5)))
+    red = any(abs(k * 20 - m) < 740 and max(_moon_up((m + n) // 20, lat, lon) for n in (-20, 0, 20)) > 0 for m in BLOOD)
+    up, down = k, k + 1
+    while up > k - 38 and _moon_up(up - 1, lat, lon) > 0:
+        up -= 1
+    while down < k + 38 and _moon_up(down, lat, lon) > 0:
+        down += 1
+    return 41 if red else math.floor(lit * 40 + .5), math.floor(tilt / 15 + .5) % 24, size, up * PASS, down * PASS
 
 
 def moon_code(when, lat, lon):
     """What the moon does to the picture just then, 0 = nothing."""
     alt = sun.moon(when, lat, lon)[0]
     high = sun.position(when, lat, lon)[0]
-    lit, tilt = _moon_look(math.floor(when.timestamp() / PASS), lat, lon)
+    n, tilt, size, up, down = _moon_look(math.floor(when.timestamp() / PASS), lat, lon)
+    way = max(0, min(13, math.floor((when.timestamp() - up) / (down - up) * 14)))
+    lit, extra = min(n, 40), size + 5 * (way if lat >= 0 else 13 - way)            # from left to right, the other way south of the equator
     if high > -4:                                            # pale in a light sky; a thin one can't be seen at all
         q = math.floor(4 * _ease(2, 14, alt) * _ease(.1, .5, lit / 40) + .5)
-        return q + 5 * (lit + 41 * (tilt + 72 * 5)) if q else 0
+        return q + 5 * (n + 42 * (tilt + 24 * (5 + 6 * extra))) if q else 0
     night = _ease(2, 9, -high)
     q = math.floor(4 * _ease(-.5, 7, alt) * (.15 + .85 * night) + .5) if lit else 0
     dark = math.floor(4 * night * (1 - q / 4 * (lit / 40) ** .6) + .5)
-    return q + 5 * ((lit + 41 * tilt if q else 0) + 41 * 72 * dark)
+    return q + 5 * ((n + 42 * (tilt + 24 * 6 * extra) if q else 0) + 42 * 24 * dark)
 
 
 def _ease(a, b, x):
@@ -143,40 +160,44 @@ def _ease(a, b, x):
 
 
 def draw_moon(im, i, place, box):
-    """The moon of picture number i and its light, drawn where 'place' (x, y, radius, then x, y, half width of each glint) is when
+    """The moon of picture number i and its light, drawn where 'place' (x, y, radius, how far left and right it
+    wanders, then x, y, half width of each glint) is when
     the whole picture fills 'box' (x, y, w, h)."""
     from PIL import Image, ImageChops, ImageDraw
     n = i // MOON
     if not n:
         return
     n, q = divmod(n, 5)
-    n, lit = divmod(n, 41)
-    dark, tilt = divmod(n, 72)
-    lit, tilt, q, day = lit / 40, math.radians(tilt * 5), q / 4, dark == 5
+    n, lit = divmod(n, 42)
+    n, tilt = divmod(n, 24)
+    extra, dark = divmod(n, 6)
+    size, red, way = .8 * (.86 + .07 * (extra % 5)), lit > 40 and dark < 5, extra // 5 / 13
+    dx, dy = place[3] + (place[4] - place[3]) * way, .035 * (2 * way - 1) ** 2      # a low arc: highest in the middle of the night
+    lit, tilt, q, day = min(lit, 40) / 40, math.radians(tilt * 15), q / 4, dark == 5
     if dark and not day:                                     # no moonlight: darker, but not the lamps
         f = 1 - .075 * dark
         im.paste(im.point([round(v * (f + (1 - f) * (v / 255) ** 2)) for v in range(256)] * 3))
-    r = place[2] * box[2] * (.5 if day else 1)               # in the daytime just a hint
-    cx, cy = box[0] + place[0] * box[2], box[1] + place[1] * box[3]
+    r = place[2] * box[2] * size * (.5 if day else 1)               # in the daytime just a hint
+    cx, cy = box[0] + (place[0] + dx) * box[2], box[1] + (place[1] + dy) * box[3]
     low = 1.3 * r - cy                                       # a very wide screen cuts the top away: a little lower then
     if not q or low > .045 * box[3] or not r < cx < im.width - r:
         return
     cy += max(0, low)
     k = 4                                                    # drawn four times too big, for soft edges
     if not day:
-        for x, y, w in zip(place[3::3], place[4::3], place[5::3]):       # its glints on the water
-            x, y, w = box[0] + x * box[2], box[1] + y * box[3], w * box[2]
+        for x, y, w in zip(place[5::3], place[6::3], place[7::3]):       # its glints on the water
+            x, y, w = box[0] + (x + dx) * box[2], box[1] + y * box[3], w * box[2]
             t = max(.0008 * box[2], w * .038)
             x0, y0 = math.floor(x - w), math.floor(y - t) - 1
             m = Image.new("L", ((math.ceil(2 * w) + 2) * k, (math.ceil(2 * t) + 3) * k))
-            ImageDraw.Draw(m).polygon([((x + u * w - x0) * k, (y + v * t - y0) * k) for u, v in GLINT], fill=round(255 * .74 * q * (.35 + .65 * lit)))
-            im.paste((236, 238, 232), (x0, y0), m.resize((m.width // k, m.height // k), Image.BOX))
+            ImageDraw.Draw(m).polygon([((x + u * w - x0) * k, (y + v * t - y0) * k) for u, v in GLINT], fill=round(255 * .6 * q * (.35 + .65 * lit)))
+            im.paste((214, 120, 84) if red else (236, 238, 232), (x0, y0), m.resize((m.width // k, m.height // k), Image.BOX))
         g = round(5.8 * r)                                   # its light on the sky
-        glow = Image.radial_gradient("L").point([round(255 * .42 * (.25 + .75 * lit) * q * q * (1 - _ease(.7 / 5.8, 1, v / 180)) ** 2) for v in range(256)])
+        glow = Image.radial_gradient("L").point([round(255 * .31 * (.25 + .75 * lit) * q * q * (1 - _ease(.7 / 5.8, 1, v / 180)) ** 2) for v in range(256)])
         glow = glow.resize((2 * g, 2 * g), Image.BICUBIC)
         at = (round(cx) - g, round(cy) - g)
         part = im.crop((at[0], at[1], at[0] + 2 * g, at[1] + 2 * g))
-        im.paste(Image.composite(ImageChops.screen(part, Image.new("RGB", part.size, (150, 178, 235))), part, glow), at)
+        im.paste(Image.composite(ImageChops.screen(part, Image.new("RGB", part.size, (205, 88, 52) if red else (150, 178, 235))), part, glow), at)
     a = math.ceil(r) + 2                                     # the disc
     S, R, c = 2 * a * k, r * k, a * k
     ox, oy = (cx - round(cx)) * k, (cy - round(cy)) * k
@@ -188,10 +209,10 @@ def draw_moon(im, i, place, box):
         edge.append(((1 - 2 * lit) * math.cos(math.radians(d)), math.sin(math.radians(d))))
     shape = Image.new("L", (S, S))
     ImageDraw.Draw(shape).polygon([(c + ox + R * (u * rx - v * ry), c + oy + R * (u * ry + v * rx)) for u, v in edge], fill=round(255 * q * (.12 if day else 1)))
-    face = Image.new("L" if day else "RGB", (S, S), 255 if day else (244, 242, 228))
+    face = Image.new("L" if day else "RGB", (S, S), 255 if day else (208, 98, 60) if red else (210, 209, 198))
     fd = ImageDraw.Draw(face)
     for x, y, w in ((-.32, -.30, .27), (.18, -.52, .13), (.36, .08, .21), (-.12, .40, .17), (-.58, .22, .12), (.42, .52, .10), (.02, -.08, .09)):
-        fd.ellipse((c + ox + (x - w) * R, c + oy + (y - w) * R, c + ox + (x + w) * R, c + oy + (y + w) * R), fill=215 if day else (222, 220, 210))
+        fd.ellipse((c + ox + (x - w) * R, c + oy + (y - w) * R, c + ox + (x + w) * R, c + oy + (y + w) * R), fill=215 if day else (172, 72, 46) if red else (188, 187, 179))
     small = (2 * a, 2 * a)
     at = (round(cx) - a, round(cy) - a)
     if day:                                                  # only the lit part, and the sky shines through its seas
@@ -641,7 +662,7 @@ def _from_dayscape(name, progress):
                     progress(0.9 + 0.1 * (i + 1) / count)
         os.remove(z)
         _finish(pics, name, meta["kind"], meta["entries"], count, "originals",
-                more={k: meta[k] for k in ("moon", "water", "edition") if k in meta})
+                more={k: meta[k] for k in ("moon", "water", "arc", "edition") if k in meta})
         dest = os.path.join(THEMES, "dayscape-" + key)
         old = original_dir(name)
         if old:
@@ -1264,7 +1285,7 @@ def render(key, scr, small=False, size=None, scale=1.0):
         if i >= MOON and t.get("moon"):
             W0, H0 = cache[src].size
             k = max(w / W0, h / H0)
-            draw_moon(pic, i, t["moon"] + sum(t.get("water") or [], []), ((w - W0 * k) / 2, (h - H0 * k) / 2, W0 * k, H0 * k))
+            draw_moon(pic, i, t["moon"] + (t.get("arc") or [-.075, .075]) + sum(t.get("water") or [], []), ((w - W0 * k) / 2, (h - H0 * k) / 2, W0 * k, H0 * k))
         canvas.paste(pic, (round((s["x"] - x0) * f), round((s["y"] - y0) * f)))
     return canvas
 

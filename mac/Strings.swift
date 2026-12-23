@@ -154,15 +154,6 @@ let TEXTS = #"""
 "Не трогать этот экран",
 "Låt skärmen vara i fred"
 ],
-"Show the moon": [
-"Mond anzeigen",
-"Mostrar la luna",
-"Afficher la lune",
-"Pokaż księżyc",
-"Mostrar a lua",
-"Показать луну",
-"Visa månen"
-],
 "Hide the moon": [
 "Mond ausblenden",
 "Ocultar la luna",
@@ -171,6 +162,15 @@ let TEXTS = #"""
 "Ocultar a lua",
 "Скрыть луну",
 "Dölj månen"
+],
+"Show the moon": [
+"Mond anzeigen",
+"Mostrar la luna",
+"Afficher la lune",
+"Pokaż księżyc",
+"Mostrar a lua",
+"Показать луну",
+"Visa månen"
 ],
 "Click to choose a landscape just for this screen · Right-click for more": [
 "Klicken, um nur für diesen Bildschirm eine Landschaft zu wählen · Rechtsklick für mehr",
@@ -837,6 +837,15 @@ let TEXTS = #"""
 "Na sua paisagem quando está no céu onde você mora, com a forma desta noite",
 "В пейзаже, когда она взошла там, где вы живёте, в сегодняшней фазе",
 "Syns i landskapet när den är uppe där du bor, med kvällens form"
+],
+"Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.": [
+"Größer, wenn er der Erde nah ist, und rot in Nächten mit einer sichtbaren totalen Mondfinsternis.",
+"Más grande cuando está cerca de la Tierra, y roja las noches con un eclipse total visible.",
+"Plus grande quand elle est proche de la Terre, et rouge les nuits d'éclipse totale visible.",
+"Większy, gdy jest blisko Ziemi, i czerwony w noce z widocznym całkowitym zaćmieniem.",
+"Maior quando está perto da Terra, e vermelha nas noites com eclipse total visível.",
+"Больше, когда она близко к Земле, и красная в ночи видимого полного затмения.",
+"Större när den är nära jorden, och röd de nätter du kan se en total månförmörkelse."
 ],
 "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": [
 "Aus: Die Landschaften werden ohne Mond gezeigt. Fjord und Winter Lake haben stattdessen Nordlichter.",

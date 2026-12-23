@@ -218,6 +218,7 @@ T = {
     "Leave this picture out": "Ta inte med den här bilden",
     "Your landscapes, and how your day looks": "Dina landskap, och hur din dag ser ut",
     "Your city, the moon, transitions, lock screen, language and more": "Din stad, månen, övergångar, låsskärm, språk och mer",
+    "Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.": "Större när den är nära jorden, och röd de nätter du kan se en total månförmörkelse.",
     'Add Picture': 'Lägg till bild',
     'My pictures': 'Mina bilder',
     'Name': 'Namn',

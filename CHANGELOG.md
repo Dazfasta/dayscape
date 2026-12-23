@@ -12,6 +12,10 @@
 - **The real moon.** When the moon is up where you live, it is up in your landscape too, with the shape it has that day: thin, half or
   full. Barely there in the blue sky when it is up in the daytime, bright at night with its light on the water. Nights without a moon are a little
   darker. All worked out on your own computer, on Linux, Windows and Mac. Fjord and Winter Lake have northern lights instead.
+- **It wanders.** Through the night the moon moves in a low arc from left to right (the other way south of the equator), and its light on the
+  water goes with it.
+- **Near, far and red.** The moon is a little bigger when it is close to the Earth and smaller when it is far away. On nights with a total
+  eclipse that can be seen where you live, it is a **blood moon**.
 - **The moon has a switch.** Right-click a screen to hide it on just that one, or use the switch in Settings for all of them. The texts that show when you hover explain more, too.
 - **Add Picture** at the bottom of the window: the card with the plus makes a landscape of your own pictures, and yours are kept there.
 - **A new preview.** Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the

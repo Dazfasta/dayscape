@@ -176,6 +176,7 @@ namespace Dayscape
                 t.Count = Convert.ToInt32(d["count"]);
                 t.Category = d.ContainsKey("category") && d["category"] != null ? Convert.ToString(d["category"]) : "";
                 if (d.ContainsKey("moon")) { t.Moon = ((object[])d["moon"]).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(); if (t.Moon.Length != 3) t.Moon = null; }
+                if (t.Moon != null) t.Moon = t.Moon.Concat(d.ContainsKey("arc") ? ((object[])d["arc"]).Take(2).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)) : new[] { -.075, .075 }).ToArray();     // how far left and right it wanders through the night
                 if (t.Moon != null && d.ContainsKey("water")) t.Moon = t.Moon.Concat(((object[])d["water"]).SelectMany(q => ((object[])q).Take(3)).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture))).ToArray();     // … and its glints
                 if (d.ContainsKey("edition")) t.Edition = Convert.ToInt32(d["edition"]);
                 if (d.ContainsKey("source")) t.Source = Convert.ToString(d["source"]);
@@ -711,7 +712,8 @@ namespace Dayscape
     // ---------------------------------------------------------------- tonight's moon, where you live
     /// <summary>A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up: bright at night,
     /// pale in the daytime. "water": [[x, y, half width], …] are the glints it makes, and a night without a moon is a little darker. In the picture's number:
-    /// number + 1000 * (strength 0–4 + 5 * (lit part 0–40 + 41 * (tilt / 5° + 72 * (how much darker 0–4, or 5 = in the daytime)))).</summary>
+    /// number + 1000 * (strength 0–4 + 5 * (lit part 0–40, or 41 = a blood moon, + 42 * (tilt / 15° + 24 * (how much darker 0–4, or 5 = in the daytime,
+    /// + 6 * (size 0–4, from how far away it is, + 5 * (how far along its way 0–13)))))). Just fits in an int.</summary>
     static class Moon
     {
         /// <summary>Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
@@ -735,6 +737,16 @@ namespace Dayscape
             tilt = (((bright - lean) / r) % 360 + 360) % 360;
         }
 
+        /// <summary>How far away it is, in km: 357 000 – 407 000 from the middle of the Earth.</summary>
+        static double Far(DateTime utc)
+        {
+            double r = Math.PI / 180, d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays, m = (134.963 + 13.064993 * d) % 360 * r, e = (297.850 + 12.190749 * d) % 360 * r;
+            return 385001 - 20905 * Math.Cos(m) - 3699 * Math.Cos(2 * e - m) - 2956 * Math.Cos(2 * e);
+        }
+        /// <summary>Every total eclipse of the moon until 2050, in minutes since 1970 (from NASA's list): a blood moon where the moon is up then.</summary>
+        static readonly long[] Blood = { 29542294, 31031573, 31285643, 31541683, 32775314, 33028983, 33285313, 33539696, 34773013, 35028172, 35283721,
+                                         37027426, 37281304, 38515112, 38770671, 39025178, 39281000, 40514486, 40768475, 41024573, 42258152, 42511881 };
+
         static double Ease(double a, double b, double x) { x = Math.Max(0, Math.Min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
 
         static readonly Dictionary<string, double> ups = new Dictionary<string, double>();
@@ -752,7 +764,7 @@ namespace Dayscape
         /// <summary>What the moon does to the picture just then, 0 = nothing. Its shape is taken when it stands highest: the same from moonrise to moonset, so it never jumps.</summary>
         public static int Code(DateTime when, double lat, double lon)
         {
-            double alt, lit, tilt, x; var utc = when.ToUniversalTime();
+            double alt, lit, tilt, x; var utc = when.ToUniversalTime(); bool red;
             Position(utc, lat, lon, out alt, out lit, out tilt);
             long k = (long)Math.Floor((utc - Epoch).TotalSeconds / 1200);
             lock (ups)
@@ -761,18 +773,23 @@ namespace Dayscape
                     double h = Up(k, lat, lon);
                     if (Up(k + 1, lat, lon) > h) k++; else if (Up(k - 1, lat, lon) > h) k--; else break;
                 }
+            lock (ups) red = Blood.Any(m => Math.Abs(k * 20 - m) < 740 && (Up(m / 20, lat, lon) > 0 || Up((m - 20) / 20, lat, lon) > 0 || Up((m + 20) / 20, lat, lon) > 0));
+            long up = k, down = k + 1;                                // when it rises and sets
+            lock (ups) { while (up > k - 38 && Up(up - 1, lat, lon) > 0) up--; while (down < k + 38 && Up(down, lat, lon) > 0) down++; }
+            int way = Math.Max(0, Math.Min(13, (int)Math.Floor(((utc - Epoch).TotalSeconds - up * 1200) / ((down - up) * 1200) * 14)));
             Position(Epoch.AddSeconds(k * 1200), lat, lon, out x, out lit, out tilt);
-            int l = Near(lit * 40), t = Near(tilt / 5) % 72;
+            double far = Far(Epoch.AddSeconds(k * 1200)) - 6371 * Math.Sin(x * Math.PI / 180);        // from where you stand; the difference is drawn twice as big as it is
+            int l = Near(lit * 40), t = Near(tilt / 15) % 24, extra = Math.Max(0, Math.Min(4, (int)Math.Floor((378000 / far - 1) * 2 / .07 + 2.5))) + 5 * (lat >= 0 ? way : 13 - way), n = red ? 41 : l;       // from left to right, the other way south of the equator
             double high = Sun.Altitude(when, lat, lon);
             if (high > -4)                                            // pale in a light sky; a thin one can't be seen at all
             {
                 int d = Near(4 * Ease(2, 14, alt) * Ease(.1, .5, l / 40.0));
-                return d > 0 ? d + 5 * (l + 41 * (t + 72 * 5)) : 0;
+                return d > 0 ? d + 5 * (n + 42 * (t + 24 * (5 + 6 * extra))) : 0;
             }
             double night = Ease(2, 9, -high);
             int q = l > 0 ? Near(4 * Ease(-.5, 7, alt) * (.15 + .85 * night)) : 0;
             int dark = Near(4 * night * (1 - q / 4.0 * Math.Pow(l / 40.0, .6)));
-            return q + 5 * ((q > 0 ? l + 41 * t : 0) + 41 * 72 * dark);
+            return q + 5 * ((q > 0 ? n + 42 * (t + 24 * 6 * extra) : 0) + 42 * 24 * dark);
         }
 
         /// <summary>No moonlight: darker, but not the lamps.</summary>
@@ -795,26 +812,27 @@ namespace Dayscape
         static readonly double[][] Glint = { new[] { -1.0, 0 }, new[] { -.3, -1 }, new[] { .4, -1 }, new[] { 1.0, 0 }, new[] { .3, 1 }, new[] { -.4, 1 } };
         static readonly double[][] Seas = { new[] { -.32, -.30, .27 }, new[] { .18, -.52, .13 }, new[] { .36, .08, .21 }, new[] { -.12, .40, .17 }, new[] { -.58, .22, .12 }, new[] { .42, .52, .10 }, new[] { .02, -.08, .09 } };
 
-        /// <summary>Draws it and its light where 'place' (x, y, radius, then x, y, half width of each glint) is when the whole picture fills 'box'; 'seen' is the part that shows.</summary>
+        /// <summary>Draws it and its light where 'place' (x, y, radius, how far left and right it wanders, then x, y, half width of each glint) is when the whole picture fills 'box'; 'seen' is the part that shows.</summary>
         public static void Draw(Bitmap bm, Graphics g, int number, double[] place, RectangleF box, RectangleF seen)
         {
             int n = number / 1000;
             if (n == 0) return;
-            double q = n % 5 / 4.0, lit = n / 5 % 41 / 40.0, tilt = n / 5 / 41 % 72 * 5 * Math.PI / 180;
-            int dark = n / 5 / 41 / 72; bool day = dark == 5;
+            double q = n % 5 / 4.0, lit = Math.Min(40, n / 5 % 42) / 40.0, tilt = n / 5 / 42 % 24 * 15 * Math.PI / 180;
+            int dark = n / 5 / 42 / 24 % 6, extra = n / 5 / 42 / 24 / 6; bool day = dark == 5, red = n / 5 % 42 > 40 && !day;
+            double way = extra / 5 / 13.0, dx = place[3] + (place[4] - place[3]) * way, dy = .035 * (2 * way - 1) * (2 * way - 1);      // a low arc: highest in the middle of the night
             if (dark > 0 && !day) { g.Flush(FlushIntention.Sync); Darken(bm, dark); }
             if (q == 0) return;
-            double r = place[2] * box.Width * (day ? .5 : 1), cx = box.X + place[0] * box.Width, cy = box.Y + place[1] * box.Height;
+            double r = place[2] * box.Width * .8 * (.86 + .07 * (extra % 5)) * (day ? .5 : 1), cx = box.X + (place[0] + dx) * box.Width, cy = box.Y + (place[1] + dy) * box.Height;
             double low = seen.Top + 1.3 * r - cy;                     // a very wide screen cuts the top away: a little lower then
             if (low > .045 * box.Height || cx < seen.Left + r || cx > seen.Right - r) return;
             cy += Math.Max(0, low);
             var was = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             if (!day)
-                using (var b = new SolidBrush(Color.FromArgb((int)Math.Round(255 * .74 * q * (.35 + .65 * lit)), 236, 238, 232)))      // its glints on the water
-                    for (int i = 3; i + 2 < place.Length; i += 3)
+                using (var b = new SolidBrush(Color.FromArgb((int)Math.Round(255 * .6 * q * (.35 + .65 * lit)), red ? Color.FromArgb(214, 120, 84) : Color.FromArgb(236, 238, 232))))      // its glints on the water
+                    for (int i = 5; i + 2 < place.Length; i += 3)
                     {
-                        double x = box.X + place[i] * box.Width, y = box.Y + place[i + 1] * box.Height, w = place[i + 2] * box.Width, t = Math.Max(.0008 * box.Width, w * .038);
+                        double x = box.X + (place[i] + dx) * box.Width, y = box.Y + place[i + 1] * box.Height, w = place[i + 2] * box.Width, t = Math.Max(.0008 * box.Width, w * .038);
                         g.FillPolygon(b, Glint.Select(p => new PointF((float)(x + p[0] * w), (float)(y + p[1] * t))).ToArray());
                     }
             double R = 5.8 * r;                                       // its light on the sky
@@ -828,7 +846,7 @@ namespace Dayscape
                     for (int i = 0; i <= k; i++)                      // 0 is the rim, 1 the middle
                     {
                         mix.Positions[i] = i / (float)k;
-                        mix.Colors[i] = Color.FromArgb((int)Math.Round(255 * .42 * (.25 + .75 * lit) * q * q * Math.Pow(1 - Ease(.7, 5.8, (1 - i / (double)k) * 5.8), 2)), 150, 178, 235);
+                        mix.Colors[i] = Color.FromArgb((int)Math.Round(255 * .31 * (.25 + .75 * lit) * q * q * Math.Pow(1 - Ease(.7, 5.8, (1 - i / (double)k) * 5.8), 2)), red ? Color.FromArgb(205, 88, 52) : Color.FromArgb(150, 178, 235));
                     }
                     b.InterpolationColors = mix;
                     g.FillPath(b, path);
@@ -845,10 +863,10 @@ namespace Dayscape
             using (var face = new Bitmap(S, S, PixelFormat.Format32bppPArgb))
             {
                 using (var f = Graphics.FromImage(face))
-                using (var sea = new SolidBrush(day ? Color.FromArgb(215, 250, 251, 252) : Color.FromArgb(222, 220, 210)))
+                using (var sea = new SolidBrush(day ? Color.FromArgb(215, 250, 251, 252) : red ? Color.FromArgb(172, 72, 46) : Color.FromArgb(188, 187, 179)))
                 {
                     f.SmoothingMode = SmoothingMode.AntiAlias;
-                    f.Clear(day ? Color.FromArgb(250, 251, 252) : Color.FromArgb(244, 242, 228));
+                    f.Clear(day ? Color.FromArgb(250, 251, 252) : red ? Color.FromArgb(208, 98, 60) : Color.FromArgb(210, 209, 198));
                     if (day) { f.CompositingMode = CompositingMode.SourceCopy; f.SmoothingMode = SmoothingMode.None; }       // the sky shines through its seas
                     foreach (var c in Seas) f.FillEllipse(sea, (float)(cx - ox + (c[0] - c[2]) * r), (float)(cy - oy + (c[1] - c[2]) * r), (float)(2 * c[2] * r), (float)(2 * c[2] * r));
                 }
@@ -3437,10 +3455,10 @@ namespace Dayscape
             return r;
         }
 
-        void Switch(string key, string title, string sub)
+        void Switch(string key, string title, string sub, string more = null)
         {
             var t = new FToggle { Checked = en.Opt(key) };
-            var r = Row(title, sub, t, sub);
+            var r = Row(title, sub, t, more ?? sub);
             r.Click += (s, a) => t.Checked = !t.Checked;
             t.CheckedChanged += (s, a) => en.SetOpt(key, t.Checked);
         }
@@ -3475,7 +3493,7 @@ namespace Dayscape
             var fades = new[] { "slow", "medium", "quick" };
             Choice(T.R("Transitions"), T.R("How long one picture takes to fade into the next"), T.R("How long the pictures blend into each other"),
                    new[] { T.R("Slow (1 hour)"), T.R("Medium (20 min)"), T.R("Quick") }, Array.IndexOf(fades, Store.Str(en.C, "fade", "slow")), i => en.SetOpt("fade", fades[i]));
-            Switch("moon", T.R("The real moon"), T.R("In your landscape when it is up where you live, with tonight's shape"));
+            Switch("moon", T.R("The real moon"), T.R("In your landscape when it is up where you live, with tonight's shape"), T.R("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see."));
             Switch("tray", T.R("Icon by the clock"), T.R("Right-click it for Day, Night or Dynamic"));
             var auto = new FToggle { Checked = Store.Autostart };
             string atext = T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun");

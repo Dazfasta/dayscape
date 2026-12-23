@@ -193,6 +193,7 @@ T = {
     "Leave this picture out": "Не использовать это изображение",
     "Your landscapes, and how your day looks": "Ваши пейзажи и то, как выглядит ваш день",
     "Your city, the moon, transitions, lock screen, language and more": "Ваш город, луна, переходы, экран блокировки, язык и другое",
+    "Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.": "Больше, когда она близко к Земле, и красная в ночи видимого полного затмения.",
     'Add Picture': 'Добавить изображение',
     'My pictures': 'Мои изображения',
     'Name': 'Название',

@@ -126,7 +126,7 @@ func moonproof() {
         while sec < 86400 { let r = Engine.lookNow(t, ms, sec, 3600, sky); if Moon.isDay(r.look.moon) == Moon.isDay(prev.moon), abs(r.look.moon % 9 - prev.moon % 9) > 1 { bad += 1 }; prev = r.look; n += 1; sec += r.left }
         print(bad == 0 ? "OK  " : "FEL ", t.id, "byten", n, "hopp", bad)
         let pics = [t.noonAndNight.1, t.noonAndNight.1, t.noonAndNight.1, t.noonAndNight.0]
-        for (k, code) in [8 + 9 * 40, 8 + 9 * (11 + 41 * (48 + 72 * 4)), 9 * 41 * 72 * 8, 8 + 9 * (24 + 41 * (20 + 72 * 9))].enumerated() {
+        for (k, code) in [2721968, 42443, 6078617, 84518].enumerated() {
             let a = out.appendingPathComponent("\(t.id)-a.jpg"), b = out.appendingPathComponent("\(t.id)-\(k).jpg")
             _ = Fit.make(t.image(pics[k]), a, CGSize(width: 1440, height: 810)); print(Fit.moon(a, code, t.moon, b)); try? FileManager.default.removeItem(at: a)
         }

@@ -47,7 +47,8 @@ extension Sun {
 // MARK: - tonight's moon, where you live
 /// A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up: bright at night,
 /// pale in the daytime. "water": [[x, y, half width], …] are the glints it makes, and a night without a moon is a little darker.
-/// The code says how it looks: strength 0–8 + 9 * (lit part 0–40 + 41 * (tilt / 5° + 72 * (how much darker 0–8, or 9 = in the daytime))).
+/// The code says how it looks: strength 0–8 + 9 * (lit part 0–40, or 41 = a blood moon, + 42 * (tilt / 15° + 24 * (how much darker 0–8, or 9 = in the daytime,
+/// + 10 * (size 0–4, from how far away it is, + 5 * (how far along its way 0–13))))).
 enum Moon {
     /// Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
     /// Good to about half a degree: plenty for a wallpaper.
@@ -71,47 +72,86 @@ enum Moon {
     }
     static func ease(_ a: Double, _ b: Double, _ x: Double) -> Double { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
+    /// How far away it is, in km: 357 000 – 407 000 from the middle of the Earth.
+    static func far(_ t: Date) -> Double {
+        let r = Double.pi / 180, d = (t.timeIntervalSince1970 - 946_728_000) / 86400
+        let m = (134.963 + 13.064993 * d).truncatingRemainder(dividingBy: 360) * r, e = (297.850 + 12.190749 * d).truncatingRemainder(dividingBy: 360) * r
+        let near = 20905 * cos(m) + 3699 * cos(2 * e - m) + 2956 * cos(2 * e)
+        return 385001 - near
+    }
+    /// Every total eclipse of the moon until 2050, in minutes since 1970 (from NASA's list): a blood moon where the moon is up then.
+    private static let blood: [Double] = [29542294, 31031573, 31285643, 31541683, 32775314, 33028983, 33285313, 33539696, 34773013, 35028172, 35283721,
+                                          37027426, 37281304, 38515112, 38770671, 39025178, 39281000, 40514486, 40768475, 41024573, 42258152, 42511881]
+
     private static var ups: [String: Double] = [:]
     private static func up(_ k: Double, _ lat: Double, _ lon: Double) -> Double {
         let key = "\(k) \(lat) \(lon)"; if let a = ups[key] { return a }
         if ups.count > 4000 { ups = [:] }
         let a = position(Date(timeIntervalSince1970: k * 1200), lat, lon).alt; ups[key] = a; return a
     }
-    private static var tops: [String: Int] = [:]
-    /// Lit part + 41 * tilt when it stands highest: the same from moonrise to moonset, so it never jumps. (Main thread.)
-    private static func shape(_ t: Date, _ lat: Double, _ lon: Double) -> Int {
+    private static var tops: [String: (n: Int, up: Double, down: Double)] = [:]
+    /// Lit part (41 = red) + 42 * (tilt + 24 * 10 * size), and when it rises and sets. Its looks are taken when it stands highest: the same from moonrise to moonset, so it never jumps. (Main thread.)
+    private static func shape(_ t: Date, _ lat: Double, _ lon: Double) -> (n: Int, up: Double, down: Double) {
         var k = (t.timeIntervalSince1970 / 1200).rounded(.down); let key = "\(k) \(lat) \(lon)"
         if let n = tops[key] { return n }
         while true { let h = up(k, lat, lon); if up(k + 1, lat, lon) > h { k += 1 } else if up(k - 1, lat, lon) > h { k -= 1 } else { break } }
-        let p = position(Date(timeIntervalSince1970: k * 1200), lat, lon), n = Int((p.lit * 40).rounded()) + 41 * (Int((p.tilt / 5).rounded()) % 72)
+        let p = position(Date(timeIntervalSince1970: k * 1200), lat, lon), away = far(Date(timeIntervalSince1970: k * 1200)) - 6371 * sin(p.alt * .pi / 180)
+        let near = (378000 / away - 1) * 2 / 0.07 + 2.5, size = max(0, min(4, Int(near.rounded(.down))))       // from where you stand; the difference is drawn twice as big as it is
+        let red = blood.contains { m in abs(k * 20 - m) < 740 && [-1.0, 0, 1].contains { (n: Double) -> Bool in up((m / 20).rounded(.down) + n, lat, lon) > 0 } }
+        let lit = red ? 41 : Int((p.lit * 40).rounded()), lean = Int((p.tilt / 15).rounded()) % 24
+        let n = lit + 42 * lean + turn * 10 * size
+        var a = k, b = k + 1
+        while a > k - 38, up(a - 1, lat, lon) > 0 { a -= 1 }
+        while b < k + 38, up(b, lat, lon) > 0 { b += 1 }
         if tops.count > 1000 { tops = [:] }
-        tops[key] = n; return n
+        let s = (n: n, up: a * 1200, down: b * 1200); tops[key] = s; return s
     }
     /// What it does to the picture 'sec' seconds into the day.
     static func code(_ day0: Date, _ sec: Double, _ lat: Double, _ lon: Double) -> Int {
-        let t = day0.addingTimeInterval(sec), alt = position(t, lat, lon).alt, high = Sun.altitude(t, lat, lon), n = shape(t, lat, lon), lit = Double(n % 41) / 40
+        let t = day0.addingTimeInterval(sec), alt = position(t, lat, lon).alt, high = Sun.altitude(t, lat, lon), s = shape(t, lat, lon), lit = Double(min(40, s.n % 42)) / 40
+        let gone = (t.timeIntervalSince1970 - s.up) / (s.down - s.up), way = max(0, min(13, Int((gone * 14).rounded(.down))))
+        let n = s.n + look * (lat >= 0 ? way : 13 - way)       // from left to right, the other way south of the equator
         if high > -4 {                                       // pale in a light sky; a thin one can't be seen at all
             let q = Int((8 * ease(2, 14, alt) * ease(0.1, 0.5, lit)).rounded())
-            return q > 0 ? q + 9 * (n + 41 * 72 * 9) : 0
+            return q > 0 ? q + 9 * (n + turn * 9) : 0
         }
         let night = ease(2, 9, -high), q = lit > 0 ? Int((8 * ease(-0.5, 7, alt) * (0.15 + 0.85 * night)).rounded()) : 0
         let dark = Int((8 * night * (1 - Double(q) / 8 * pow(lit, 0.6))).rounded())
-        return q + 9 * ((q > 0 ? n : 0) + 41 * 72 * dark)
+        return q + 9 * ((q > 0 ? n : 0) + turn * dark)
     }
-    static func isDay(_ code: Int) -> Bool { code / 9 / 41 / 72 == 9 }
+    private static let turn = 42 * 24, look = 42 * 24 * 10 * 5      // where 'how much darker' and 'how far along' start in the code
+    static func isDay(_ code: Int) -> Bool { code / 9 / turn % 10 == 9 }
+    static func isRed(_ code: Int) -> Bool { code / 9 % 42 > 40 && !isDay(code) }
+    /// Its size compared with the place made for it.
+    static func scale(_ code: Int) -> Double { let k = code / 9 / turn / 10 % 5; return 0.8 * (0.86 + 0.07 * Double(k)) }
+    /// How far from its place it is just then, on a low arc: highest in the middle of the night.
+    static func moved(_ place: [Double], _ code: Int) -> (x: Double, y: Double) {
+        let step: Int = code / 9 / look
+        let way: Double = Double(step) / 13, wide: Double = place[4] - place[3]
+        let side: Double = 2 * way - 1, x: Double = place[3] + wide * way
+        return (x, 0.035 * side * side)
+    }
+    static func shine(_ code: Int) -> [Double] {
+        let rgb: [Double] = isRed(code) ? [214, 120, 84] : [236, 238, 232]
+        return rgb.map { $0 / 255 }
+    }
     /// How much darker the land is without moonlight, 0–8.
-    static func dark(_ code: Int) -> Int { isDay(code) ? 0 : code / 9 / 41 / 72 }
+    static func dark(_ code: Int) -> Int { isDay(code) ? 0 : code / 9 / turn % 10 }
     private static let glint: [(Double, Double)] = [(-1, 0), (-0.3, -1), (0.4, -1), (1, 0), (0.3, 1), (-0.4, 1)]
     /// Its glints on the water, as corners with y from the top, and how strong they are.
     static func water(_ code: Int, _ place: [Double], _ size: CGSize) -> (shapes: [[CGPoint]], strength: Double) {
-        guard place.count > 5, code % 9 > 0, !isDay(code) else { return ([], 0) }
+        guard place.count > 7, code % 9 > 0, !isDay(code) else { return ([], 0) }
         let w = max(Double(size.width), Double(size.height) * 16 / 9), h = w * 9 / 16, x0 = (Double(size.width) - w) / 2, y0 = (Double(size.height) - h) / 2
         var all: [[CGPoint]] = []
-        for i in stride(from: 3, to: place.count - 2, by: 3) {
-            let x = x0 + place[i] * w, y = y0 + place[i + 1] * h, a = place[i + 2] * w, t = max(0.0008 * w, a * 0.038)
+        let dx = moved(place, code).x
+        for i in stride(from: 5, to: place.count - 2, by: 3) {
+            let across: Double = place[i] + dx, a: Double = place[i + 2] * w
+            let x: Double = x0 + across * w, y: Double = y0 + place[i + 1] * h
+            let t: Double = max(0.0008 * w, a * 0.038)
             all.append(glint.map { CGPoint(x: x + $0.0 * a, y: y + $0.1 * t) })
         }
-        return (all, 0.74 * Double(code % 9) / 8 * (0.35 + 0.65 * Double(code / 9 % 41) / 40))
+        let lit = Double(min(40, code / 9 % 42)) / 40, q = Double(code % 9) / 8
+        return (all, 0.6 * q * (0.35 + 0.65 * lit))
     }
     /// The curve that takes the moonlight away but leaves the lamps.
     static func shade(_ dark: Int) -> [UInt8] {
@@ -120,23 +160,24 @@ enum Moon {
 
     private static let seas: [(Double, Double, Double)] = [(-0.32, -0.30, 0.27), (0.18, -0.52, 0.13), (0.36, 0.08, 0.21), (-0.12, 0.40, 0.17), (-0.58, 0.22, 0.12), (0.42, 0.52, 0.10), (0.02, -0.08, 0.09)]
     /// Where it goes when the whole picture (16:9) fills 'size' and what sticks out is cut away evenly. y from the top. nil: no room.
-    static func spot(_ place: [Double], _ size: CGSize) -> (x: Double, y: Double, r: Double)? {
-        guard place.count >= 3, size.width > 0, size.height > 0 else { return nil }
-        let w = max(Double(size.width), Double(size.height) * 16 / 9), h = w * 9 / 16, r = place[2] * w
-        let x = (Double(size.width) - w) / 2 + place[0] * w, y = (Double(size.height) - h) / 2 + place[1] * h
+    static func spot(_ place: [Double], _ size: CGSize, _ code: Int) -> (x: Double, y: Double, r: Double)? {
+        guard place.count >= 5, size.width > 0, size.height > 0 else { return nil }
+        let w = max(Double(size.width), Double(size.height) * 16 / 9), h = w * 9 / 16, r = place[2] * w * scale(code), d = moved(place, code)
+        let x0: Double = (Double(size.width) - w) / 2, y0: Double = (Double(size.height) - h) / 2
+        let x: Double = x0 + (place[0] + d.x) * w, y: Double = y0 + (place[1] + d.y) * h
         let low = max(0, 1.3 * r - y)                        // a very wide screen cuts the top away: a little lower then
         return low > 0.045 * h || x < r || x > Double(size.width) - r ? nil : (x, y + low, r)
     }
     /// Draws it at full strength times 'q', with y counted from the bottom like everything in Core Graphics.
     static func draw(_ c: CGContext, _ code: Int, _ cx: Double, _ cy: Double, _ full: Double, _ q: Double) {
         let r = full * (isDay(code) ? 0.5 : 1)              // in the daytime just a hint
-        let n = code / 9, lit = Double(n % 41) / 40, tilt = Double(n / 41 % 72) * 5 * .pi / 180, day = isDay(code), space = CGColorSpaceCreateDeviceRGB()
+        let n = code / 9, lit = Double(min(40, n % 42)) / 40, tilt = Double(n / 42 % 24) * 15 * .pi / 180, day = isDay(code), red = isRed(code), space = CGColorSpaceCreateDeviceRGB()
         let rgb = { (r: Double, g: Double, b: Double, a: Double) -> CGColor in CGColor(colorSpace: space, components: [r / 255, g / 255, b / 255, a].map { CGFloat($0) })! }
         let mid = CGPoint(x: cx, y: cy), k = 40, disc = { (x: Double, y: Double, r: Double) -> CGRect in CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r) }
         var colors: [CGColor] = [], at: [CGFloat] = []       // its light on the sky
         for i in 0...k {
-            let f = Double(i) / Double(k), a = 0.42 * (0.25 + 0.75 * lit) * q * q * pow(1 - ease(0.7, 5.8, f * 5.8), 2)
-            colors.append(rgb(150, 178, 235, a)); at.append(CGFloat(f))
+            let f = Double(i) / Double(k), a = 0.31 * (0.25 + 0.75 * lit) * q * q * pow(1 - ease(0.7, 5.8, f * 5.8), 2)
+            colors.append(red ? rgb(205, 88, 52, a) : rgb(150, 178, 235, a)); at.append(CGFloat(f))
         }
         if !day, let g = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: at) { c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: CGFloat(5.8 * r), options: []) }
         if !day { c.setFillColor(rgb(58, 70, 104, 0.49 * q * q)); c.fillEllipse(in: disc(cx, cy, r)) }     // the dark part: just a hint
@@ -147,14 +188,14 @@ enum Moon {
         for d in stride(from: 87.0, through: -87, by: -3) { edge.append(point((1 - 2 * lit) * cos(d * .pi / 180), sin(d * .pi / 180))) }
         c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q * (day ? 0.12 : 1))); c.beginTransparencyLayer(auxiliaryInfo: nil)
         if day { c.setBlendMode(.copy) }                      // the sky shines through its seas
-        c.setFillColor(day ? rgb(250, 251, 252, 1) : rgb(244, 242, 228, 1)); c.fill(disc(cx, cy, r + 2))
-        c.setFillColor(day ? rgb(250, 251, 252, 0.84) : rgb(222, 220, 210, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
+        c.setFillColor(day ? rgb(250, 251, 252, 1) : red ? rgb(208, 98, 60, 1) : rgb(210, 209, 198, 1)); c.fill(disc(cx, cy, r + 2))
+        c.setFillColor(day ? rgb(250, 251, 252, 0.84) : red ? rgb(172, 72, 46, 1) : rgb(188, 187, 179, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
         c.endTransparencyLayer(); c.restoreGState()
     }
     private static var art: [Int: CGImage] = [:]
     /// The moon alone, for the window: 12 × 12 of its radii, transparent around.
     static func image(_ code: Int) -> CGImage? {
-        let n = code; if let i = art[n] { return i }
+        let n = code % (9 * look); if let i = art[n] { return i }
         guard let c = CGContext(data: nil, width: 480, height: 480, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         draw(c, code, 240, 240, 40, Double(code % 9) / 8); if art.count > 16 { art = [:] }
         art[n] = c.makeImage(); return art[n]
@@ -198,7 +239,7 @@ struct Theme: Identifiable, Equatable {
         guard n > 0, n < 1000, (0..<n).allSatisfy({ FileManager.default.fileExists(atPath: dir.appendingPathComponent("img-\($0).jpg").path) }) else { return nil }
         let made = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
         return Theme(id: dir.lastPathComponent, name: name, entries: e, dir: dir, kind: kind, plan: plan, count: n, edition: j["edition"] as? Int ?? 1,
-                     source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" && (j["moon"] as? [Double])?.count == 3 ? j["moon"] as! [Double] + (j["water"] as? [[Double]] ?? []).filter { $0.count == 3 }.flatMap { $0 } : [])
+                     source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" && (j["moon"] as? [Double])?.count == 3 ? j["moon"] as! [Double] + ((j["arc"] as? [Double]).flatMap { $0.count == 2 ? $0 : nil } ?? [-0.075, 0.075]) + (j["water"] as? [[Double]] ?? []).filter { $0.count == 3 }.flatMap { $0 } : [])
     }
     static func valid(_ s: String) -> Bool {
         if s.hasPrefix("d0:") || s.hasPrefix("d1:") { return Double(s.dropFirst(3)) != nil }
@@ -552,8 +593,8 @@ enum Fit {
                     for y in 0..<x.height { var o = y * row; for _ in 0..<w { p[o] = l[Int(p[o])]; p[o + 1] = l[Int(p[o + 1])]; p[o + 2] = l[Int(p[o + 2])]; o += 4 } }
                 }
             }
-            if code % 9 > 0, let p = Moon.spot(place, size) {
-                let w = Moon.water(code, place, size); c.setFillColor(CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: [236 / 255, 238 / 255, 232 / 255, CGFloat(w.strength)])!)
+            if code % 9 > 0, let p = Moon.spot(place, size, code) {
+                let w = Moon.water(code, place, size); c.setFillColor(CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: Moon.shine(code).map { CGFloat($0) } + [CGFloat(w.strength)])!)
                 for s in w.shapes { c.addLines(between: s.map { CGPoint(x: $0.x, y: size.height - $0.y) }); c.closePath(); c.fillPath() }
                 Moon.draw(c, code, p.x, Double(x.height) - p.y, p.r, Double(code % 9) / 8) }
             return c.makeImage().map { jpg($0, dst, 0.93) } ?? false

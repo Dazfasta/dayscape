@@ -33,6 +33,13 @@ def now():
     return datetime.now().astimezone()
 
 
+def moon_far(t):
+    """How far away the moon is, in km: 357 000 – 407 000 from the middle of the Earth."""
+    d = (t.astimezone(timezone.utc) - datetime(2000, 1, 1, 12, tzinfo=timezone.utc)).total_seconds() / 86400
+    m, e = math.radians((134.963 + 13.064993 * d) % 360), math.radians((297.850 + 12.190749 * d) % 360)
+    return 385001 - 20905 * math.cos(m) - 3699 * math.cos(2 * e - m) - 2956 * math.cos(2 * e)
+
+
 def moon(t, lat, lon):
     """-> (altitude, how much of it is lit 0–1, which way the lit side points: degrees from straight up, to the left).
     Good to about half a degree – plenty for a wallpaper."""

@@ -193,6 +193,7 @@ T = {
     "Leave this picture out": "No incluir esta imagen",
     "Your landscapes, and how your day looks": "Tus paisajes y cómo se ve tu día",
     "Your city, the moon, transitions, lock screen, language and more": "Tu ciudad, la luna, las transiciones, la pantalla de bloqueo, el idioma y más",
+    "Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.": "Más grande cuando está cerca de la Tierra, y roja las noches con un eclipse total visible.",
     'Add Picture': 'Añadir imagen',
     'My pictures': 'Mis imágenes',
     'Name': 'Nombre',
