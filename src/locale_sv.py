@@ -134,7 +134,7 @@ T = {
     "Quit": "Avsluta",
     "Icon in the top bar": "Ikon i systemfältet",
     "Right-click it for Day, Night or Dynamic": "Högerklicka för Dag, Natt eller Dynamisk",
-    "A small icon to switch the wallpaper quickly. Quit there turns Dayscape off.": "En liten ikon för att snabbt byta bakgrund. Avsluta där stänger av Dayscape.",
+    "A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays.": "En liten ikon för att snabbt byta bakgrund. Avsluta där stänger ikonen, bakgrunden är kvar.",
     "Summer": "Sommar",
     "Shown when the sun is high – in summer at your place": "Visas när solen står högt – på sommaren där du bor",
     "Not showing": "Visas ej",

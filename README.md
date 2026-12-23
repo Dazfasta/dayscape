@@ -35,7 +35,7 @@ Made by Dayscape with AI, 95 pictures each. The light follows the real sun, from
 
 - **Double-click** a theme to use it straight away.
 - **Double-click a picture** in the strip to keep that one all day. **Let go of the slider** and the wallpaper stays at that moment. **Automatic** makes it follow the sun again.
-- The **top-bar icon**: right-click for *Dynamic*, *Day* or *Night*, or *Quit* to turn Dayscape off and get your old wallpaper back.
+- The **top-bar icon**: right-click for *Dynamic*, *Day* or *Night*, or *Quit* to close the icon. The wallpaper stays; turn Dayscape off in *Settings* to get your old one back.
 
 | | |
 |---|---|
@@ -73,7 +73,7 @@ For the city search: libgweather 4. The top-bar icon needs nothing extra (on GNO
 
 Download **Dayscape.exe** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest), open it and press **Install**.
 No admin rights needed. It is then in your Start menu and in Windows' list of installed apps, and sleeps by the clock without using the processor.
-Pick a theme and press **Use as wallpaper**. **Quit** gives your old wallpaper back; uninstall it in Dayscape's or Windows' settings and everything is removed.
+Pick a theme and press **Use as wallpaper**. **Quit** closes Dayscape and leaves the wallpaper as it is; **Turn off Dayscape** in Settings gives your old one back; uninstall it in Dayscape's or Windows' settings and everything is removed.
 Windows 10 and 11. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes (`.ddw`) can be added with the **+** card.
 
 ## Mac

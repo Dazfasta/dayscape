@@ -1823,7 +1823,7 @@ namespace Dayscape
             miNight.ToolTipText = T.R("Keep the darkest picture all day");
             menu.Items.AddRange(new ToolStripItem[] { miDyn, miDay, miNight, new ToolStripSeparator() });
             var quit = new ToolStripMenuItem(T.R("Quit"), null, (s, e) => QuitAll());
-            quit.ToolTipText = T.R("Turns Dayscape off and brings back your old wallpaper");
+            quit.ToolTipText = T.R("Closes Dayscape. The wallpaper stays as it is now.");
             menu.Items.Add(quit);
             menu.ShowItemToolTips = true;
             FMenu.Style(menu);
@@ -2038,9 +2038,10 @@ namespace Dayscape
             shownKey = null;
         }
 
+        /// <summary>Only closes the app: the wallpaper stays. Dayscape itself is turned off in Settings.</summary>
         void QuitAll()
         {
-            TurnOff();
+            timer.Stop();
             tray.Visible = false;
             if (win != null) win.Close();
             ExitThread();
@@ -3517,8 +3518,10 @@ namespace Dayscape
             Controls.Add(box);
             ClientSize = new Size(W, Math.Min(720, Screen.FromPoint(Cursor.Position).WorkingArea.Height - 90));
 
+            var offBtn = new FButton { Text = T.R("Turn off Dayscape"), Visible = en.On }.Fit();
+            offBtn.Click += (s, a) => { en.TurnOff(); Again = 0; Close(); };
             top = Row(T.R(en.On ? "Dayscape is on" : "Dayscape is off"), en.On ? string.Format(T.R("Your wallpaper follows the sun in {0}"), en.Place().Name) : T.R("Wallpaper that follows the sun"),
-                null, T.R("Turns Dayscape off and brings back your old wallpaper") + ": " + T.R("Quit") + " (" + T.R("Icon by the clock") + ")");
+                en.On ? offBtn : null, T.R("Turns Dayscape off and brings back your old wallpaper"));
             Head(T.R("Settings"));
             Where();
             var fades = new[] { "slow", "medium", "quick" };

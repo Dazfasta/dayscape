@@ -32,7 +32,7 @@ T = {
     "Off: pictures switch in a moment instead of fading over up to an hour": "Désactivé : les images changent d'un coup au lieu de se fondre pendant jusqu'à une heure",
     "Icon in the top bar": "Icône dans la barre supérieure",
     "Right-click it for Day, Night or Dynamic": "Clic droit pour Jour, Nuit ou Dynamique",
-    "A small icon to switch the wallpaper quickly. Quit there turns Dayscape off.": "Une petite icône pour changer vite de fond d'écran. Quitter là désactive Dayscape.",
+    "A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays.": "Une petite icône pour changer vite de fond d'écran. Quitter là ferme l'icône, le fond d'écran reste.",
     "New theme every day": "Un nouveau thème chaque jour",
     "Picks one of your themes each morning": "Choisit un de tes thèmes chaque matin",
     "Each day another of your themes – the same one all day": "Chaque jour un autre de tes thèmes – le même toute la journée",

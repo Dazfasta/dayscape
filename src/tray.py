@@ -271,8 +271,7 @@ class Helper(Gio.Application):
         threading.Thread(target=core.apply, args=(c,), daemon=True).start()
 
     def quit_all(self):
-        """Quit = Dayscape off: your old wallpaper back, no icon, nothing at login."""
-        core.turn_off()
+        """Only the icon goes away: the wallpaper stays. Dayscape itself is turned off in the window's settings."""
         self.quit()
 
 

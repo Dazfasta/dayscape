@@ -32,7 +32,7 @@ T = {
     "Off: pictures switch in a moment instead of fading over up to an hour": "Выключено: изображения сменяются сразу, а не плавно в течение до часа",
     "Icon in the top bar": "Значок в верхней панели",
     "Right-click it for Day, Night or Dynamic": "Правый щелчок: День, Ночь или Динамические",
-    "A small icon to switch the wallpaper quickly. Quit there turns Dayscape off.": "Маленький значок для быстрой смены обоев. «Выйти» там выключает Dayscape.",
+    "A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays.": "Маленький значок для быстрой смены обоев. «Выйти» там закрывает значок, обои остаются.",
     "New theme every day": "Новая тема каждый день",
     "Picks one of your themes each morning": "Каждое утро выбирает одну из ваших тем",
     "Each day another of your themes – the same one all day": "Каждый день другая из ваших тем – одна и та же весь день",

@@ -21,6 +21,8 @@
 - **A new preview.** Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the
   whole day in ten seconds. Click a screen to choose its landscape, right-click it for the rest.
 - **Windows: a landscape of its own for each screen**, like on Linux
+- **Quit keeps the wallpaper.** Quit on the icon by the clock only closes Dayscape. Your old wallpaper comes back when you turn Dayscape off in
+  Settings or uninstall it.
 - Donate sits at the top of the window, and on Linux Dayscape is turned off in Settings
 - **Leave a screen alone.** Got several screens? Settings now has a switch for each one: switched on, it keeps its own wallpaper and Dayscape only changes the others. On GNOME you can also pick another picture for it.
 - **Choosing a landscape is instant.** The picture for right now is shown at once, the rest of the day is made quietly afterwards (Linux).

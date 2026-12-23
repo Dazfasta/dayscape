@@ -459,7 +459,7 @@ class Window(Adw.ApplicationWindow):
         self.moon_row = switch("moon", _("The real moon"), _("In your landscape when it is up where you live, with tonight's shape"),
                                _("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.") + "\n" + _("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
         switch("tray", _("Icon in the top bar"), _("Right-click it for Day, Night or Dynamic"),
-               _("A small icon to switch the wallpaper quickly. Quit there turns Dayscape off."))
+               _("A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays."))
         switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
                _("Each day another of your themes – the same one all day"))
         if core.desktop() == "kde":
