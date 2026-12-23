@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.8"
+VERSION = "0.1.9"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -549,22 +549,24 @@ def import_single(path, name=None):
 
 # ---------- gallery: fetched when you pick one ----------
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
-ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.8/"
+ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.9/"
 ORIGINAL_PICTURES = 95
-EDITION = 2               # a higher number: those with older pictures are offered the new ones
+EDITION = 3               # a higher number: those with older pictures are offered the new ones
 ORIGINALS = {   # name: (MB, key)
+    "Petra": (375, "petra"),
+    "Angkor Wat": (349, "angkor-wat"),
     "Maja": (415, "maja"),
-    "Victoria Falls": (471, "victoria-falls"),
+    "Victoria Falls": (472, "victoria-falls"),
     "Everbay": (315, "everbay"),
     "Great Wall": (389, "great-wall"),
     "Fuji": (585, "fuji"),
-    "Oasis": (508, "oasis"),
+    "Oasis": (509, "oasis"),
     "Fjord": (403, "fjord"),
-    "Canyon": (429, "canyon"),
+    "Canyon": (430, "canyon"),
     "Winter Lake": (515, "winter-lake"),
     "Pyramids": (378, "pyramids"),
 }
-THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.8/themes/{k}-{p}.jpg" for p in ("day", "night"))
+THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.9/themes/{k}-{p}.jpg" for p in ("day", "night"))
           for n, (_mb, k) in ORIGINALS.items()}   # small previews, shown before anything big is downloaded
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dayscape")
 

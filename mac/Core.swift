@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import ImageIO
 
-let VERSION = "0.1.8"
+let VERSION = "0.1.9"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
@@ -421,15 +421,17 @@ enum Light {
 struct Landscape: Identifiable {
     let name: String, mb: Int, key: String
     var id: String { "dayscape-" + key }
-    static let from = "v0.1.8", edition = 2              // a higher number: those with older pictures are offered the new ones
-    static let all = [Landscape(name: "Maja", mb: 415, key: "maja"),
-                      Landscape(name: "Victoria Falls", mb: 471, key: "victoria-falls"),
+    static let from = "v0.1.9", edition = 3              // a higher number: those with older pictures are offered the new ones
+    static let all = [Landscape(name: "Petra", mb: 375, key: "petra"),
+                      Landscape(name: "Angkor Wat", mb: 349, key: "angkor-wat"),
+                      Landscape(name: "Maja", mb: 415, key: "maja"),
+                      Landscape(name: "Victoria Falls", mb: 472, key: "victoria-falls"),
                       Landscape(name: "Everbay", mb: 315, key: "everbay"),
                       Landscape(name: "Great Wall", mb: 389, key: "great-wall"),
                       Landscape(name: "Fuji", mb: 585, key: "fuji"),
-                      Landscape(name: "Oasis", mb: 508, key: "oasis"),
+                      Landscape(name: "Oasis", mb: 509, key: "oasis"),
                       Landscape(name: "Fjord", mb: 403, key: "fjord"),
-                      Landscape(name: "Canyon", mb: 429, key: "canyon"),
+                      Landscape(name: "Canyon", mb: 430, key: "canyon"),
                       Landscape(name: "Winter Lake", mb: 515, key: "winter-lake"),
                       Landscape(name: "Pyramids", mb: 378, key: "pyramids")]
     var zip: URL { URL(string: "https://github.com/Dazfasta/dayscape/releases/download/\(Self.from)/theme-\(key).zip")! }

@@ -7,9 +7,9 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 
 ![Dayscape – drag through the day and watch your desktop change](docs/demo.gif)
 
-## Ten landscapes of its own, in 8K
+## Twelve landscapes of its own, in 8K
 
-![Maja, Everbay, Great Wall, Victoria Falls, Fuji, Oasis, Fjord, Canyon, Winter Lake and Pyramids](docs/originals.jpg)
+![Petra, Angkor Wat, Maja, Everbay, Great Wall, Victoria Falls, Fuji, Oasis, Fjord, Canyon, Winter Lake and Pyramids](docs/originals.jpg)
 
 Made by Dayscape with AI, 95 pictures each. The light follows the real sun, from the first red on the tops to the last glow. When and how high depends on where you live. Click one in the app and it downloads.
 
@@ -25,7 +25,7 @@ Is the moon up where you live tonight? Then it is up in your landscape too, just
 - **Bigger when it is close** to the Earth, and **red** on nights with a total eclipse you can see.
 - In the daytime it is only a faint hint in the blue.
 
-Eight of the ten landscapes have it. Fjord and Winter Lake have northern lights instead. Rather without? Right-click a screen, or switch it off in Settings.
+Ten of the twelve landscapes have it. Fjord and Winter Lake have northern lights instead. Rather without? Right-click a screen, or switch it off in Settings.
 Everything is worked out on your own computer.
 
 ## Why Dayscape
@@ -35,7 +35,7 @@ Everything is worked out on your own computer.
 - **Every screen, exactly.** Each monitor gets a picture made for its exact size and shape – ultrawide, portrait, HiDPI, mixed sizes. Plug in a new screen and the wallpaper fits it a moment later.
 - **One theme per screen** – or the same everywhere. Your real monitor names, not "left" and "right".
 - **Leave a screen alone:** want Dayscape on your second screen only? The others keep their own wallpaper.
-- **Dayscape's own landscapes in 8K** – ten of them, where the light changes all day and the moon comes up at night.
+- **Dayscape's own landscapes in 8K** – twelve of them, where the light changes all day and the moon comes up at night.
 - **Bring your own:** `.heic` from a Mac, `.ddw` themes for WinDynamicDesktop, photos of one place at different times – or **one photo, made dynamic**: Dayscape paints dawn, golden hour, dusk and night onto it.
 - **Lock screen too.**
 - **Light as air.** On GNOME the desktop itself does the fading – Dayscape doesn't even run. A tiny helper only wakes up when something changes.

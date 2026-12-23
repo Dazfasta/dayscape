@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9
+
+- **Two new landscapes: Petra and Angkor Wat.** The Treasury between dark cliffs, and the temple that mirrors itself in the water. In
+  Angkor Wat the sun comes up behind the roofs in the morning and goes down there in the evening, and you see it in the water too. Both in
+  8K, 95 pictures each, with the real moon. That makes twelve.
+- **Softer nights in the other ten.** The nights lean to blue and violet instead of grey. Lights, flowers and northern lights keep their
+  colours. Already have one? Press **New pictures** on its card if you want it; until then it is called "(old)" and works as before.
+
 ## 0.1.8
 
 - **Ten landscapes, all with new pictures.** New: **Maja**, **Victoria Falls**, **Everbay** and the **Great Wall**. Fuji, Oasis, Fjord,

@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.8.0")]
-[assembly: AssemblyFileVersion("0.1.8.0")]
+[assembly: AssemblyVersion("0.1.9.0")]
+[assembly: AssemblyFileVersion("0.1.9.0")]
 
 namespace Dayscape
 {
@@ -1121,22 +1121,24 @@ namespace Dayscape
     {
         public class Item { public string Name; public int MB; public string Day, Night, Res, Own; }
         // Dayscape's own landscapes: 95 pictures each in 8K, in a zip that belongs to the release
-        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.8/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.8/themes/";
-        public const int Edition = 2;                // a higher number: those with older pictures are offered the new ones
+        const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/v0.1.9/", Pre = "https://raw.githubusercontent.com/Dazfasta/dayscape/v0.1.9/themes/";
+        public const int Edition = 3;                // a higher number: those with older pictures are offered the new ones
         static Item Mine(string name, int mb, string key)
         {
             return new Item { Name = name, MB = mb, Res = "8K", Own = key, Day = Pre + key + "-day.jpg", Night = Pre + key + "-night.jpg" };
         }
         public static readonly Item[] All =
         {
+            Mine("Petra", 375, "petra"),
+            Mine("Angkor Wat", 349, "angkor-wat"),
             Mine("Maja", 415, "maja"),
-            Mine("Victoria Falls", 471, "victoria-falls"),
+            Mine("Victoria Falls", 472, "victoria-falls"),
             Mine("Everbay", 315, "everbay"),
             Mine("Great Wall", 389, "great-wall"),
             Mine("Fuji", 585, "fuji"),
-            Mine("Oasis", 508, "oasis"),
+            Mine("Oasis", 509, "oasis"),
             Mine("Fjord", 403, "fjord"),
-            Mine("Canyon", 429, "canyon"),
+            Mine("Canyon", 430, "canyon"),
             Mine("Winter Lake", 515, "winter-lake"),
             Mine("Pyramids", 378, "pyramids"),
         };
