@@ -427,7 +427,8 @@ struct OwnSheet: View {
         .padding(20).frame(width: 520)
         .onAppear {
             n.items = start
-            let dir = n.items[0].url.deletingLastPathComponent().lastPathComponent; n.name = ["Downloads", "Desktop", "Pictures", ""].contains(dir) ? T.r("My pictures") : dir
+            guard let one = n.items.first else { return }
+            let dir = one.url.deletingLastPathComponent().lastPathComponent; n.name = ["Downloads", "Desktop", "Pictures", ""].contains(dir) ? T.r("My pictures") : dir
             let s = n.items.compactMap { $0.seconds }; n.times = s.count == n.items.count && Set(s).count == s.count
         }
     }

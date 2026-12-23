@@ -71,8 +71,9 @@ jobs:
         run: |
           cd mac
           ./build.sh
-          ditto -c -k --keepParent build/Dayscape.app ../Dayscape-macOS.zip
+          ditto -c -k --norsrc --noextattr --keepParent build/Dayscape.app ../Dayscape-macOS.zip      # for the update inside the app
+          mv build/Dayscape.dmg ../Dayscape.dmg
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" Dayscape-macOS.zip --clobber
+        run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" Dayscape-macOS.zip Dayscape.dmg --clobber

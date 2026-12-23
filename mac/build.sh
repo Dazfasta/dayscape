@@ -34,4 +34,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP"
+# what people download: open it and drag Dayscape to Applications
+if [ "$1" != test ]; then
+  mkdir build/dmg; ditto "$APP" build/dmg/Dayscape.app; ln -s /Applications build/dmg/Applications
+  hdiutil create -quiet -volname Dayscape -srcfolder build/dmg -fs HFS+ -format UDZO -ov build/Dayscape.dmg; rm -rf build/dmg
+fi
 lipo -info "$APP/Contents/MacOS/Dayscape"; du -sh "$APP"
