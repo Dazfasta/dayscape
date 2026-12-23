@@ -475,6 +475,7 @@ struct Config: Codable {
     var size: Int?                        // height of the pictures made (nothing = the screen's own, -1 = as big as they come)
     var dark: Bool?, wasDark: Bool?       // the Mac turns dark at sunset
     var style: String?, language: String?, hideIcon: Bool?, noMoon: Bool?
+    var login: Bool?                      // start at login: nil = not set up yet, false = you said no
     var moonless: [String]?               // screens where you hid the moon (noMoon = on all of them)
     func moon(on key: String) -> Bool { noMoon != true && !(moonless ?? []).contains(key) }
     var slow: Double { Double(fade ?? 3600) }

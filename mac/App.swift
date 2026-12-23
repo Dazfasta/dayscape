@@ -122,13 +122,13 @@ final class Model: ObservableObject {
             config.screens[screen] = id; if config.theme == nil { config.theme = id }
         }
         config.held?[spot] = nil; at = Model.nowSeconds()
-        config.on = true; engine.update(); changed()
+        config.on = true; startWithMac(); engine.update(); changed()
     }
     func turn(_ on: Bool) {
         if on, config.theme == nil { config.theme = themes.first?.id }
         guard !on || config.theme != nil else { message = T.r("Pick a landscape first."); return }
-        config.on = on
-        if on { engine.update() } else { engine.putBack(config); config.before = [:]; lightAgain() }
+        config.on = on; startWithMac()
+        if on { engine.update() } else { stopWithMac(); engine.putBack(config); config.before = [:]; lightAgain() }
         changed()
     }
     func get(_ l: Landscape) {
@@ -593,10 +593,7 @@ struct Main: View {
                     .popover(isPresented: $m.picking, arrowEdge: .top) { PlacePicker(m: m) }
                 if !m.message.isEmpty, !m.picking { Text(m.message).foregroundColor(.orange).lineLimit(2) }
                 Spacer()
-                Toggle(T.r("Start at login"), isOn: Binding(get: { SMAppService.mainApp.status == .enabled }, set: { on in
-                    do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { m.message = T.r("macOS didn't allow it. Move Dayscape to Applications and try again.") }
-                    m.objectWillChange.send()
-                })).toggleStyle(.checkbox).help(T.r("So the wallpaper follows the sun after a restart too"))
+                Toggle(T.r("Start at login"), isOn: Binding(get: { SMAppService.mainApp.status == .enabled }, set: { m.atLogin($0) })).toggleStyle(.checkbox).help(T.r("So the wallpaper follows the sun after a restart too"))
             }.font(.callout).padding(.horizontal, 22).padding(.vertical, 10).background(.bar)
         } }
         .frame(minWidth: 560, minHeight: 560)
@@ -625,7 +622,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         let am = NSMenu(); am.addItem(withTitle: T.r("Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"); am.addItem(withTitle: T.r("Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); a.submenu = am
         let em = NSMenu(title: T.r("Edit")); for (t, s, k) in [(T.r("Cut"), "cut:", "x"), (T.r("Copy"), "copy:", "c"), (T.r("Paste"), "paste:", "v"), (T.r("Select All"), "selectAll:", "a")] { em.addItem(withTitle: t, action: Selector((s)), keyEquivalent: k) }; e.submenu = em
         NSApp.mainMenu = top
-        m.engine.update(); item.isVisible = m.config.hideIcon != true
+        m.engine.update(); m.startWithMac(); item.isVisible = m.config.hideIcon != true
         m.changed = { [weak self] in self?.item.isVisible = self?.m.config.hideIcon != true }
         let login = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == keyAELaunchedAsLogInItem
         if !login || !m.config.on { open() }              // started with the Mac: stay out of the way
@@ -683,6 +680,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--selftest") { selftest(); return }
         if a.contains("--proof") { proof(); return }
         if a.contains("--moon") { moonproof(); return }
+        if a.contains("--share") { shareproof(); return }
         if a.contains("--swap") { swap(); return }
         if a.contains("--browse") { browse(); return }
         if a.contains("--veil") { veil(); return }

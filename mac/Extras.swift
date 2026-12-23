@@ -81,7 +81,7 @@ extension Model {
         let pic = { (id: String?) -> Held? in self.themes.first { $0.id == id }.map { Held(theme: $0.id, pic: day ? $0.noonAndNight.0 : $0.noonAndNight.1) } }
         guard pic(config.theme) != nil else { turn(true); return }
         config.held = config.same ? pic(config.theme).map { ["*": $0] } : Dictionary(uniqueKeysWithValues: Mon.now().compactMap { s in pic(Engine.themeID(config, s.key)).map { (s.key, $0) } })
-        config.on = true; engine.update(); lookThere(); changed()
+        config.on = true; startWithMac(); engine.update(); lookThere(); changed()
     }
 
     // where you are
@@ -363,9 +363,20 @@ struct Settings: View {
     }
 }
 extension Model {
+    /// While Dayscape is on it starts with the Mac, unless you said no. Asked for once: switch it off here or in the Mac's own settings and it stays off.
+    func startWithMac() {
+        guard config.on, config.login == nil, Bundle.main.bundlePath.contains("/Applications/") else { return }
+        if SMAppService.mainApp.status != .enabled { do { try SMAppService.mainApp.register() } catch { return } }      // not now: again next time
+        config.login = true
+    }
+    /// Turned off: then there is nothing to start for. Turned on again, it starts with the Mac again.
+    func stopWithMac() {
+        guard config.login == true else { return }
+        try? SMAppService.mainApp.unregister(); config.login = nil
+    }
     func atLogin(_ on: Bool) {
-        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { message = T.r("macOS didn't allow it. Move Dayscape to Applications and try again.") }
-        objectWillChange.send()
+        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { message = T.r("macOS didn't allow it. Move Dayscape to Applications and try again."); return }
+        config.login = on; objectWillChange.send()
     }
 }
 

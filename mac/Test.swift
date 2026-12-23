@@ -164,4 +164,26 @@ func swap() {
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { go() }; app.run()
 }
+
+/// The same landscape on several screens: the parts of the moon's way, and two pictures of it.  --share FOLDER
+func shareproof() {
+    let day0 = Date(timeIntervalSince1970: 1_797_980_400), lat = 59.33, lon = 18.05, out = URL(fileURLWithPath: CommandLine.arguments[2])
+    let at = { (x: CGFloat) in CGRect(x: x, y: 0, width: 100, height: 100) }
+    let two = Moon.shares([("b", at(100), "t"), ("a", at(0), "t"), ("c", at(200), "u")]); print("delar", two["a"]!, two["b"]!, two["c"] == nil)
+    var last: [Int: Int] = [:], hops = 0, same = 0
+    for m in stride(from: 0.0, to: 86400, by: 120) {
+        let c = Moon.code(day0, m, lat, lon), w = [0, 1].map { Moon.share(c, (k: $0, of: 2)) }, step = 9 * 42 * 24 * 10 * 5
+        if c % 9 == 0 { last = [:]; if w != [c, c] { print("FEL utan måne") }; continue }
+        if w[0] == w[1] || w[0] % step != c % step { same += 1 }
+        for k in 0...1 { if let l = last[k], l != w[k] / step, abs(l - w[k] / step) > 1, m != 0 { hops += 1; print("hopp", m, l, w[k] / step) }; last[k] = w[k] / step }
+    }
+    print("hopp", hops, "lika", same)
+    if let t = Store.allThemes().first(where: { $0.id == "dayscape-everbay" }) {
+        let pic = t.moments(day0, lat, lon).last { $0.at <= 79200 }!.pic
+        for k in 0...1 {
+            let a = out.appendingPathComponent("s\(k)a.jpg"), b = out.appendingPathComponent("s\(k).jpg")
+            print(Fit.make(t.image(pic), a, CGSize(width: 1280, height: 720)), Fit.moon(a, Moon.share(Moon.code(day0, 79200, lat, lon), (k: k, of: 2)), t.moon, b))
+        }
+    }
+}
 #endif
