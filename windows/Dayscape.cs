@@ -954,7 +954,6 @@ namespace Dayscape
                     }
                 }
             }
-            if (!day) using (var b = new SolidBrush(Color.FromArgb((int)(36 * q * q), 58, 70, 104))) g.FillEllipse(b, (float)(cx - r), (float)(cy - r), (float)(2 * r), (float)(2 * r));     // the dark part: just a hint
             double rx = -Math.Sin(tilt), ry = -Math.Cos(tilt);        // towards the lit side
             var edge = new List<PointF>();
             Action<double, double> at = (u, v) => edge.Add(new PointF((float)(cx + r * (u * rx - v * ry)), (float)(cy + r * (u * ry + v * rx))));

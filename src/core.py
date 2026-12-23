@@ -218,13 +218,10 @@ def draw_moon(im, i, place, box):
     if day:                                                  # only the lit part, and the sky shines through its seas
         im.paste((250, 251, 252), (at[0], at[1], at[0] + small[0], at[1] + small[1]), ImageChops.multiply(shape, face).resize(small, Image.BOX))
         return
-    dim = Image.new("L", (S, S))                             # no stars through the moon: the sky behind it without details …
+    dim = Image.new("L", (S, S))                             # no stars through the moon: the sky behind it without details
     ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(255 * q))
     spot = (at[0], at[1], at[0] + small[0], at[1] + small[1])
     im.paste(im.crop(spot).resize((4, 4), Image.BOX).resize(small, Image.BICUBIC), spot, dim.resize(small, Image.BOX))
-    dim = Image.new("L", (S, S))                             # … and the dark part: just a hint
-    ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(36 * q * q))
-    im.paste((58, 70, 104), (at[0], at[1], at[0] + small[0], at[1] + small[1]), dim.resize(small, Image.BOX))
     im.paste(face.resize(small, Image.BOX), at, shape.resize(small, Image.BOX))
 
 
