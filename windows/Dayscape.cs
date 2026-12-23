@@ -714,8 +714,6 @@ namespace Dayscape
     /// number + 1000 * (strength 0–4 + 5 * (lit part 0–40 + 41 * (tilt / 5° + 72 * (how much darker 0–4, or 5 = in the daytime)))).</summary>
     static class Moon
     {
-        /// <summary>The switch in Settings.</summary>
-        public static bool On = true;
         /// <summary>Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
         /// Good to about half a degree – plenty for a wallpaper.</summary>
         public static void Position(DateTime utc, double lat, double lon, out double alt, out double lit, out double tilt)
@@ -754,7 +752,6 @@ namespace Dayscape
         /// <summary>What the moon does to the picture just then, 0 = nothing. Its shape is taken when it stands highest: the same from moonrise to moonset, so it never jumps.</summary>
         public static int Code(DateTime when, double lat, double lon)
         {
-            if (!On) return 0;
             double alt, lit, tilt, x; var utc = when.ToUniversalTime();
             Position(utc, lat, lon, out alt, out lit, out tilt);
             long k = (long)Math.Floor((utc - Epoch).TotalSeconds / 1200);
@@ -1637,7 +1634,7 @@ namespace Dayscape
         {
             C[k] = v is bool ? ((bool)v ? "True" : "False") : v;
             if (k == "tray") tray.Visible = Opt("tray");
-            if (k == "moon") Moon.On = Opt("moon");
+            if (k == "moon") C["moonless"] = new object[0];          // the switch is for every screen
             if (k == "dark_night" && !Opt(k)) GiveBackStyle();
             if (k == "accent") Accent(On && Opt(k));
             if (k == "lockscreen" && !Opt(k)) GiveBackLock();
@@ -1914,6 +1911,25 @@ namespace Dayscape
             Store.Save(C); shownKey = null; Refresh();
         }
 
+        // ---------- the moon, per screen ----------
+        List<string> Moonless() { object o; return C.TryGetValue("moonless", out o) && o is object[] ? ((object[])o).Select(x => Convert.ToString(x)).ToList() : new List<string>(); }
+
+        /// <summary>Does this screen show the moon? The switch in Settings is for all of them, right-click a screen for just that one.</summary>
+        public bool MoonOn(string id) { return Opt("moon") && (id == null || !Moonless().Contains(id)); }
+
+        /// <summary>Show or hide the moon on one screen, the others stay as they are.</summary>
+        public void SetMoon(string id, bool on)
+        {
+            var all = Wall.Screens().Select(x => x.Key).ToList();
+            var off = all.Where(x => x == id ? !on : !MoonOn(x)).ToList();
+            bool any = off.Count < all.Count;                         // hidden on every screen = switched off
+            C["moon"] = any ? "True" : "False"; C["moonless"] = any ? off.Cast<object>().ToArray() : new object[0];
+            Store.Save(C);
+            shownKey = null;
+            Refresh();
+            if (win != null) win.Sync();
+        }
+
         // ---------- screens left alone ----------
         List<string> alone;                       // read when a picture is ready, not when it was begun: you may have chosen since
         public List<string> Alone()
@@ -2026,7 +2042,7 @@ namespace Dayscape
 
         public Plan PlanFor(Theme t, DateTime day0)
         {
-            var p = Place(); Moon.On = Opt("moon");
+            var p = Place();
             return Plan.Make(t, p.Lat, p.Lon, day0);
         }
 
@@ -2051,14 +2067,14 @@ namespace Dayscape
             Sky(now);
             var jobs = new List<Job>();
             string mode;
-            if (Own().Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode });
+            if (Own().Count == 0 && Moonless().Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
             else
                 foreach (var sc in Wall.Screens().OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
                 {
                     if (alone.Contains(sc.Key)) continue;
                     var th = ThemeOn(sc.Key, out mode);
-                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode);
-                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, On = new List<string>() });
+                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode && x.Moon == MoonOn(sc.Key));
+                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, Moon = MoonOn(sc.Key), On = new List<string>() });
                     same.On.Add(sc.Key);
                 }
             double wait = 86400 - sec + 5;                            // midnight: a new day, new times
@@ -2068,6 +2084,7 @@ namespace Dayscape
                 if (x.T.Id == t.Id) p = plan;
                 else if (!plans.TryGetValue(x.T.Id, out p)) plans[x.T.Id] = p = PlanFor(x.T, now.Date);
                 wait = Math.Min(wait, Moment(x, p, sec));
+                if (!x.Moon) { x.A %= 1000; if (x.B >= 0) x.B %= 1000; if (x.B == x.A) x.B = -1; }
             }
             hurry = false;
             if (Opt("dark_night")) foreach (int e in new[] { plan.Rise, plan.Set }) if (e > sec - 60 && e + 90 - sec < wait) wait = Math.Max(5, e + 90 - sec);
@@ -2079,7 +2096,7 @@ namespace Dayscape
         bool hurry;                               // you just chose something: one whole picture at once, the exact mix a few seconds later
 
         /// <summary>One wallpaper to make, and the screens it is for (null = all).</summary>
-        class Job { public Theme T; public string Mode; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
+        class Job { public Theme T; public string Mode; public bool Moon; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
 
         /// <summary>Works out the picture for right now. Returns the seconds until the next change.</summary>
         double Moment(Job x, Plan p, double sec)
@@ -2948,7 +2965,8 @@ namespace Dayscape
             if (!m.Alone) cm.Items.Add(T.R("Same on all screens"), null, (s, a) => { string mode; var t = en.On ? en.ThemeOn(m.Id, out mode) : selected; if (t == null) return; on = null; en.Use(t); following = true; Select(t); Sync(); });
             cm.Items.Add(new ToolStripSeparator());
             cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
-            cm.Items.Add(T.R(en.Opt("moon") ? "Hide the moon" : "Show the moon"), null, (s, a) => en.SetOpt("moon", !en.Opt("moon")));
+            bool moon = en.MoonOn(m.Id);
+            if (!m.Alone) cm.Items.Add(T.R(moon ? "Hide the moon" : "Show the moon"), null, (s, a) => en.SetMoon(m.Id, !moon));
             FMenu.Style(cm);
             cm.Closed += (s, a) => BeginInvoke((Action)cm.Dispose);
             cm.Show(preview, at);
@@ -3035,7 +3053,8 @@ namespace Dayscape
                 }
                 m.Own = null;
                 string mode = "dynamic"; var t = on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out mode) ?? selected;
-                if (on == null || on == m.Id || t == selected) { Put(m, selected.SmallAt(a), b >= 0 ? selected.SmallAt(b) : null, f); continue; }
+                int bare = en.MoonOn(m.Id) ? int.MaxValue : 1000;            // without the moon: the plain pictures
+                if (on == null || on == m.Id || t == selected) { Put(m, selected.SmallAt(a % bare), b >= 0 ? selected.SmallAt(b % bare) : null, f); continue; }
                 int a2, b2 = -1; double f2 = 0, x, y;
                 if (mode != "dynamic" && following && playing == null) a2 = Engine.Fixed(t, mode);
                 else
@@ -3044,7 +3063,7 @@ namespace Dayscape
                     if (!others.TryGetValue(t.Id, out p) || !p.Fits(DateTime.Today)) others[t.Id] = p = en.PlanFor(t, DateTime.Today);
                     p.At(sec, en.Cap(), out a2, out b2, out f2, out x, out y);
                 }
-                Put(m, t.SmallAt(a2), b2 >= 0 ? t.SmallAt(b2) : null, f2);
+                Put(m, t.SmallAt(a2 % bare), b2 >= 0 ? t.SmallAt(b2 % bare) : null, f2);
             }
         }
 

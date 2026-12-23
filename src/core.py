@@ -1050,6 +1050,18 @@ def _readable(p, cut=None, scr=()):
     return out
 
 
+def moon_on(c, name):
+    """Does this screen show the moon? The switch in Settings is for all of them, right-click a screen for just that one."""
+    return bool(c.get("moon", True)) and name not in (c.get("moonless") or [])
+
+
+def set_moon(c, name, on, names):
+    """Show or hide the moon on one of the screens 'names', the others stay as they are."""
+    off = {n for n in names if not moon_on(c, n)} - {name} | (set() if on else {name})
+    c["moon"] = bool(set(names) - off)                       # hidden on every screen = switched off
+    c["moonless"] = sorted(off) if c["moon"] else []
+
+
 def timeline(c, scr, day0):
     """Today's pictures as [(start_second, key)], key = ((theme, index) per screen)."""
     loc = c["location"]
@@ -1065,9 +1077,9 @@ def timeline(c, scr, day0):
         when = day0 + timedelta(minutes=m)
         # one and the same night on both sides of midnight: before noon the end is yesterday's, after noon the start is tomorrow's
         sky = when + timedelta(days=1 if late and m < 600 else -1 if not late and m >= 1320 else 0)
-        extra = MOON * moon_code(sky, loc["lat"], loc["lon"]) if c.get("moon", True) and any(t.get("moon") for t in ts) else 0
-        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times) + (extra if t.get("moon") else 0))
-                    for t, h in zip(ts, held))
+        extra = MOON * moon_code(sky, loc["lat"], loc["lon"]) if any(t.get("moon") and moon_on(c, s["name"]) for s, t in zip(scr, ts)) else 0
+        key = tuple((t["id"], h[1] if h else pick(t, when, loc, times) + (extra if t.get("moon") and moon_on(c, s["name"]) else 0))
+                    for s, t, h in zip(scr, ts, held))
         if not segs or segs[-1][1] != key:
             segs.append((m * 60, key))
     # a picture shown for under 6 minutes is sampling noise around a switch – fold it into its neighbour
@@ -1325,7 +1337,7 @@ def _gs(*a):
 def changed_since(c):
     """The pictures took a few seconds: has something else been chosen, or Dayscape turned off, in the meantime?"""
     new = load()
-    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "alone", "own"))
+    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "alone", "own", "moon", "moonless"))
 
 
 def show_now(c):

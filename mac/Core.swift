@@ -403,6 +403,8 @@ struct Config: Codable {
     var size: Int?                        // height of the pictures made (nothing = the screen's own, -1 = as big as they come)
     var dark: Bool?, wasDark: Bool?       // the Mac turns dark at sunset
     var style: String?, language: String?, hideIcon: Bool?, noMoon: Bool?
+    var moonless: [String]?               // screens where you hid the moon (noMoon = on all of them)
+    func moon(on key: String) -> Bool { noMoon != true && !(moonless ?? []).contains(key) }
     var slow: Double { Double(fade ?? 3600) }
 }
 
@@ -662,7 +664,7 @@ final class Engine {
             guard let id = Self.themeID(c, s.key), let t = theme(id) else { continue }
             let hit: (look: Look, left: Double)
             if let h = (c.held ?? [:])[c.same ? "*" : s.key], h.theme == id, (0..<t.count).contains(h.pic) { hit = (Look(a: h.pic, b: h.pic, step: 0, of: 1), 3600) }
-            else { hit = cache[id] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { c.noMoon == true ? 0 : Moon.code(day0, $0, place.lat, place.lon) }; cache[id] = hit }
+            else { let moon = c.moon(on: s.key), k = id + (moon ? "" : " -"); hit = cache[k] ?? Self.lookNow(t, t.moments(day0, place.lat, place.lon), sec, c.slow) { moon ? Moon.code(day0, $0, place.lat, place.lon) : 0 }; cache[k] = hit }
             let have = NSWorkspace.shared.desktopImageURL(for: s)
             if let h = have, before[s.key] == nil, !h.path.hasPrefix(Store.dir.path) { before[s.key] = h.path }
             var px = s.convertRectToBacking(NSRect(origin: .zero, size: s.frame.size)).size

@@ -1238,8 +1238,9 @@ class Window(Adw.ApplicationWindow):
             item(_("Same on all screens"), lambda: self.same_everywhere(name))
         box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
         item(_("Follow the sun again") if alone else _("Leave this screen alone"), lambda: self.leave_alone(name, not alone))
-        moon = self.moon_row.get_active()
-        item(_("Hide the moon") if moon else _("Show the moon"), lambda: self.moon_row.set_active(not moon))
+        moon = core.moon_on(self.c, name)
+        if not alone:
+            item(_("Hide the moon") if moon else _("Show the moon"), lambda: self.moon_here(name, not moon))
         if alone and core.desktop() != "kde":
             item(_("Choose picture…"), lambda: self.choose_own(name))
         pop.set_child(box)
@@ -1254,6 +1255,14 @@ class Window(Adw.ApplicationWindow):
         """This screen's landscape on all of them."""
         tid = self.c.get("theme") if self.c.get("same", True) else self.c["screens"].get(name) or self.c.get("theme")
         self.c["theme"], self.c["same"], self.c["shuffle"] = tid, True, False
+        self.changed()
+
+    def moon_here(self, name, on):
+        """The moon on just this screen."""
+        core.set_moon(self.c, name, on, [s["name"] for s in self.scr])
+        self._setting = True
+        self.moon_row.set_active(self.c["moon"])
+        self._setting = False
         self.changed()
 
     def leave_alone(self, name, on):
@@ -1299,6 +1308,10 @@ class Window(Adw.ApplicationWindow):
         self.changed()
 
     def set_opt(self, key, val):
+        if key == "moon":
+            if getattr(self, "_setting", False):          # the switch only follows what you chose for a screen
+                return
+            self.c["moonless"] = []                       # the switch is for every screen
         self.c[key] = val
         if key == "same" and not val:
             for s in self.scr:                            # start every screen from the current theme

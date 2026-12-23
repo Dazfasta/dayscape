@@ -37,7 +37,13 @@ extension Model {
         if pick == config.theme, ids.count > 1 { pick = ids[(d + 1) % ids.count] }
         var c = config; c.day = d; c.theme = pick; c.same = true; c.screens = [:]; c.held = nil; config = c; preview = pick
     }
-    func showMoon(_ on: Bool) { config.noMoon = on ? nil : true; engine.update() }
+    /// For one screen (you right-clicked it), or for all of them (the switch in Settings).
+    func showMoon(_ on: Bool, on key: String? = nil) {
+        var off: [String] = []
+        if let k = key { off = mons.map { $0.key }.filter { $0 == k ? !on : !config.moon(on: $0) } }
+        let none = key == nil ? !on : off.count == mons.count          // hidden on every screen = switched off
+        config.noMoon = none ? true : nil; config.moonless = none || off.isEmpty ? nil : off; engine.update()
+    }
     func shuffle(_ on: Bool) { stopPlay(); config.day = nil; config.shuffle = on ? true : nil; engine.update(); if on { at = Model.nowSeconds() } }
 
     // dark at night, light by day

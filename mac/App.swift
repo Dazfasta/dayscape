@@ -51,7 +51,7 @@ final class Model: ObservableObject {
     }
     func blend(_ t: Theme, _ sec: Double) -> (a: Int, b: Int, f: Double, long: Double) { t.blend(moments(t), sec, config.slow) }
     /// The moon as it is at that time of day, 0 when there is none to see.
-    func moon(_ t: Theme, _ sec: Double) -> Int { t.moon.isEmpty || config.noMoon == true ? 0 : Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon) }
+    func moon(_ t: Theme, _ sec: Double, on key: String) -> Int { t.moon.isEmpty || !config.moon(on: key) ? 0 : Moon.code(Calendar.current.startOfDay(for: Date()), sec, place.lat, place.lon) }
     // MARK: your screens
     func theme(on key: String) -> Theme? {
         if config.same || key == screen || !config.on { return shown }
@@ -401,7 +401,7 @@ struct Stage: View {
             if let n = NSScreen.screens.first(where: { $0.key == s.key }), let u = NSWorkspace.shared.desktopImageURL(for: n) { Pic(url: u, side: side) } else { Color(white: 0.12) }
         } else if let t = m.theme(on: s.key) {
             if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side) }
-            else { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, m.at)) }
+            else { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, m.at, on: s.key)) }
         }
     }
     var body: some View {
@@ -429,7 +429,7 @@ struct Stage: View {
                         Divider()
                     }
                     if m.mons.count > 1 || alone { Button(alone ? T.r("Follow the sun again") : T.r("Leave this screen alone")) { m.leaveAlone(s.key, !alone) } }
-                    Button(m.config.noMoon == true ? T.r("Show the moon") : T.r("Hide the moon")) { m.showMoon(m.config.noMoon == true) }
+                    if !alone { let moon = m.config.moon(on: s.key); Button(moon ? T.r("Hide the moon") : T.r("Show the moon")) { m.showMoon(!moon, on: s.key) } }
                 }
                 .help(m.mons.count > 1 ? T.r("Click to choose a landscape just for this screen · Right-click for more") : T.r("Your desktop at the time below – every screen, as it will look"))
                 .position(x: r.midX, y: r.midY)
