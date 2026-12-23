@@ -223,7 +223,7 @@ def draw_moon(im, i, place, box):
     spot = (at[0], at[1], at[0] + small[0], at[1] + small[1])
     im.paste(im.crop(spot).resize((4, 4), Image.BOX).resize(small, Image.BICUBIC), spot, dim.resize(small, Image.BOX))
     dim = Image.new("L", (S, S))                             # … and the dark part: just a hint
-    ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(125 * q * q))
+    ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(36 * q * q))
     im.paste((58, 70, 104), (at[0], at[1], at[0] + small[0], at[1] + small[1]), dim.resize(small, Image.BOX))
     im.paste(face.resize(small, Image.BOX), at, shape.resize(small, Image.BOX))
 

@@ -191,7 +191,7 @@ enum Moon {
             colors.append(red ? rgb(205, 88, 52, a) : rgb(150, 178, 235, a)); at.append(CGFloat(f))
         }
         if !day, let g = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: at) { c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: CGFloat(5.8 * r), options: []) }
-        if !day { c.setFillColor(rgb(58, 70, 104, 0.49 * q * q)); c.fillEllipse(in: disc(cx, cy, r)) }     // the dark part: just a hint
+        if !day { c.setFillColor(rgb(58, 70, 104, 0.14 * q * q)); c.fillEllipse(in: disc(cx, cy, r)) }     // the dark part: just a hint
         let rx = -sin(tilt), ry = cos(tilt)                   // towards the lit side
         let point = { (u: Double, v: Double) -> CGPoint in CGPoint(x: cx + r * (u * rx + v * ry), y: cy + r * (u * ry - v * rx)) }
         var edge: [CGPoint] = []                              // along the rim, then back where day meets night on it
