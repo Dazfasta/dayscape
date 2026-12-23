@@ -13,7 +13,20 @@ Like the dynamic wallpapers on a Mac, but with every resolution, every screen, a
 
 Made by Dayscape with AI, 95 pictures each. The light follows the real sun, from the first red on the tops to the last glow. When and how high depends on where you live. Click one in the app and it downloads.
 
-**And the real moon.** Is it up where you live tonight? Then it is up in your landscape, with the shape it has today: thin, half or full, with its light on the water.
+## The real moon
+
+![The moon over Everbay: thin, half, almost full, full and close, and red at a total eclipse](docs/moon.jpg)
+
+Is the moon up where you live tonight? Then it is up in your landscape too, just as it looks in your own sky:
+
+- **Its phase**: thin, half or full, leaning the way it does where you are.
+- **When it rises and sets** in your city. Below the horizon there is no moon, and the night is a little darker.
+- **Its way through the night**, in a low arc, with its light on the water.
+- **Bigger when it is close** to the Earth, and **red** on nights with a total eclipse you can see.
+- In the daytime it is only a faint hint in the blue.
+
+Eight of the ten landscapes have it. Fjord and Winter Lake have northern lights instead. Rather without? Right-click a screen, or switch it off in Settings.
+Everything is worked out on your own computer.
 
 ## Why Dayscape
 

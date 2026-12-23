@@ -168,6 +168,17 @@ enum Moon {
         let low = max(0, 1.3 * r - y)                        // a very wide screen cuts the top away: a little lower then
         return low > 0.045 * h || x < r || x > Double(size.width) - r ? nil : (x, y + low, r)
     }
+    /// No stars through the moon: the sky behind it without details (4 × 4 fields, softly joined). y from the top.
+    static func calm(_ c: CGContext, _ cx: Double, _ cy: Double, _ r: Double, _ high: Double, _ q: Double) {
+        let box = CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r).integral
+        guard let part = c.makeImage()?.cropping(to: box),
+              let few = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+        few.interpolationQuality = .high; few.draw(part, in: CGRect(x: 0, y: 0, width: 4, height: 4))
+        guard let sky = few.makeImage() else { return }
+        let to = CGRect(x: box.minX, y: CGFloat(high) - box.maxY, width: box.width, height: box.height)
+        c.saveGState(); c.addEllipse(in: CGRect(x: cx - r, y: high - cy - r, width: 2 * r, height: 2 * r)); c.clip()
+        c.setAlpha(CGFloat(q)); c.interpolationQuality = .high; c.draw(sky, in: to); c.restoreGState()
+    }
     /// Draws it at full strength times 'q', with y counted from the bottom like everything in Core Graphics.
     static func draw(_ c: CGContext, _ code: Int, _ cx: Double, _ cy: Double, _ full: Double, _ q: Double) {
         let r = full * (isDay(code) ? 0.5 : 1)              // in the daytime just a hint
@@ -596,6 +607,7 @@ enum Fit {
             if code % 9 > 0, let p = Moon.spot(place, size, code) {
                 let w = Moon.water(code, place, size); c.setFillColor(CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: Moon.shine(code).map { CGFloat($0) } + [CGFloat(w.strength)])!)
                 for s in w.shapes { c.addLines(between: s.map { CGPoint(x: $0.x, y: size.height - $0.y) }); c.closePath(); c.fillPath() }
+                if !Moon.isDay(code) { Moon.calm(c, p.x, p.y, p.r, Double(x.height), Double(code % 9) / 8) }
                 Moon.draw(c, code, p.x, Double(x.height) - p.y, p.r, Double(code % 9) / 8) }
             return c.makeImage().map { jpg($0, dst, 0.93) } ?? false
         }
@@ -687,6 +699,23 @@ final class Engine {
         return (now, 3600)
     }
 
+    /// Is a game or a film filling a screen right now? Then the pictures can wait.
+    static func fullScreen() -> Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid(), app.bundleIdentifier != "com.apple.finder",
+              let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+        let sizes = NSScreen.screens.map { CGSize(width: $0.frame.width, height: $0.frame.height - $0.safeAreaInsets.top) }
+        for w in all where w[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier {
+            guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b) else { continue }
+            if sizes.contains(where: { r.width >= $0.width && r.height >= $0.height }) { return true }
+        }
+        return false
+    }
+    /// The next picture, but never in the middle of a game: then it looks again in a minute.
+    private func calmly() {
+        guard Self.fullScreen() else { update(); return }
+        let t = Timer(timeInterval: 60, repeats: false) { [weak self] _ in self?.calmly() }
+        t.tolerance = 10; RunLoop.main.add(t, forMode: .common); timer = t
+    }
     func update() {
         timer?.invalidate(); timer = nil
         let now = Date(), day0 = Calendar.current.startOfDay(for: now), sec = now.timeIntervalSince(day0)
@@ -739,7 +768,7 @@ final class Engine {
             guard let self = self, Set(self.parts.values.joined().map { $0.lastPathComponent }) == keep else { return }
             self.work.async { Fit.clean(keep) }
         }
-        let t = Timer(timeInterval: max(5, next + 1), repeats: false) { [weak self] _ in self?.update() }
+        let t = Timer(timeInterval: max(5, next + 1), repeats: false) { [weak self] _ in self?.calmly() }
         t.tolerance = 10                                  // lets the Mac bundle it with other wake-ups
         RunLoop.main.add(t, forMode: .common); timer = t
     }

@@ -41,6 +41,15 @@ def mode(m):
 
 
 def refit():
+    import fcntl
+    os.makedirs(core.CACHE, exist_ok=True)
+    one = open(SHAPE + ".lock", "w")
+    try:
+        fcntl.flock(one, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return                                   # another one is waiting for the game already
+    core.wait_for_game()                         # a game may change the resolution, and change it back
+    one.close()
     new = shape()
     try:
         with open(SHAPE) as f:
@@ -65,6 +74,9 @@ def tick():
     import kde
     plan = kde.load_plan()
     if not plan:
+        return
+    if core.gaming():                            # never in the middle of a game: look again in a minute
+        print(60)
         return
     n = core.sun.now()
     sec = n.hour * 3600 + n.minute * 60 + n.second

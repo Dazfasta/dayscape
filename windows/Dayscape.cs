@@ -509,6 +509,28 @@ namespace Dayscape
             try { IntPtr r, p = FindWindow("Progman", null); if (p != IntPtr.Zero) SendMessageTimeout(p, 0x052C, IntPtr.Zero, IntPtr.Zero, 2, 500, out r); } catch { }
         }
 
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+        /// <summary>Is a game or a film filling a screen right now? Then the pictures can wait.</summary>
+        public static bool FullScreen()
+        {
+            try
+            {
+                int state; if (SHQueryUserNotificationState(out state) == 0 && state == 3) return true;      // a game that owns the screen
+                IntPtr h = GetForegroundWindow(); RECT r;
+                if (h == IntPtr.Zero || !GetWindowRect(h, out r) || (GetWindowLong(h, -16) & 0xC00000) == 0xC00000) return false;       // with a title bar: only maximized
+                var name = new StringBuilder(64); GetClassName(h, name, 64);
+                if (name.ToString() == "Progman" || name.ToString() == "WorkerW") return false;               // the desktop itself
+                var b = Screen.FromHandle(h).Bounds;
+                return r.Left <= b.Left && r.Top <= b.Top && r.Right >= b.Right && r.Bottom >= b.Bottom;
+            }
+            catch { return false; }
+        }
+
         /// <summary>The picture on these screens (null = every one), except those left alone.</summary>
         public static void Set(string path, ICollection<string> alone, ICollection<string> on = null)
         {
@@ -742,6 +764,39 @@ namespace Dayscape
     /// + 6 * (size 0–4, from how far away it is, + 5 * (how far along its way 0–13)))))). Just fits in an int.</summary>
     static class Moon
     {
+        /// <summary>The part of the picture at x0, y0 with only its slow changes left: the mean of 4 × 4 fields, softly joined.</summary>
+        static void Calm(Bitmap bm, Bitmap to, int x0, int y0)
+        {
+            int s = to.Width; var m = new double[4, 4, 3];
+            using (var part = new Bitmap(s, s, PixelFormat.Format24bppRgb))
+            {
+                using (var f = Graphics.FromImage(part)) f.DrawImage(bm, new Rectangle(0, 0, s, s), new Rectangle(x0, y0, s, s), GraphicsUnit.Pixel);
+                var d = part.LockBits(new Rectangle(0, 0, s, s), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                var row = new byte[d.Stride]; var n = new int[4, 4];
+                for (int y = 0; y < s; y++)
+                {
+                    Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), row, 0, row.Length);
+                    for (int x = 0; x < s; x++) { int i = x * 4 / s, j = y * 4 / s; n[i, j]++; for (int c = 0; c < 3; c++) m[i, j, c] += row[x * 3 + c]; }
+                }
+                part.UnlockBits(d);
+                for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) for (int c = 0; c < 3; c++) m[i, j, c] /= Math.Max(1, n[i, j]);
+            }
+            var o = to.LockBits(new Rectangle(0, 0, s, s), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+            var line = new byte[o.Stride];
+            for (int y = 0; y < s; y++)
+            {
+                double v = Math.Max(0, Math.Min(3, (y + .5) * 4 / s - .5)); int j = Math.Min(2, (int)v); v -= j;
+                for (int x = 0; x < s; x++)
+                {
+                    double u = Math.Max(0, Math.Min(3, (x + .5) * 4 / s - .5)); int i = Math.Min(2, (int)u); u -= i;
+                    for (int c = 0; c < 3; c++) line[x * 4 + c] = (byte)Math.Round((m[i, j, c] * (1 - u) + m[i + 1, j, c] * u) * (1 - v) + (m[i, j + 1, c] * (1 - u) + m[i + 1, j + 1, c] * u) * v);
+                    line[x * 4 + 3] = 255;
+                }
+                Marshal.Copy(line, 0, new IntPtr(o.Scan0.ToInt64() + (long)y * o.Stride), line.Length);
+            }
+            to.UnlockBits(o);
+        }
+
         /// <summary>Has it taken a step along its way between two pictures at night? A slow fade would show two moons.</summary>
         public static bool Moved(int a, int b)
         {
@@ -883,6 +938,20 @@ namespace Dayscape
                     }
                     b.InterpolationColors = mix;
                     g.FillPath(b, path);
+                }
+            }
+            if (!day)                                                 // no stars through the moon: the sky behind it without details
+            {
+                int s = (int)Math.Ceiling(2 * r) + 4, x0 = (int)Math.Floor(cx - s / 2.0), y0 = (int)Math.Floor(cy - s / 2.0);
+                g.Flush(FlushIntention.Sync);
+                using (var sky = new Bitmap(s, s, PixelFormat.Format32bppPArgb))
+                {
+                    Calm(bm, sky, x0, y0);
+                    using (var ia = new ImageAttributes())
+                    {
+                        ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)q });
+                        using (var t = new TextureBrush(sky, new Rectangle(0, 0, s, s), ia)) { t.TranslateTransform(x0, y0); g.FillEllipse(t, (float)(cx - r), (float)(cy - r), (float)(2 * r), (float)(2 * r)); }
+                    }
                 }
             }
             if (!day) using (var b = new SolidBrush(Color.FromArgb((int)(125 * q * q), 58, 70, 104))) g.FillEllipse(b, (float)(cx - r), (float)(cy - r), (float)(2 * r), (float)(2 * r));     // the dark part: just a hint
@@ -1506,9 +1575,9 @@ namespace Dayscape
             BuildTray();
             if (removing) return;
             SystemEvents.UserPreferenceChanged += (s, e) => ui.Post(_ => Restyle(), null);
-            timer.Tick += (s, e) => { timer.Stop(); Tick(); };
+            timer.Tick += (s, e) => { timer.Stop(); if (On && Wall.FullScreen()) { timer.Interval = 30000; timer.Start(); } else Tick(); };       // never in the middle of a game
             settle.Interval = 2000;
-            settle.Tick += (s, e) => { settle.Stop(); shownKey = null; Refresh(); };
+            settle.Tick += (s, e) => { settle.Stop(); if (Wall.FullScreen()) { settle.Interval = 15000; settle.Start(); return; } settle.Interval = 2000; shownKey = null; Refresh(); };
             SystemEvents.DisplaySettingsChanged += (s, e) => Later();
             SystemEvents.TimeChanged += (s, e) => Later();
             SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) Later(); };

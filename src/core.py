@@ -218,7 +218,11 @@ def draw_moon(im, i, place, box):
     if day:                                                  # only the lit part, and the sky shines through its seas
         im.paste((250, 251, 252), (at[0], at[1], at[0] + small[0], at[1] + small[1]), ImageChops.multiply(shape, face).resize(small, Image.BOX))
         return
-    dim = Image.new("L", (S, S))                             # the dark part: just a hint
+    dim = Image.new("L", (S, S))                             # no stars through the moon: the sky behind it without details …
+    ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(255 * q))
+    spot = (at[0], at[1], at[0] + small[0], at[1] + small[1])
+    im.paste(im.crop(spot).resize((4, 4), Image.BOX).resize(small, Image.BICUBIC), spot, dim.resize(small, Image.BOX))
+    dim = Image.new("L", (S, S))                             # … and the dark part: just a hint
     ImageDraw.Draw(dim).ellipse((c + ox - R, c + oy - R, c + ox + R, c + oy + R), fill=round(125 * q * q))
     im.paste((58, 70, 104), (at[0], at[1], at[0] + small[0], at[1] + small[1]), dim.resize(small, Image.BOX))
     im.paste(face.resize(small, Image.BOX), at, shape.resize(small, Image.BOX))
@@ -1299,6 +1303,32 @@ def render(key, scr, small=False, size=None, scale=1.0):
     return canvas
 
 
+def gaming():
+    """Is a game or a film filling the screen right now? Then the pictures can wait."""
+    try:
+        r = subprocess.run(["busctl", "--user", "--auto-start=no", "get-property", "com.feralinteractive.GameMode",
+                            "/com/feralinteractive/GameMode", "com.feralinteractive.GameMode", "ClientCount"],
+                           capture_output=True, text=True, timeout=5).stdout.split()
+        if len(r) == 2 and int(r[1]) > 0:
+            return True
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    if not shutil.which("xprop"):
+        return False
+    try:                                         # games run through X, also on Wayland: is the window in front full screen?
+        w = re.search(r"0x[0-9a-f]+", subprocess.run(["xprop", "-root", "_NET_ACTIVE_WINDOW"], capture_output=True, text=True, timeout=5).stdout)
+        return bool(w) and int(w[0], 16) > 0 and "_NET_WM_STATE_FULLSCREEN" in subprocess.run(
+            ["xprop", "-id", w[0], "_NET_WM_STATE"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def wait_for_game():
+    """Sleeps until the game is over."""
+    while gaming():
+        time.sleep(60)
+
+
 def ensure_frame(key, scr, c=None):
     f = scale_for(c or {}, scr, key)
     p = frame_path(key, scr, f)
@@ -1690,6 +1720,7 @@ def other_changer():
 if __name__ == "__main__":
     import sys
     if "--update" in sys.argv:
+        wait_for_game()
         c = load()
         if c.get("active") and c.get("theme"):
             print(f"Dayscape: {apply(c)} pictures today")

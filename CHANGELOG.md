@@ -21,6 +21,7 @@
 - **A new preview.** Your screens look like real screens, whatever their sizes, in front of the same light. Press play to see the
   whole day in ten seconds. Click a screen to choose its landscape, right-click it for the rest.
 - **Windows: a landscape of its own for each screen**, like on Linux
+- **Quiet while you play.** When a game or a film fills the screen, Dayscape waits with the next picture and catches up afterwards.
 - **Quit keeps the wallpaper.** Quit on the icon by the clock only closes Dayscape. Your old wallpaper comes back when you turn Dayscape off in
   Settings or uninstall it.
 - Donate sits at the top of the window, and on Linux Dayscape is turned off in Settings
