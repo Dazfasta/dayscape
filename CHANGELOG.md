@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.1.14
 
 - Windows: **the desktop follows the slider while you drag**, at once. Before, the wallpaper waited until you had let go for a while, and
   then for an 8K picture
