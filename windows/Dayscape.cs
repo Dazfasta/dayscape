@@ -449,6 +449,7 @@ namespace Dayscape
         /// <summary>How long one picture takes to fade into the next – just a moment when the light changes side.</summary>
         double Fade(int prev, int i, int cap)
         {
+            if (Moon.Moved(Segs[prev].Pic / 1000, Segs[i].Pic / 1000)) cap = Math.Min(cap, 3);
             if (theme.IsLight && cap >= 3600) return Math.Min(Len(prev), Len(i));       // the light wanders all day: always on its way to the next
             if (!theme.IsLight && cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
             return Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
@@ -555,6 +556,30 @@ namespace Dayscape
         /// <summary>The picture on one screen now.</summary>
         public static string Shown(string id) { var x = Current().FirstOrDefault(y => y[0] == id); return x == null ? "" : x[1]; }
 
+        static readonly string Win0 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
+
+        /// <summary>Is this Windows' own copy of the wallpaper? It is overwritten as soon as another one is set.</summary>
+        static bool Copy(string p) { return Path.GetFileName(p).StartsWith("Transcoded", StringComparison.OrdinalIgnoreCase); }
+
+        /// <summary>A picture that can be given back later. Set by another program, Windows only names its own copy: then the real file,
+        /// or the copy put aside. Never one of Dayscape's own (they are gone after an uninstall): Windows' own instead.</summary>
+        public static string Keep(string p)
+        {
+            try
+            {
+                if (p != "" && Copy(p))
+                {
+                    string real = "", had = p;
+                    if (Path.GetFileName(p).Equals("TranscodedWallpaper", StringComparison.OrdinalIgnoreCase))
+                        using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop")) if (k != null) real = k.GetValue("WallPaper") as string ?? "";
+                    if (real != "" && !Copy(real) && (File.Exists(real) || real.StartsWith(Store.Data, StringComparison.OrdinalIgnoreCase))) p = real;
+                    else { p = Path.Combine(Path.GetDirectoryName(had), "Wallpaper before Dayscape" + Path.GetFileName(had).Substring(10).Replace("Wallpaper", "") + ".jpg"); File.Copy(had, p, true); }
+                }
+            }
+            catch { }
+            return p.StartsWith(Store.Data, StringComparison.OrdinalIgnoreCase) && File.Exists(Win0) ? Win0 : p;
+        }
+
         /// <summary>The wallpaper you had, per screen, so Quit can give it back.</summary>
         public static List<string[]> Current()
         {
@@ -590,6 +615,7 @@ namespace Dayscape
             {
                 foreach (var o in old)
                 {
+                    if (o[0] != "position" && o[1] != "" && (Copy(o[1]) || !File.Exists(o[1])) && File.Exists(Win0)) o[1] = Win0;      // gone since then
                     if (o[0] == "position") { if (w != null) w.SetPosition(int.Parse(o[1])); continue; }
                     if (w != null && o[0] != "") w.SetWallpaper(o[0], o[1]);
                     else SystemParametersInfo(0x14, 0, o[1], 3);
@@ -716,6 +742,13 @@ namespace Dayscape
     /// + 6 * (size 0–4, from how far away it is, + 5 * (how far along its way 0–13)))))). Just fits in an int.</summary>
     static class Moon
     {
+        /// <summary>Has it taken a step along its way between two pictures at night? A slow fade would show two moons.</summary>
+        public static bool Moved(int a, int b)
+        {
+            Func<int, int> way = c => c / 5 / 42 / 24 / 6 / 5; Func<int, bool> day = c => c / 5 / 42 / 24 % 6 == 5;
+            return a % 5 > 0 && b % 5 > 0 && way(a) != way(b) && !day(a) && !day(b);
+        }
+
         /// <summary>Its height, how much of it is lit (0–1) and which way the lit side points (degrees from straight up, to the left).
         /// Good to about half a degree – plenty for a wallpaper.</summary>
         public static void Position(DateTime utc, double lat, double lon, out double alt, out double lit, out double tilt)
@@ -1860,9 +1893,7 @@ namespace Dayscape
             off = false;
             if (!On)
             {
-                // never "give back" one of Dayscape's own pictures (they are gone after an uninstall): Windows' own instead
-                string win0 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
-                C["previous"] = Wall.Current().Select(x => (object)(x[1].StartsWith(Store.Data, StringComparison.OrdinalIgnoreCase) && File.Exists(win0) ? new[] { x[0], win0 } : x)).ToArray();
+                C["previous"] = Wall.Current().Select(x => (object)new[] { x[0], x[0] == "position" ? x[1] : Wall.Keep(x[1]) }).ToArray();
                 Store.Autostart = true;
             }
             C["theme"] = t.Id;
@@ -1981,7 +2012,7 @@ namespace Dayscape
                     else                                                    // what it shows now is what Quit gives back later
                     {
                         var now = Wall.Current().Where(x => x[0] == id && !x[1].StartsWith(Store.Data, StringComparison.OrdinalIgnoreCase)).ToList();
-                        if (now.Count > 0) C["previous"] = old.Where(x => x[0] != id).Concat(now).Select(x => (object)x).ToArray();
+                        if (now.Count > 0) C["previous"] = old.Where(x => x[0] != id).Concat(now.Select(x => new[] { x[0], Wall.Keep(x[1]) })).Select(x => (object)x).ToArray();
                     }
                 }
                 C["alone"] = list.Select(x => (object)x).ToArray();

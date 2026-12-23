@@ -32,7 +32,8 @@
 - **Windows: themes in categories** like on Linux: Dayscape Originals first, then macOS by version, then your own
 - **Windows: faster and smoother.** The window opens quicker with themes in it, pictures load without holding it up, and corners and help
   texts look better
-- Windows: turning Dayscape off or uninstalling gives back your colours and lock screen as well as your wallpaper
+- Windows: turning Dayscape off or uninstalling gives back your colours and lock screen as well as your wallpaper, also a wallpaper that
+  another program had set
 - **Only Dayscape's own landscapes in the list.** Apple's wallpapers and the anime and game themes are gone from it. If you have
   downloaded one, you keep it, and you can still add a wallpaper file from your own Mac (`.heic`).
 

@@ -1145,9 +1145,18 @@ def same_light(a, b):
         return True
 
 
+def moon_moved(a, b):
+    """Has the moon taken a step along its way between two pictures at night? A slow fade would show two moons."""
+    a, b = a // MOON, b // MOON
+    way, day = (lambda c: c // 5 // 42 // 24 // 6 // 5), (lambda c: c // 5 // 42 // 24 % 6 == 5)
+    return a % 5 > 0 and b % 5 > 0 and way(a) != way(b) and not day(a) and not day(b)
+
+
 def fade_len(ka, kb, la, lb, smooth=True):
     """Seconds the fade between two frames takes; they are shown for la and lb seconds."""
     changed = [a[0] for a, b in zip(ka, kb) if tuple(a) != tuple(b)]
+    if any(moon_moved(a[1], b[1]) for a, b in zip(ka, kb)):
+        return min(QUICK, la / 2, lb / 2)
     if changed and all(is_light(t) for t in changed):        # the light wanders all day: always on its way to the next
         cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
         return min(la, lb) if cap >= SMOOTH else min(cap, la / 2, lb / 2)
