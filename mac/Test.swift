@@ -186,4 +186,30 @@ func shareproof() {
         }
     }
 }
+/// The window's own buttons: pictures of them, clicks on each, and clicks beside them with the landscapes scrolled in underneath.  --lights
+func lights() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.regular)
+    typealias F = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    let f = unsafeBitCast(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage"), to: F.self), m = Model(); m.preview = m.themes.first?.id; m.config.theme = m.preview; m.at = 12 * 3600; m.ready()
+    let w = makeWindow(m); w.center(); w.makeKeyAndOrderFront(nil); app.activate(ignoringOtherApps: true)
+    func shot(_ n: String) { if let i = f(.null, 8, UInt32(w.windowNumber), 1)?.takeRetainedValue() { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: Store.dir.appendingPathComponent(n + ".png")) } }
+    func click(_ x: CGFloat, _ y: CGFloat) {
+        let p = NSPoint(x: x, y: w.frame.height - y)
+        for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { let e = NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!; if t == .leftMouseDown { NSApp.postEvent(NSEvent.mouseEvent(with: .leftMouseUp, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)!, atStart: false); NSApp.sendEvent(e) } }
+    }
+    func scroller(_ v: NSView) -> NSScrollView? { (v as? NSScrollView) ?? v.subviews.lazy.compactMap(scroller).first }
+    let was = (m.config.theme, m.preview, m.at), size = w.frame.size
+    var hold: CGFloat?      // the real pointer is somewhere else and would let go at once
+    Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in if let h = hold, Near.shared.x != h { print("satt", h); Near.shared.x = h } }
+    var steps: [(Double, () -> Void)] = [
+        (2.5, { shot("vila") }), (0.1, { hold = 45 }), (0.8, { shot("nara"); hold = 75 }), (0.8, { shot("nara2"); hold = nil; Near.shared.x = nil }),
+        (0.3, { let s = scroller(w.contentView!)!; s.contentView.scroll(to: NSPoint(x: 0, y: 700)); s.reflectScrolledClipView(s.contentView) }), (0.8, { shot("bladdrad") })]
+    for (x, y) in [(2.0, 30.0), (30, 1), (30, 46), (60, 50), (90, 56), (99, 22), (112, 40), (105, 56)] { steps.append((0.25, { click(x, y) })) }
+    steps += [(0.6, { print(m.config.theme == was.0 && m.preview == was.1 && m.at == was.2 && m.getting.isEmpty && w.isVisible && !w.isMiniaturized ? "OK   " : "FEL  ", "miss bredvid ändrar inget") }),
+        (0.2, { click(20, 9) }), (0.2, {}), (0.3, { print(w.isVisible ? "FEL  " : "OK   ", "stäng"); w.makeKeyAndOrderFront(nil) }),
+        (0.8, { click(72, 22) }), (1.2, { print(w.frame.size != size ? "OK   " : "FEL  ", "maximera", w.frame.size); click(72, 22) }), (1.2, { print(w.frame.size == size ? "OK   " : "FEL  ", "tillbaka") }),
+        (0.3, { click(44, 30) }), (1.5, { print(w.isMiniaturized ? "OK   " : "FEL  ", "minimera"); exit(0) })]
+    func go(_ k: Int) { guard k < steps.count else { return }; DispatchQueue.main.asyncAfter(deadline: .now() + steps[k].0) { steps[k].1(); go(k + 1) } }
+    go(0); app.run()
+}
 #endif

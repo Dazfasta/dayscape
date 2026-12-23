@@ -388,15 +388,6 @@ let TEXTS = #"""
 "Запускать при входе",
 "Starta vid inloggning"
 ],
-"macOS didn't allow it. Move Dayscape to Applications and try again.": [
-"macOS hat es nicht erlaubt. Bewege Dayscape in „Programme“ und versuche es erneut.",
-"macOS no lo permitió. Mueve Dayscape a Aplicaciones e inténtalo de nuevo.",
-"macOS ne l'a pas autorisé. Placez Dayscape dans Applications et réessayez.",
-"macOS na to nie pozwolił. Przenieś Dayscape do Aplikacji i spróbuj ponownie.",
-"O macOS não permitiu. Mova o Dayscape para Aplicativos e tente de novo.",
-"macOS не разрешила. Переместите Dayscape в «Программы» и попробуйте ещё раз.",
-"macOS tillät det inte. Flytta Dayscape till Program och försök igen."
-],
 "So the wallpaper follows the sun after a restart too": [
 "Damit das Hintergrundbild auch nach einem Neustart der Sonne folgt",
 "Así el fondo sigue al sol también tras reiniciar",
@@ -1143,6 +1134,15 @@ let TEXTS = #"""
 "{} temas · {}",
 "Тем: {} · {}",
 "{} teman · {}"
+],
+"macOS didn't allow it. Move Dayscape to Applications and try again.": [
+"macOS hat es nicht erlaubt. Bewege Dayscape in „Programme“ und versuche es erneut.",
+"macOS no lo permitió. Mueve Dayscape a Aplicaciones e inténtalo de nuevo.",
+"macOS ne l'a pas autorisé. Placez Dayscape dans Applications et réessayez.",
+"macOS na to nie pozwolił. Przenieś Dayscape do Aplikacji i spróbuj ponownie.",
+"O macOS não permitiu. Mova o Dayscape para Aplicativos e tente de novo.",
+"macOS не разрешила. Переместите Dayscape в «Программы» и попробуйте ещё раз.",
+"macOS tillät det inte. Flytta Dayscape till Program och försök igen."
 ],
 "Thank you! Your feedback has been sent": [
 "Danke! Dein Feedback wurde gesendet",

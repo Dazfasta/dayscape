@@ -564,6 +564,65 @@ struct PlacePicker: View {
     }
 }
 
+/// Close, minimise and maximise. They look like on any Mac until the pointer is on them: then a pane of glass comes up and they
+/// grow, like the Dock. Each has a place of its own that never moves, so the one you aim at stays under the pointer.
+/// The spot around them takes the clicks that miss, so they never reach a landscape that has scrolled in underneath.
+final class Near: ObservableObject { static let shared = Near(); @Published var x: CGFloat?; static weak var win: NSWindow? }
+struct Lights: View {
+    @ObservedObject var near = Near.shared
+    static let slot: CGFloat = 30, high: CGFloat = 38, rest: [CGFloat] = [5, -2, -9]      // at rest they stand closer together
+    func size(_ i: Int) -> CGFloat {
+        guard let x = near.x else { return 14 }
+        let d = abs(x - (CGFloat(i) + 0.5) * Self.slot) / (Self.slot * 1.6)
+        return 15 + 11 * (d < 1 ? (cos(d * .pi) + 1) / 2 : 0)
+    }
+    func press(_ i: Int) {
+        guard let w = Near.win else { return }
+        let full = w.styleMask.contains(.fullScreen)
+        switch i {
+        case 0: w.close()
+        case 1: if full { w.toggleFullScreen(nil) } else { w.miniaturize(nil) }
+        default: if full || NSEvent.modifierFlags.contains(.option) { w.toggleFullScreen(nil) } else { w.zoom(nil) }
+        }
+        near.x = nil
+    }
+    func light(_ i: Int, _ c: Color, _ sign: String, _ say: String) -> some View {
+        Button { press(i) } label: {
+            Circle().fill(c).overlay(Circle().strokeBorder(.black.opacity(0.14), lineWidth: 0.5))
+                .overlay { Image(systemName: sign).font(.system(size: size(i) * 0.44, weight: .heavy)).foregroundColor(.black.opacity(0.62)).opacity(near.x == nil ? 0 : 1) }
+                .frame(width: size(i), height: size(i)).offset(x: near.x == nil ? Self.rest[i] : 0).frame(width: Self.slot, height: Self.high).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(T.r(say)).accessibilityLabel(T.r(say))
+    }
+    var body: some View {
+        HStack(spacing: 0) {
+            light(0, Color(red: 1, green: 0.373, blue: 0.341), "xmark", "Close")
+            light(1, Color(red: 0.996, green: 0.737, blue: 0.18), "minus", "Minimise")
+            light(2, Color(red: 0.157, green: 0.784, blue: 0.251), "arrow.up.left.and.arrow.down.right", "Maximise")
+        }
+        .onContinuousHover { if case .active(let p) = $0 { near.x = p.x } else { near.x = nil } }
+        .background { if near.x != nil { Color.clear.modifier(Glass()).padding(.horizontal, -2).padding(.vertical, 1).transition(.opacity.combined(with: .scale(scale: 0.86))) } }
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: near.x)
+        .padding(.leading, 5).padding(.top, 3).padding(.trailing, 26).padding(.bottom, 20)
+        .background(Grip())
+    }
+}
+struct Glass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) { content.glassEffect(.regular, in: Capsule()) }
+        else { content.background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1)) }
+    }
+}
+/// Takes the clicks beside the buttons: drag it and the window moves, like any title bar.
+struct Grip: NSViewRepresentable {
+    final class V: NSView {
+        override func mouseDown(with e: NSEvent) { if e.clickCount == 2 { window?.zoom(nil) } else { window?.performDrag(with: e) } }
+        override func rightMouseDown(with e: NSEvent) {}
+        override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    }
+    func makeNSView(context: Context) -> V { V() }
+    func updateNSView(_ v: V, context: Context) {}
+}
+
 struct Main: View {
     @ObservedObject var m: Model
     var body: some View {
@@ -586,6 +645,7 @@ struct Main: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .topLeading) { Lights().ignoresSafeArea(edges: .top) }
         .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) {
             if m.fresh != nil || m.updating != nil { UpdateBar(m: m); Divider() }
             HStack {
@@ -608,7 +668,8 @@ func makeWindow(_ m: Model) -> NSWindow {
     let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isMovableByWindowBackground = false
     w.title = "Dayscape"; w.contentViewController = NSHostingController(rootView: Main(m: m)); w.setContentSize(NSSize(width: 820, height: 860))
-    w.isReleasedWhenClosed = false
+    w.isReleasedWhenClosed = false; Near.win = w
+    for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }      // Lights stands in for them
     return w
 }
 final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
@@ -684,6 +745,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--swap") { swap(); return }
         if a.contains("--browse") { browse(); return }
         if a.contains("--veil") { veil(); return }
+        if a.contains("--lights") { lights(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }
         #endif
         let app = NSApplication.shared, d = Delegate()

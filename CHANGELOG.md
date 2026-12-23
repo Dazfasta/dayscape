@@ -2,6 +2,8 @@
 
 ## Next version
 
+- Mac: **close, minimise and maximise are easy to hit.** They look as usual, and grow on a pane of glass when the pointer is on them. A click
+  that misses no longer picks the landscape underneath
 - Mac: **no more hidden copies.** macOS keeps a copy of every picture it is given as a wallpaper, and Dayscape gave it a new one every few
   minutes. Now it gets a few small ones that are used again, and Dayscape draws the desktop itself, in full sharpness
 - Mac: the lock screen follows the time of day with those pictures, without the moon

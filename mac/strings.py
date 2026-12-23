@@ -5,6 +5,8 @@ for p in ("../src", "../dayscape/src"): sys.path.insert(0, os.path.join(here, p)
 ORDER = "de es fr pl pt ru sv".split()
 L = {l: importlib.import_module("locale_" + l).T for l in ORDER}
 OWN = {
+"Minimise": ["Minimieren", "Minimizar", "Réduire", "Minimalizuj", "Minimizar", "Свернуть", "Minimera"],
+"Maximise": ["Maximieren", "Maximizar", "Agrandir", "Maksymalizuj", "Maximizar", "Развернуть", "Maximera"],
 "Couldn't save the pictures. Is there enough space on the disk?": ["Die Bilder konnten nicht gespeichert werden. Ist genug Platz auf der Festplatte?", "No se pudieron guardar las imágenes. ¿Hay espacio en el disco?", "Impossible d'enregistrer les images. Y a-t-il assez de place sur le disque ?", "Nie udało się zapisać obrazów. Czy na dysku jest miejsce?", "Não foi possível salvar as imagens. Há espaço no disco?", "Не удалось сохранить картинки. Хватает ли места на диске?", "Kunde inte spara bilderna. Finns det plats på disken?"],
 "Couldn't download. Check your internet connection and try again.": ["Download fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.", "No se pudo descargar. Comprueba tu conexión e inténtalo de nuevo.", "Téléchargement impossible. Vérifiez votre connexion et réessayez.", "Nie udało się pobrać. Sprawdź połączenie i spróbuj ponownie.", "Não foi possível baixar. Verifique a conexão e tente de novo.", "Не удалось скачать. Проверьте интернет и попробуйте ещё раз.", "Kunde inte hämta. Kolla internet och försök igen."],
 "Pick a landscape first.": ["Wähle zuerst eine Landschaft.", "Elige primero un paisaje.", "Choisissez d'abord un paysage.", "Najpierw wybierz krajobraz.", "Escolha primeiro uma paisagem.", "Сначала выберите пейзаж.", "Välj ett landskap först."],
