@@ -186,6 +186,7 @@ T = {
     "The real moon": "La vraie lune",
     "In your landscape when it is up where you live, with tonight's shape": "Dans votre paysage quand elle est levée chez vous, avec sa forme de ce soir",
     "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": "Désactivé : les paysages sont montrés sans lune. Fjord et Winter Lake ont des aurores boréales à la place.",
+    "Right-click to hide or show the moon": "Clic droit pour masquer ou afficher la lune",
     "Hide the moon": "Masquer la lune",
     "Show the moon": "Afficher la lune",
     "Add a wallpaper file or your own photos": "Ajoutez un fichier de fond d'écran ou vos propres photos",

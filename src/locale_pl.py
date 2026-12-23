@@ -186,6 +186,7 @@ T = {
     "The real moon": "Prawdziwy księżyc",
     "In your landscape when it is up where you live, with tonight's shape": "W krajobrazie, gdy świeci tam, gdzie mieszkasz, w dzisiejszym kształcie",
     "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": "Wył.: krajobrazy bez księżyca. Fjord i Winter Lake mają zamiast niego zorzę polarną.",
+    "Right-click to hide or show the moon": "Kliknij prawym przyciskiem, aby ukryć lub pokazać księżyc",
     "Hide the moon": "Ukryj księżyc",
     "Show the moon": "Pokaż księżyc",
     "Add a wallpaper file or your own photos": "Dodaj plik tapety lub własne zdjęcia",

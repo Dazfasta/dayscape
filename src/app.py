@@ -384,6 +384,12 @@ class Window(Adw.ApplicationWindow):
                 ov.add_overlay(b)
                 self.screen_btns.append(b)
             ov.connect("get-child-position", self.place_screen)
+        else:                                                # one screen: a right-click for the moon
+            ov.idx = 0
+            self.picture.set_tooltip_text(self.picture.get_tooltip_text() + "\n" + _("Right-click to hide or show the moon"))
+            more = Gtk.GestureClick(button=3)
+            more.connect("pressed", lambda _g, _n, x, y: self.screen_menu(ov, x, y))
+            ov.add_controller(more)
         ov.add_overlay(pill)
         box.append(ov)
 
@@ -1308,11 +1314,15 @@ class Window(Adw.ApplicationWindow):
             i = Gtk.Button(css_classes=["flat"], child=Gtk.Label(label=text, xalign=0, css_classes=["body"]))
             i.connect("clicked", lambda *_a: (pop.popdown(), fn()))
             box.append(i)
-        item(_("Choose a landscape for {}").format(self.screen_name(b.idx)), lambda: self.choose_target(b.idx))
-        if not alone:
+        one = len(self.scr) < 2                               # then only the moon is left to choose here
+        if not one:
+            item(_("Choose a landscape for {}").format(self.screen_name(b.idx)), lambda: self.choose_target(b.idx))
+        if not alone and not one:
             item(_("Same on all screens"), lambda: self.same_everywhere(name))
-        box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
-        item(_("Follow the sun again") if alone else _("Leave this screen alone"), lambda: self.leave_alone(name, not alone))
+        if not one:
+            box.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        if not one or alone:
+            item(_("Follow the sun again") if alone else _("Leave this screen alone"), lambda: self.leave_alone(name, not alone))
         moon = core.moon_on(self.c, name)
         if not alone:
             item(_("Hide the moon") if moon else _("Show the moon"), lambda: self.moon_here(name, not moon))

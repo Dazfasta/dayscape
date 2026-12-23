@@ -186,6 +186,7 @@ T = {
     "The real moon": "Настоящая луна",
     "In your landscape when it is up where you live, with tonight's shape": "В пейзаже, когда она взошла там, где вы живёте, в сегодняшней фазе",
     "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": "Выкл.: пейзажи без луны. В Fjord и Winter Lake вместо неё северное сияние.",
+    "Right-click to hide or show the moon": "Щёлкните правой кнопкой, чтобы скрыть или показать луну",
     "Hide the moon": "Скрыть луну",
     "Show the moon": "Показать луну",
     "Add a wallpaper file or your own photos": "Добавить файл обоев или свои фотографии",

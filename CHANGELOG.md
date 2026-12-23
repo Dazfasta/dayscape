@@ -5,6 +5,7 @@
 - **One screen day, the other night.** Click on a screen and drag the slider: only that screen changes, and it stays there. The others go on
   as they were, also with the same landscape on both. **Automatic** lets go of just the chosen screen, and the slider remembers each one's time
 - Windows: **the wallpaper stays where you let go of the slider**, as it already did on Linux and Mac. Automatic brings it back to the sun
+- Windows and Linux: **with one screen, right-click the preview to hide or show the moon.** It only worked with two screens or more
 - Mac and Windows: stop at night and the moon stays in the picture
 - Linux: clicking on a screen after "Same on all screens" no longer brings back the landscape it had before
 - Mac: **close, minimise and maximise are easy to hit.** They look as usual, and grow on a pane of glass when the pointer is on them. A click

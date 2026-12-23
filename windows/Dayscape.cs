@@ -2586,7 +2586,7 @@ namespace Dayscape
         Mon Under(Point p) { return Mons.Count < 2 ? null : Mons.FirstOrDefault(x => x.At.Contains(p)); }
         protected override void OnMouseMove(MouseEventArgs e) { var m = Under(e.Location); if (m != hover) { hover = m; Cursor = m == null ? Cursors.Default : Cursors.Hand; Invalidate(); } base.OnMouseMove(e); }
         protected override void OnMouseLeave(EventArgs e) { if (hover != null) { hover = null; Invalidate(); } base.OnMouseLeave(e); }
-        protected override void OnMouseClick(MouseEventArgs e) { var m = Under(e.Location); if (m != null && Hit != null) Hit(m, e); base.OnMouseClick(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { var m = Mons.Count == 1 && e.Button == MouseButtons.Right ? Mons[0] : Under(e.Location); if (m != null && Hit != null) Hit(m, e); base.OnMouseClick(e); }
 
         /// <summary>The light of the screens, softly blurred, behind them: put together tiny and stretched.</summary>
         void Backdrop(Graphics g)
@@ -2942,7 +2942,7 @@ namespace Dayscape
             };
 
             preview.BackColor = BackColor;
-            tip.SetToolTip(preview, T.R("Your desktop at the time below") + (Screen.AllScreens.Length > 1 ? "\n" + T.R("Click to choose a landscape just for this screen · Right-click for more") : ""));
+            tip.SetToolTip(preview, T.R("Your desktop at the time below") + (Screen.AllScreens.Length > 1 ? "\n" + T.R("Click to choose a landscape just for this screen · Right-click for more") : "\n" + T.R("Right-click to hide or show the moon")));
 
             now.Text = T.R("Automatic"); now.Fit();
             now.Click += (s, a_) =>
@@ -3173,9 +3173,9 @@ namespace Dayscape
 
         void ScreenMenu(Preview.Mon m, Point at)
         {
-            var cm = new ContextMenuStrip();
-            cm.Items.Add(string.Format(T.R("Choose a landscape for {0}"), m.Name), null, (s, a) => { if (on != m.Id) ChooseScreen(m.Id); });
-            if (!m.Alone) cm.Items.Add(T.R("Same on all screens"), null, (s, a) =>
+            var cm = new ContextMenuStrip(); bool one = preview.Mons.Count < 2;      // with one screen only the moon is left to choose here
+            if (!one) cm.Items.Add(string.Format(T.R("Choose a landscape for {0}"), m.Name), null, (s, a) => { if (on != m.Id) ChooseScreen(m.Id); });
+            if (!m.Alone && !one) cm.Items.Add(T.R("Same on all screens"), null, (s, a) =>
             {
                 string mode = "dynamic"; var t = en.On ? en.ThemeOn(m.Id, out mode) : selected;
                 if (t == null) return;
@@ -3183,8 +3183,8 @@ namespace Dayscape
                 if (mode.StartsWith("pic:")) en.SetMode(mode);          // stopped: then they all are
                 Select(t); Sync(); LookThere();
             });
-            cm.Items.Add(new ToolStripSeparator());
-            cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
+            if (!one) cm.Items.Add(new ToolStripSeparator());
+            if (!one || m.Alone) cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
             bool moon = en.MoonOn(m.Id);
             if (!m.Alone) cm.Items.Add(T.R(moon ? "Hide the moon" : "Show the moon"), null, (s, a) => en.SetMoon(m.Id, !moon));
             FMenu.Style(cm);

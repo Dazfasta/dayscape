@@ -211,6 +211,7 @@ T = {
     "The real moon": "Riktig måne",
     "In your landscape when it is up where you live, with tonight's shape": "Syns i landskapet när den är uppe där du bor, med kvällens form",
     "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": "Av: landskapen visas utan måne. Fjord och Winter Lake har norrsken i stället.",
+    "Right-click to hide or show the moon": "Högerklicka för att dölja eller visa månen",
     "Hide the moon": "Dölj månen",
     "Show the moon": "Visa månen",
     "Add a wallpaper file or your own photos": "Lägg till en bakgrundsfil eller egna foton",

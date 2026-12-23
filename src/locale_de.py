@@ -186,6 +186,7 @@ T = {
     "The real moon": "Der echte Mond",
     "In your landscape when it is up where you live, with tonight's shape": "In deiner Landschaft, wenn er bei dir am Himmel steht, mit der Form von heute",
     "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": "Aus: Die Landschaften werden ohne Mond gezeigt. Fjord und Winter Lake haben stattdessen Nordlichter.",
+    "Right-click to hide or show the moon": "Rechtsklick, um den Mond aus- oder einzublenden",
     "Hide the moon": "Mond ausblenden",
     "Show the moon": "Mond anzeigen",
     "Add a wallpaper file or your own photos": "Eine Hintergrunddatei oder eigene Fotos hinzufügen",

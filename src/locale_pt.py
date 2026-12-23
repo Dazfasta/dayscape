@@ -186,6 +186,7 @@ T = {
     "The real moon": "A lua real",
     "In your landscape when it is up where you live, with tonight's shape": "Na sua paisagem quando está no céu onde você mora, com a forma desta noite",
     "Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead.": "Desligado: as paisagens aparecem sem lua. Fjord e Winter Lake têm aurora boreal no lugar.",
+    "Right-click to hide or show the moon": "Clique com o botão direito para ocultar ou mostrar a lua",
     "Hide the moon": "Ocultar a lua",
     "Show the moon": "Mostrar a lua",
     "Add a wallpaper file or your own photos": "Adicione um arquivo de papel de parede ou suas fotos",
