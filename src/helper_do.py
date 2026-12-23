@@ -4,8 +4,7 @@
   refit        screens changed: make the pictures fit (only if they really changed)
   tick         Plasma: show the picture for now, print the seconds until the next one
   today        make the rest of the day's pictures, gently, after the window has shown the first one
-  off          Dayscape off, your old wallpaper back"""
-import json, os, sys
+import json, os, sys"""
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
@@ -81,4 +80,4 @@ def tick():
 
 if __name__ == "__main__":
     job, args = sys.argv[1], sys.argv[2:]
-    {"start": start, "mode": mode, "refit": refit, "tick": tick, "today": today, "off": core.turn_off}[job](*args)
+    {"start": start, "mode": mode, "refit": refit, "tick": tick, "today": today}[job](*args)

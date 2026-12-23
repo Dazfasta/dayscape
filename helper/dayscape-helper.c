@@ -134,20 +134,11 @@ static void on_conf(GFileMonitor *m, GFile *f, GFile *o, GFileMonitorEvent e, gp
 }
 
 /* ---------- the menu ---------- */
-static void off_done(GObject *p, GAsyncResult *r, gpointer u)
-{
-    g_subprocess_wait_finish(G_SUBPROCESS(p), r, NULL);
-    g_main_loop_quit(loop);
-}
-
 static void clicked(int id)
 {
     if (id == 1) open_app();
     else if (is_radio(id) && !checked(id)) act("mode", id == 4 ? "dynamic" : id == 5 ? "day" : "night");
-    else if (id == 8) {                    /* Quit = Dayscape off: your old wallpaper back */
-        g_autoptr(GSubprocess) p = run(G_SUBPROCESS_FLAGS_NONE, "helper_do.py", "off", NULL);
-        if (p) g_subprocess_wait_async(p, NULL, off_done, NULL);
-    }
+    else if (id == 8) g_main_loop_quit(loop);     /* Quit: only the icon goes, the wallpaper stays */
 }
 
 static GVariant *props(int id)
