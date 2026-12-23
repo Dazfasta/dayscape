@@ -235,8 +235,10 @@ namespace Dayscape
     class FSlider : Control
     {
         public int Minimum, Maximum = 100, SmallChange = 1, LargeChange = 10;
-        public event EventHandler Scroll;
+        public event EventHandler Scroll, LetGo;
         int val; bool hover, drag;
+        /// <summary>Is the mouse button down on it?</summary>
+        public bool Held { get { return Capture; } }
         /// <summary>Sunrise and sunset in minutes; -1 = the sun doesn't rise or set today.</summary>
         int rise = -1, set = -1;
         float shown = -1, big;                          // where the knob is drawn and how grown it is: both glide
@@ -306,6 +308,7 @@ namespace Dayscape
             v = Math.Max(Minimum, Math.Min(Maximum, v));
             if (v == val) return;
             Value = v;
+            if (Capture) Update();                          // the knob stays under the pointer, also while the pictures work
             if (Scroll != null) Scroll(this, EventArgs.Empty);
         }
 
@@ -313,7 +316,7 @@ namespace Dayscape
 
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Capture = true; SetX(e.X); Glide(); } base.OnMouseDown(e); }
         protected override void OnMouseMove(MouseEventArgs e) { if (Capture && e.Button == MouseButtons.Left) { drag = true; SetX(e.X); Glide(); } base.OnMouseMove(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { drag = false; Capture = false; Glide(); base.OnMouseUp(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { drag = false; Capture = false; Glide(); base.OnMouseUp(e); if (e.Button == MouseButtons.Left && LetGo != null) LetGo(this, e); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Glide(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Glide(); base.OnMouseLeave(e); }
         protected override void OnMouseWheel(MouseEventArgs e) { Set(val + (e.Delta > 0 ? SmallChange : -SmallChange)); base.OnMouseWheel(e); }

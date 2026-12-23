@@ -1,5 +1,13 @@
 # Changelog
 
+## Next version
+
+- Windows: **the desktop follows the slider while you drag**, at once. Before, the wallpaper waited until you had let go for a while, and
+  then for an 8K picture
+- Windows: **click on one of the day's pictures and the wallpaper stays there.** It used to be only a look in the window, and a double-click
+  sent the slider back to now. **Automatic** follows the sun again
+- Windows: the slider's knob stays under the pointer
+
 ## 0.1.13
 
 - **One screen day, the other night.** Click on a screen and drag the slider: only that screen changes, and it stays there. The others go on

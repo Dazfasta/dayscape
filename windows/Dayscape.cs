@@ -1570,6 +1570,124 @@ namespace Dayscape
     }
 
     // ---------------------------------------------------------------- the part that runs all day
+    /// <summary>A picture of our own between the wallpaper and the icons, only while you drag the slider: Windows waits until you stop before it
+    /// shows a new wallpaper, and then fades for a second. If the desktop is built in a way we don't know, nothing is shown and only that happens.</summary>
+    static class Veil
+    {
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, int flags, int ms, out IntPtr res);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, int flags);
+        [DllImport("user32.dll")] static extern int MapWindowPoints(IntPtr from, IntPtr to, ref Point p, int n);
+        [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+        [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, int key, byte alpha, int how);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int how);
+        [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int x2, int y2, int w2, int h2, int how);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+
+        class Pane : NativeWindow
+        {
+            public int Wide, High; public bool Seen;
+            protected override void WndProc(ref Message m) { if (m.Msg == 0x14) { m.Result = new IntPtr(1); return; } base.WndProc(ref m); }      // never wiped
+        }
+        static readonly object one = new object();
+        static readonly Dictionary<string, Pane> panes = new Dictionary<string, Pane>();
+        static SynchronizationContext own;              // the panes live on a thread that only waits for messages: the desktop must never wait for us
+        static System.Threading.Timer gone;
+
+        static void Ready()
+        {
+            if (own != null) return;
+            using (var up = new ManualResetEvent(false))
+            {
+                var t = new Thread(() =>
+                {
+                    try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { }          // real pixels on every screen
+                    own = new WindowsFormsSynchronizationContext(); SynchronizationContext.SetSynchronizationContext(own);
+                    up.Set(); Application.Run();
+                }) { IsBackground = true };
+                t.SetApartmentState(ApartmentState.STA); t.Start(); up.WaitOne();
+            }
+        }
+
+        /// <summary>One pane per screen, right behind the icons.</summary>
+        static void Hang(string id)
+        {
+            IntPtr r, home = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Progman", null), icons, top = IntPtr.Zero, parent = IntPtr.Zero;
+            if (home == IntPtr.Zero) return;
+            SendMessageTimeout(home, 0x052C, new IntPtr(0xD), new IntPtr(1), 2, 500, out r);
+            icons = FindWindowEx(home, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (icons != IntPtr.Zero) parent = home;                                         // Windows 11 from 24H2: everything in one window
+            else
+                while ((top = FindWindowEx(IntPtr.Zero, top, "WorkerW", null)) != IntPtr.Zero)
+                    if (FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) { parent = FindWindowEx(IntPtr.Zero, top, "WorkerW", null); break; }
+            var at = Wall.Screens().Where(x => x.Key == id).Select(x => x.Value).FirstOrDefault();
+            if (parent == IntPtr.Zero || at.Width < 1) return;
+            var p = at.Location; MapWindowPoints(IntPtr.Zero, parent, ref p, 1);
+            var pane = new Pane { Wide = at.Width, High = at.Height };
+            // a child that lets clicks through, never takes the focus, and has a picture of its own
+            pane.CreateHandle(new CreateParams { Parent = parent, Style = 0x40000000, ExStyle = 0x80000 | 0x20 | 0x8000000, X = p.X, Y = p.Y, Width = at.Width, Height = at.Height });
+            SetLayeredWindowAttributes(pane.Handle, 0, 0, 2);                                  // not seen until it has its first picture
+            SetWindowPos(pane.Handle, icons, p.X, p.Y, at.Width, at.Height, 0x10 | 0x40);      // behind the icons (or on top of the old wallpaper's window)
+            panes[id] = pane;
+        }
+
+        /// <summary>Called from a worker thread; comes back when the pictures are up.</summary>
+        public static void Show(List<Engine.Frame> frames)
+        {
+            lock (one)
+            {
+                Ready();
+                if (gone == null) gone = new System.Threading.Timer(_ => Drop());
+                gone.Change(20000, Timeout.Infinite);                                         // never forgotten there
+                foreach (var g in frames.GroupBy(x => x.A + "|" + x.B + "|" + x.F + "|" + x.Shape.ToString("0.00")))
+                {
+                    var x = g.First(); int w = 1280, h = Math.Max(1, (int)Math.Round(w / x.Shape));
+                    using (var a = Pics.Cover(x.A, w, h))
+                    using (var b = x.B == null || x.F < 0.02 ? null : Pics.Cover(x.B, w, h))
+                    using (var m = b == null ? null : Pics.Mix(a, b, x.F, w, h))
+                        foreach (var f in g)
+                        {
+                            Pane pane;
+                            if (!panes.TryGetValue(f.Id, out pane)) own.Send(_ => Hang(f.Id), null);
+                            if (panes.TryGetValue(f.Id, out pane)) Put(pane, m ?? a);
+                        }
+                }
+            }
+        }
+
+        static void Put(Pane p, Bitmap im)
+        {
+            IntPtr bits = im.GetHbitmap(), dc = CreateCompatibleDC(IntPtr.Zero), was = SelectObject(dc, bits), to = GetDC(p.Handle);
+            try
+            {
+                SetStretchBltMode(to, 4);                                                     // smooth
+                StretchBlt(to, 0, 0, p.Wide, p.High, dc, 0, 0, im.Width, im.Height, 0x00CC0020);
+            }
+            finally { ReleaseDC(p.Handle, to); SelectObject(dc, was); DeleteObject(bits); DeleteDC(dc); }
+            if (p.Seen) return;
+            for (int k = 1; k <= 10; k++) { SetLayeredWindowAttributes(p.Handle, 0, (byte)(255 * k / 10), 2); if (k < 10) Thread.Sleep(16); }      // the first one comes softly
+            p.Seen = true;
+        }
+
+        /// <summary>The real wallpaper is in place: go when Windows has finished fading to it.</summary>
+        public static void Leave() { var t = gone; if (t != null) t.Change(1800, Timeout.Infinite); }
+        static void Drop()
+        {
+            lock (one)
+            {
+                if (own == null || panes.Count == 0) return;
+                own.Send(_ => { foreach (var p in panes.Values) p.DestroyHandle(); }, null);
+                panes.Clear();
+            }
+        }
+        public static void Close() { try { Drop(); } catch { } }
+    }
+
     class Engine : ApplicationContext
     {
         public static Engine Me;
@@ -2075,7 +2193,7 @@ namespace Dayscape
         {
             object v; string all = Store.Str(C, "mode", "dynamic");
             if (id == null || all == "day" || all == "night") { SetMode("dynamic"); if (id == null) return; }
-            if (!Own().TryGetValue(id, out v)) { string how; if (all.StartsWith("pic:")) UseOn(id, ThemeOn(id, out how)); return; }      // the others stay stopped
+            if (!Own().TryGetValue(id, out v)) { string how; if (all.StartsWith("pic:")) UseOn(id, ThemeOn(id, out how)); else { shownKey = null; Refresh(); } return; }      // the others stay stopped
             Own()[id] = Convert.ToString(v).Split('|')[0];
             Store.Save(C); shownKey = null; Refresh();
         }
@@ -2342,7 +2460,7 @@ namespace Dayscape
                 catch { ok = false; }
                 ui.Post(__ =>
                 {
-                    busy = false;
+                    busy = false; Veil.Leave();                    // Windows shows it itself from here
                     if (!On) { pending = false; return; }          // turned off meanwhile: your old wallpaper stays
                     if (ok)
                     {
@@ -2354,6 +2472,26 @@ namespace Dayscape
                     if (win == null) Trim();                       // with the window open, speed matters more
                     if (pending) { pending = false; Tick(); }
                 }, null);
+            });
+        }
+
+        // ---------- the desktop follows the slider ----------
+        public class Frame { public string Id, A, B; public double F, Shape; }
+        List<Frame> liveNext; bool living; readonly object liveLock = new object();
+        /// <summary>These pictures on these screens at once, made from the small ones: quick enough to follow your hand. Only the newest is
+        /// worth making. The sharp one comes when you let go.</summary>
+        public void Live(List<Frame> next)
+        {
+            if (!On || next.Count == 0) return;
+            lock (liveLock) { liveNext = next; if (living) return; living = true; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                while (true)
+                {
+                    List<Frame> now;
+                    lock (liveLock) { now = liveNext; liveNext = null; if (now == null) { living = false; return; } }
+                    try { Veil.Show(now); } catch { }
+                }
             });
         }
 
@@ -2417,7 +2555,7 @@ namespace Dayscape
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { tray.Dispose(); timer.Dispose(); settle.Dispose(); }
+            if (disposing) { Veil.Close(); tray.Dispose(); timer.Dispose(); settle.Dispose(); }
             base.Dispose(disposing);
         }
     }
@@ -2520,7 +2658,7 @@ namespace Dayscape
         }
         static readonly Func<Mon, object[]> Look = m => new object[] { m.Pic, m.Over, m.Soft, m.SoftOver, m.Alpha };
         /// <summary>Changes the pictures. Going on to the next one is seamless; anything else fades in over what was there.</summary>
-        public void Change(Action put)
+        public void Change(Action put, bool straight = false)
         {
             var old = Mons.Select(Look).ToList();
             put();
@@ -2534,6 +2672,7 @@ namespace Dayscape
             if (!jump) return;
             bool quick = (DateTime.UtcNow - jumped).TotalMilliseconds < 120;      // dragging: straight to the picture
             jumped = DateTime.UtcNow;
+            if (straight) { if (glide != null && glide.On) { Drop(ref was); Drop(ref then); } return; }
             if (quick || !Visible || Width < 9 || Height < 9) return;
             var now = Mons.Select(Look).ToList();
             IntPtr before;
@@ -2549,7 +2688,7 @@ namespace Dayscape
         protected override void Dispose(bool disposing) { if (disposing) { if (glide != null) glide.Dispose(); Drop(ref was); Drop(ref then); } base.Dispose(disposing); }
 
         /// <summary>One of your screens: where it stands, and the pictures on it (they belong to the window's cache).</summary>
-        public class Mon { public string Id, Name = ""; public Rectangle Real, At; public Image Pic, Over, Soft, SoftOver; public double Alpha; public bool Alone; public string Own; }
+        public class Mon { public string Id, Name = ""; public Rectangle Real, At; public Image Pic, Over, Soft, SoftOver; public string A, B; public double Alpha; public bool Alone; public string Own; }
         public List<Mon> Mons = new List<Mon>();
         public string Big = "", SmallText = "", Chosen;          // Chosen: the screen you are choosing for (null = all)
         public event Action<Mon, MouseEventArgs> Hit;
@@ -2892,7 +3031,7 @@ namespace Dayscape
         Theme selected;
         Plan selPlan;
         bool following = true;
-        readonly System.Windows.Forms.Timer rest = new System.Windows.Forms.Timer { Interval = 700 };      // the slider has been still for a moment
+        readonly System.Windows.Forms.Timer rest = new System.Windows.Forms.Timer { Interval = 300 };      // the wheel or the keys have been still for a moment
         System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 30000 };
         Dictionary<string, Image> smalls = new Dictionary<string, Image>();
 
@@ -2947,13 +3086,15 @@ namespace Dayscape
             now.Text = T.R("Automatic"); now.Fit();
             now.Click += (s, a_) =>
             {
+                bool moved = rest.Enabled;
                 StopPlay(false); rest.Stop(); following = true;
                 string how; en.ThemeOn(on, out how);
-                if (en.On && how != "dynamic") { en.Release(on); Sync(); } else UpdatePreview();
+                if (en.On && (how != "dynamic" || moved)) { en.Release(on); Sync(); } else UpdatePreview();
             };
             tip.SetToolTip(now, T.R("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."));
             slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.SmallChange = 15; slider.LargeChange = 60;
-            slider.Scroll += (s, a_) => { StopPlay(false); following = false; UpdatePreview(); rest.Stop(); rest.Start(); };
+            slider.Scroll += (s, a_) => { StopPlay(false); following = false; UpdatePreview(); Follow(); rest.Stop(); if (!slider.Held) rest.Start(); };
+            slider.LetGo += (s, a_) => { rest.Stop(); StopHere(); };
             rest.Tick += (s, a_) => { rest.Stop(); StopHere(); };
             Disposed += (s, a_) => rest.Dispose();
             tip.SetToolTip(slider, T.R("Drag to see the whole day. The wallpaper stays where you let go"));
@@ -3140,11 +3281,25 @@ namespace Dayscape
         }
         string ScreenName(string id) { var m = preview.Mons.FirstOrDefault(x => x.Id == id); return m == null ? "" : m.Name; }
 
+        /// <summary>Is the slider moving what is on the chosen screen now, and not just a landscape you are looking at?</summary>
+        bool Real()
+        {
+            string how; var cur = en.ThemeOn(on, out how);
+            return en.On && !following && playing == null && selected != null && selPlan != null && cur != null && cur.Id == selected.Id && (on == null || !en.Alone().Contains(on));
+        }
+
+        /// <summary>The desktop itself goes along while you drag.</summary>
+        void Follow()
+        {
+            if (!Real()) return;
+            en.Live(preview.Mons.Where(m => !m.Alone && (on == null || on == m.Id) && m.A != null)
+                .Select(m => new Engine.Frame { Id = m.Id, A = m.A, B = m.B, F = m.Alpha, Shape = m.Real.Width / (double)Math.Max(1, m.Real.Height) }).ToList());
+        }
+
         /// <summary>You let go of the slider: the wallpaper stays there, on the chosen screen or on all of them, until you press Automatic.</summary>
         void StopHere()
         {
-            string how; var cur = en.ThemeOn(on, out how);
-            if (!en.On || following || playing != null || selected == null || selPlan == null || cur == null || cur.Id != selected.Id || (on != null && en.Alone().Contains(on))) return;
+            if (!Real()) return;
             int a, b; double f, x, y;
             selPlan.At(slider.Value * 60, en.Cap(), out a, out b, out f, out x, out y);
             en.Keep(selected, b >= 0 && f > 0.5 ? b : a, on, slider.Value);
@@ -3254,7 +3409,7 @@ namespace Dayscape
                 var sz = Preview.Glass(m).Size;
                 m.Pic = SmallPic(a, sz, false); m.Soft = SmallPic(a, sz, true);
                 m.Over = b == null || b == a ? null : SmallPic(b, sz, false); m.SoftOver = m.Over == null ? null : SmallPic(b, sz, true);
-                m.Alpha = f;
+                m.Alpha = f; m.A = a; m.B = m.Over == null ? null : b;
             }
             catch { m.Pic = m.Over = m.Soft = m.SoftOver = null; }
         }
@@ -3331,7 +3486,7 @@ namespace Dayscape
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
                 if (c && live) strip.ScrollControlIntoView(th);
             }
-            preview.Change(() => PutAll(sec, a, b, f));
+            preview.Change(() => PutAll(sec, a, b, f), slider.Held);
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
             preview.SmallText = playing != null ? T.R("Playing your day") : T.R(Light(sec));
@@ -3377,14 +3532,8 @@ namespace Dayscape
                 var ts = TimeSpan.FromSeconds(sg.Start);
                 th.When = i == 0 && sg.Start == 0 ? "00:00" : string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
                 int mid = (sg.Start + end) / 2;                  // middle of its time: the picture on its own, no fade
-                th.Click += (s, a_) => { StopPlay(false); following = false; slider.Value = Math.Min(slider.Maximum, mid / 60); UpdatePreview(); };
-                th.DoubleClick += (s, a_) =>
-                {
-                    var t2 = (Thumb)s;
-                    if (t2.Kept) en.Release(on); else en.Keep(selected, t2.Index, on);
-                    following = true; Sync();
-                };
-                tip.SetToolTip(th, T.R("Click to see this picture, double-click to keep it all day"));
+                th.Click += (s, a_) => { StopPlay(false); following = false; slider.Value = Math.Min(slider.Maximum, mid / 60); UpdatePreview(); Follow(); StopHere(); };
+                tip.SetToolTip(th, T.R("Stay at this picture"));
                 if (i < gone.Count) th.Follow(gone[i] as Thumb);
                 strip.Controls.Add(th);
             }
