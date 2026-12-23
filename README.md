@@ -91,7 +91,7 @@ Windows 10 and 11. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes 
 
 ## Mac
 
-Download **Dayscape.dmg** from the [0.1.11 release](https://github.com/Dazfasta/dayscape/releases/tag/v0.1.11), open it and drag **Dayscape** to Applications.
+Download **Dayscape.dmg** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest), open it and drag **Dayscape** to Applications.
 For Intel and Apple silicon, macOS 13 or later. The app isn't registered with Apple, so the first time macOS stops it: open **System Settings →
 Privacy & Security**, scroll down and press **Open Anyway**. After that it opens like any other app and lives in the menu bar.
 
