@@ -45,6 +45,10 @@ def load():
         c.pop("fixed", None)
     if "location" not in c:
         c["location"] = guess_location()
+    if c.pop("dark_night", False):               # older setting: the computer turned dark at sunset. Give the light look back, once
+        subprocess.run(["systemctl", "--user", "stop", "dayscape-dark.timer", "dayscape-light.timer"], capture_output=True)
+        subprocess.run(["gsettings", "set", IFACE, "color-scheme", "default"], capture_output=True)
+        save(c)
     return c
 
 
@@ -1581,16 +1585,7 @@ def _at(when, unit, cmd):
 
 def _extras(c, day0, segs, scr, files):
     have = _gs("list-keys", IFACE).split()
-    rise, sett = _sun_times(day0, c["location"])
     now = sun.now()
-    for k in ("dark", "light"):
-        subprocess.run(["systemctl", "--user", "stop", f"dayscape-{k}.timer"], capture_output=True)
-    if c.get("dark_night") and rise is not None and sett is not None:
-        sr, ss = day0 + timedelta(seconds=rise), day0 + timedelta(seconds=sett)
-        dark = not (sr <= now < ss)
-        subprocess.run(["gsettings", "set", IFACE, "color-scheme", "prefer-dark" if dark else "default"])
-        _at(sr, "dayscape-light", ["gsettings", "set", IFACE, "color-scheme", "default"])
-        _at(ss, "dayscape-dark", ["gsettings", "set", IFACE, "color-scheme", "prefer-dark"])
     subprocess.run(["systemctl", "--user", "stop", "dayscape-accent*.timer"], capture_output=True)
     if c.get("accent") and "accent-color" in have:
         sec = now.hour * 3600 + now.minute * 60
@@ -1643,8 +1638,7 @@ def turn_off(c=None):
     c["active"] = False
     c.pop("previous", None)                      # next time, remember whatever wallpaper you have then
     save(c)
-    subprocess.run(["systemctl", "--user", "stop", "dayscape-dark.timer", "dayscape-light.timer", "dayscape-accent*.timer"],
-                   capture_output=True)
+    subprocess.run(["systemctl", "--user", "stop", "dayscape-accent*.timer"], capture_output=True)
     _timer(False)
     tray(False)
     _tidy(keep=set(), spare=0)
@@ -1741,6 +1735,47 @@ def tray(on):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+HOME = os.path.expanduser("~/.local/lib/dayscape")       # where install.sh puts the code
+
+
+def _package():
+    """The command that removes Dayscape when it came as a package, else None."""
+    for ask, rm in ((["pacman", "-Qqo"], ["pacman", "-R", "--noconfirm"]), (["dpkg-query", "-S"], ["apt-get", "remove", "-y"]),
+                    (["rpm", "-qf", "--qf", "%{NAME}"], ["zypper", "--non-interactive", "remove"] if shutil.which("zypper") else ["dnf", "remove", "-y"])):
+        if shutil.which(ask[0]) and shutil.which(rm[0]):
+            r = subprocess.run(ask + [os.path.abspath(__file__)], capture_output=True, text=True)
+            if r.returncode == 0 and r.stdout.strip():
+                return ["pkexec"] + rm + [r.stdout.split(":")[0].strip()]
+    return None
+
+
+def uninstall():
+    """Everything goes: the app, its themes, pictures and settings. The old wallpaper comes back. False = it was stopped, nothing changed."""
+    if desktop() == "kde":
+        import kde                               # needed below, when the files are already gone  # noqa: F401
+    mine = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) == HOME
+    rm = None if mine else _package()
+    if rm and subprocess.run(rm, capture_output=True).returncode:
+        return False
+    c = load()
+    if c.get("active"):
+        turn_off(c)
+    _timer(False)
+    tray(False)
+    subprocess.run(["pkill", "-f", HELPERS])
+    if mine:
+        share = os.path.expanduser("~/.local/share")
+        for p in (os.path.expanduser("~/.local/bin/dayscape"), f"{share}/applications/{APP_ID}.desktop", f"{share}/icons/hicolor/scalable/apps/{APP_ID}.svg"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        shutil.rmtree(HOME, ignore_errors=True)
+    for d in (DATA_DIR, CONF_DIR, CACHE):
+        shutil.rmtree(d, ignore_errors=True)
+    return True
+
+
 def other_changer():
     """An extension that also changes the wallpaper and would fight us (e.g. Wallshuffle)."""
     on = _gs("get", "org.gnome.shell", "enabled-extensions")
@@ -1753,6 +1788,8 @@ def other_changer():
 
 if __name__ == "__main__":
     import sys
+    if "--uninstall" in sys.argv:
+        sys.exit(0 if uninstall() else 1)
     if "--update" in sys.argv:
         wait_for_game()
         c = load()

@@ -1,5 +1,15 @@
 # Changelog
 
+## Next version
+
+- Windows: **the lock screen shows your landscape too, from the start.** Rather not? Switch off **Lock screen too** in Settings, and what you
+  had comes back – also Windows Spotlight, which used to stay off. Already switched it off yourself? Then it stays off
+- **Dark mode is one simple choice** for the window: follow the device, on or off. "Dark style at night", which turned the whole computer dark
+  at sunset, is gone. If you had it on, your computer gets its light look back
+- **Uninstall Dayscape** is a button in Settings on Linux and macOS too: the app, its themes and its settings go, and your old wallpaper comes back.
+  Your own photos are not touched
+- Clearer Swedish texts
+
 ## 0.1.14
 
 - Windows: **the desktop follows the slider while you drag**, at once. Before, the wallpaper waited until you had let go for a while, and

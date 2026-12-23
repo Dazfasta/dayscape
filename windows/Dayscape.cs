@@ -578,7 +578,7 @@ namespace Dayscape
         /// <summary>The picture on one screen now.</summary>
         public static string Shown(string id) { var x = Current().FirstOrDefault(y => y[0] == id); return x == null ? "" : x[1]; }
 
-        static readonly string Win0 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
+        public static readonly string Win0 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
 
         /// <summary>Is this Windows' own copy of the wallpaper? It is overwritten as soon as another one is set.</summary>
         static bool Copy(string p) { return Path.GetFileName(p).StartsWith("Transcoded", StringComparison.OrdinalIgnoreCase); }
@@ -734,6 +734,13 @@ namespace Dayscape
     /// <summary>The lock screen's picture, through Windows' own (WinRT) call – no admin needed.</summary>
     static class LockPic
     {
+        const string Cdm = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", Rot = "RotatingLockScreenEnabled";
+        /// <summary>Windows Spotlight: Microsoft's own changing pictures. Windows switches it off when a picture is set.</summary>
+        public static bool Spotlight
+        {
+            get { try { using (var k = Registry.CurrentUser.OpenSubKey(Cdm)) return k != null && Convert.ToInt32(k.GetValue(Rot, 0)) == 1; } catch { return false; } }
+            set { try { using (var k = Registry.CurrentUser.CreateSubKey(Cdm)) k.SetValue(Rot, value ? 1 : 0, RegistryValueKind.DWord); } catch { } }
+        }
         static Type Rt(string name, string ns) { return Type.GetType(name + ", " + ns + ", ContentType=WindowsRuntime", true); }
         static object Wait(object op, Type result)
         {
@@ -1711,6 +1718,7 @@ namespace Dayscape
             this.removing = removing;
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             C = Store.Load(); alone = Alone();
+            if (C.ContainsKey("dark_night") || C.ContainsKey("previous_style")) { GiveBackStyle(); Store.Save(C); }      // an older setting: the look you had comes back, once
             Fluent.Style = Store.Str(C, "style", "system");
             Fluent.Load();
             ToolStripManager.Renderer = new FMenu();
@@ -1889,7 +1897,7 @@ namespace Dayscape
             if (scroll >= 0) win.BeginInvoke((Action)(() => win.OpenSettings(scroll)));
         }
 
-        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" || k == "each" ? "True" : "False") == "True"; }
+        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" || k == "each" || k == "lockscreen" ? "True" : "False") == "True"; }
 
         /// <summary>A setting was changed: save it and let it show at once.</summary>
         public void SetOpt(string k, object v)
@@ -1897,36 +1905,18 @@ namespace Dayscape
             C[k] = v is bool ? ((bool)v ? "True" : "False") : v;
             if (k == "tray") tray.Visible = Opt("tray");
             if (k == "moon") C["moonless"] = new object[0];          // the switch is for every screen
-            if (k == "dark_night" && !Opt(k)) GiveBackStyle();
             if (k == "accent") Accent(On && Opt(k));
             if (k == "lockscreen" && !Opt(k)) GiveBackLock();
             if (k == "shuffle" && Opt(k) && Store.Str(C, "mode", "dynamic").StartsWith("pic:")) C["mode"] = "dynamic";
             if (k == "shuffle" && Opt(k)) C.Remove("screens");        // it picks for every screen, until you choose one yourself
             Store.Save(C);
-            shownKey = null; night = null;
+            shownKey = null;
             Refresh();
             if (win != null) win.Sync();
         }
 
-        // ---------- dark style at night, accent colour, lock screen: each gives back what you had ----------
+        // ---------- accent colour, lock screen: each gives back what you had ----------
         const string Pers = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", Desk = @"Control Panel\Desktop";
-        bool? night;
-
-        void Sky(DateTime now)
-        {
-            if (!Opt("dark_night")) return;
-            var p = Place();
-            bool n = Sun.Altitude(now, p.Lat, p.Lon) < -0.833;
-            if (night == n) return;                            // only at sunrise and sunset: in between you may choose yourself
-            night = n;
-            if (!C.ContainsKey("previous_style"))
-            {
-                using (var k = Registry.CurrentUser.CreateSubKey(Pers)) C["previous_style"] = k.GetValue("AppsUseLightTheme", 1) + "," + k.GetValue("SystemUsesLightTheme", 1);
-                Store.Save(C);
-            }
-            WriteStyle(n ? 0 : 1, n ? 0 : 1);
-        }
-
         static void WriteStyle(int apps, int system)
         {
             using (var k = Registry.CurrentUser.CreateSubKey(Pers))
@@ -1948,7 +1938,7 @@ namespace Dayscape
         void GiveBackStyle()
         {
             string v = Store.Str(C, "previous_style", "");
-            C.Remove("previous_style"); night = null;
+            C.Remove("previous_style"); C.Remove("dark_night");
             var p = v.Split(',');
             int a, b;
             if (p.Length == 2 && int.TryParse(p[0], out a) && int.TryParse(p[1], out b)) WriteStyle(a, b);
@@ -1996,9 +1986,12 @@ namespace Dayscape
         void GiveBackLock()
         {
             string old = Store.Str(C, "previous_lock", "");
-            C.Remove("previous_lock");
-            if (old == "" || !File.Exists(old)) return;
-            var t = new Thread(() => { try { LockPic.Set(old); } catch { } });
+            bool spot = Store.Str(C, "previous_spotlight", "") == "True", had = C.ContainsKey("previous_lock");
+            C.Remove("previous_lock"); C.Remove("previous_spotlight");
+            if (!had) return;                                  // never touched it
+            if (old == "" || !File.Exists(old) || old.StartsWith(Store.Cache, StringComparison.OrdinalIgnoreCase))       // gone, or our own from last time: Windows' picture
+                old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Screen\img100.jpg");
+            var t = new Thread(() => { try { LockPic.Set(old); } catch { } if (spot) LockPic.Spotlight = true; });
             t.Start();
             if (removing) t.Join(8000);                        // about to close: it must be done first
         }
@@ -2145,7 +2138,6 @@ namespace Dayscape
             if (Opt("shuffle") && ThemeId() != t.Id) C["shuffle"] = "False";     // choosing one yourself beats the daily pick
             C["active"] = "True";
             if (Opt("accent")) Accent(true);
-            night = null;
             C["mode"] = "dynamic";
             Store.Save(C);
             plan = null; shownKey = null;
@@ -2276,6 +2268,8 @@ namespace Dayscape
             object prev;
             if (C.TryGetValue("previous", out prev) && prev is object[])
                 Wall.Restore(Before().Where(x => !alone.Contains(x[0])).ToList());       // those left alone have the one you want already
+            else if (On)                                       // no note of what you had: never leave a picture that is about to go
+                Wall.Restore(Wall.Current().Where(x => x[0] != "position" && Wall.Keep(x[1]) == Wall.Win0).Select(x => new[] { x[0], Wall.Win0 }).ToList());
             C.Remove("previous");
             GiveBackStyle(); Accent(false); GiveBackLock();
             C["active"] = "False";
@@ -2360,7 +2354,6 @@ namespace Dayscape
             var now = DateTime.Now;
             if (plan == null || !plan.Fits(now.Date)) { plan = PlanFor(t, now.Date); plans.Clear(); }
             double sec = (now - now.Date).TotalSeconds;
-            Sky(now);
             var jobs = new List<Job>();
             string mode;
             var there = Wall.Screens(); var shares = new Dictionary<string, int[]>();
@@ -2387,7 +2380,6 @@ namespace Dayscape
                 else if (x.Part != null) { x.A = Moon.Share(x.A, x.Part); if (x.B >= 0) x.B = Moon.Share(x.B, x.Part); if (x.B == x.A) x.B = -1; }
             }
             hurry = false;
-            if (Opt("dark_night")) foreach (int e in new[] { plan.Rise, plan.Set }) if (e > sec - 60 && e + 90 - sec < wait) wait = Math.Max(5, e + 90 - sec);
             if (jobs.Count > 0) Show(jobs);
             timer.Interval = (int)Math.Max(1000, Math.Min(int.MaxValue, wait * 1000));
             timer.Start();
@@ -2433,7 +2425,7 @@ namespace Dayscape
             // opening big pictures takes a moment – do it quietly in the background
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string oldLock = null; bool ok = true;
+                string oldLock = null; bool ok = true, spot = false;
                 frameFlip ^= 1;
                 try
                 {
@@ -2455,7 +2447,7 @@ namespace Dayscape
                         }
                         lock (gate) if (!off) Wall.Set(x.Path, alone, x.On);
                     }
-                    if (lockToo) try { if (first) oldLock = LockPic.Get(); LockPic.Set(jobs[0].Path); } catch { }
+                    if (lockToo) try { if (first) { spot = LockPic.Spotlight; oldLock = LockPic.Get(); } LockPic.Set(jobs[0].Path); } catch { }
                 }
                 catch { ok = false; }
                 ui.Post(__ =>
@@ -2468,7 +2460,7 @@ namespace Dayscape
                         if (jobs.Count == 1) foreach (var old in Directory.GetFiles(Store.Cache, "frame-?-*.jpg")) try { File.Delete(old); } catch { }
                     }
                     else shownKey = null;
-                    if (oldLock != null) { C["previous_lock"] = oldLock; Store.Save(C); }
+                    if (oldLock != null) { C["previous_lock"] = oldLock; if (spot) C["previous_spotlight"] = "True"; Store.Save(C); }
                     if (win == null) Trim();                       // with the window open, speed matters more
                     if (pending) { pending = false; Tick(); }
                 }, null);
@@ -3873,7 +3865,6 @@ namespace Dayscape
             var daily = Switch("shuffle", T.R("New theme every day"), T.R("Picks one of your themes each morning"));
             if (Screen.AllScreens.Length > 1) Under(daily, Switch("each", T.R("Different on each screen"), T.R("Off: the same one on all screens")));
             Switch("lockscreen", T.R("Lock screen too"), T.R("The lock screen shows the same picture"));
-            Switch("dark_night", T.R("Dark style at night"), T.R("Apps turn dark at sunset and light at sunrise"));
             var sizes = new[] { "screen", "1080", "1440", "2160", "2880", "max" };
             Choice(T.R("Picture size"), T.R("Same as your screens is sharpest and lightest"),
                    T.R("How big the wallpaper pictures are made. Bigger than your screens can't look sharper, it only uses more memory – but it's your choice."),
@@ -3899,15 +3890,15 @@ namespace Dayscape
             }
 
             Head(T.R("Appearance"));
-            var styles = new[] { "system", "light", "dark" };
-            Choice(T.R("Style"), "", T.R("Light or dark look for this window"), new[] { T.R("Follow system"), T.R("Light"), T.R("Dark") }, Array.IndexOf(styles, Store.Str(en.C, "style", "system")), i =>
+            var styles = new[] { "system", "dark", "light" };
+            Choice(T.R("Dark mode"), "", T.R("How this window looks. Follow the device: dark when the rest of your computer is dark"), new[] { T.R("Follow the device"), T.R("On"), T.R("Off") }, Array.IndexOf(styles, Store.Str(en.C, "style", "system")), i =>
             {
                 en.C["style"] = Fluent.Style = styles[i]; Store.Save(en.C);
                 bool was = Fluent.Dark; Fluent.Load();
                 if (was != Fluent.Dark) Reload();
             });
             var codes = new[] { "system", "en", "de", "es", "fr", "pl", "pt", "ru", "sv" };
-            Choice(T.R("Language"), "", T.R("The language of this app and its icon by the clock"), new[] { T.R("Follow system"), "English", "Deutsch", "Español", "Français", "Polski", "Português", "Русский", "Svenska" },
+            Choice(T.R("Language"), "", T.R("The language of this app and its icon by the clock"), new[] { T.R("Follow the device"), "English", "Deutsch", "Español", "Français", "Polski", "Português", "Русский", "Svenska" },
                    Array.IndexOf(codes, Store.Str(en.C, "language", "system")), i => { en.C["language"] = codes[i]; Store.Save(en.C); T.Set(codes[i]); Reload(); });
             About();
             box.Controls.Add(new Label { Bounds = new Rectangle(0, y, 1, 16) });
@@ -4043,7 +4034,7 @@ namespace Dayscape
             tip.SetToolTip(un, T.R("Removes Dayscape, its themes and settings, and gives you your old wallpaper back"));
             un.Click += (s, a) =>
             {
-                if (MessageBox.Show(this, T.R("Remove Dayscape from this PC? Your old wallpaper comes back."), "Dayscape",
+                if (MessageBox.Show(this, T.R("Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched."), "Dayscape",
                                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
                 en.IsGone = true;
                 Close();
@@ -4097,7 +4088,7 @@ namespace Dayscape
         /// <summary>From Windows' list of installed apps.</summary>
         static void Uninstall(bool quiet)
         {
-            if (!quiet && MessageBox.Show(T.R("Remove Dayscape from this PC? Your old wallpaper comes back."), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (!quiet && MessageBox.Show(T.R("Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched."), "Dayscape", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             Setup.CloseRunning();
             if (SynchronizationContext.Current == null) SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             new Engine(false, true).Uninstall();

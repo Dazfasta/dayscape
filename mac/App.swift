@@ -5,7 +5,8 @@ import CoreLocation
 import ServiceManagement
 
 final class Model: ObservableObject {
-    @Published var config = Store.load() { didSet { Store.save(config) } }
+    var gone = false                      // being removed: nothing is written any more
+    @Published var config = Store.load() { didSet { if !gone { Store.save(config) } } }
     @Published var themes = Store.allThemes()
     @Published var getting: [String: Double] = [:]        // landscape -> how far the download is
     @Published var message = ""
@@ -31,7 +32,7 @@ final class Model: ObservableObject {
         if config.place == nil { config.place = Store.guess() }
         T.set(config.language); look()
         engine.newDay = { [weak self] d in self?.today(d) }
-        engine.night = { [weak self] down in self?.darkness(down) }
+        lightAgain()
     }
     static func nowSeconds() -> Double { Date().timeIntervalSince(Calendar.current.startOfDay(for: Date())) }
     var place: Place { config.place ?? Store.guess() }
@@ -129,8 +130,26 @@ final class Model: ObservableObject {
         if on, config.theme == nil { config.theme = themes.first?.id }
         guard !on || config.theme != nil else { message = T.r("Pick a landscape first."); return }
         config.on = on; startWithMac()
-        if on { engine.update() } else { stopWithMac(); engine.putBack(config); config.before = [:]; lightAgain() }
+        if on { engine.update() } else { stopWithMac(); engine.putBack(config); config.before = [:] }
         changed()
+    }
+    /// Everything goes: the landscapes, the settings and the app itself. The old wallpaper comes back first.
+    func askRemove() {
+        let a = NSAlert(); a.messageText = String(T.r("Uninstall Dayscape…").dropLast()) + "?"
+        a.informativeText = T.r("Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched.")
+        a.addButton(withTitle: T.r("Remove")).hasDestructiveAction = true; a.addButton(withTitle: T.r("Cancel"))
+        let go = { [weak self] (r: NSApplication.ModalResponse) in if r == .alertFirstButtonReturn { self?.removeAll() } }
+        if let w = NSApp.keyWindow { a.beginSheetModal(for: w, completionHandler: go) } else { go(a.runModal()) }
+    }
+    func removeAll() {
+        fetches.values.forEach { $0.cancel() }
+        if config.on { turn(false) }
+        try? SMAppService.mainApp.unregister()
+        gone = true
+        try? FileManager.default.removeItem(at: Store.dir)
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        try? FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)
+        NSApp.terminate(nil)
     }
     func get(_ l: Landscape) {
         guard fetches[l.id] == nil else { return }
@@ -751,6 +770,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--veil") { veil(); return }
         if a.contains("--lights") { lights(); return }
         if a.contains("--split") { split(); return }
+        if a.contains("--gone") { gone(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }
         #endif
         let app = NSApplication.shared, d = Delegate()

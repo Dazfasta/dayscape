@@ -17,7 +17,7 @@ let TEXTS = #"""
 "Nie udało się pobrać. Sprawdź połączenie i spróbuj ponownie.",
 "Não foi possível baixar. Verifique a conexão e tente de novo.",
 "Не удалось скачать. Проверьте интернет и попробуйте ещё раз.",
-"Kunde inte hämta. Kolla internet och försök igen."
+"Kunde inte hämta. Kontrollera internet och försök igen."
 ],
 "Pick a landscape first.": [
 "Wähle zuerst eine Landschaft.",
@@ -27,6 +27,42 @@ let TEXTS = #"""
 "Escolha primeiro uma paisagem.",
 "Сначала выберите пейзаж.",
 "Välj ett landskap först."
+],
+"Uninstall Dayscape…": [
+"Dayscape deinstallieren…",
+"Desinstalar Dayscape…",
+"Désinstaller Dayscape…",
+"Odinstaluj Dayscape…",
+"Desinstalar o Dayscape…",
+"Удалить Dayscape…",
+"Avinstallera Dayscape…"
+],
+"Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched.": [
+"Dayscape verschwindet mit allen Designs und Einstellungen, und dein alter Hintergrund kommt zurück. Deine eigenen Fotos bleiben unberührt.",
+"Dayscape desaparece con todos sus temas y ajustes, y vuelve tu fondo anterior. Tus propias fotos no se tocan.",
+"Dayscape disparaît avec tous ses thèmes et réglages, et votre ancien fond d'écran revient. Vos propres photos ne sont pas touchées.",
+"Dayscape znika razem ze wszystkimi motywami i ustawieniami, a poprzednia tapeta wraca. Twoje własne zdjęcia pozostają nietknięte.",
+"O Dayscape desaparece com todos os temas e ajustes, e seu papel de parede antigo volta. Suas próprias fotos não são alteradas.",
+"Dayscape исчезнет вместе со всеми темами и настройками, а прежние обои вернутся. Ваши собственные фото не затрагиваются.",
+"Dayscape försvinner med alla teman och inställningar, och din gamla bakgrund kommer tillbaka. Dina egna foton rörs inte."
+],
+"Remove": [
+"Entfernen",
+"Quitar",
+"Retirer",
+"Usuń",
+"Remover",
+"Убрать",
+"Ta bort"
+],
+"Cancel": [
+"Abbrechen",
+"Cancelar",
+"Annuler",
+"Anuluj",
+"Cancelar",
+"Отмена",
+"Avbryt"
 ],
 "This landscape is in use. Pick another one first.": [
 "Diese Landschaft wird benutzt. Wähle zuerst eine andere.",
@@ -116,7 +152,7 @@ let TEXTS = #"""
 "w spokoju",
 "em paz",
 "не трогать",
-"i fred"
+"orörd"
 ],
 "Choose a landscape for {}": [
 "Landschaft für {} wählen",
@@ -152,7 +188,7 @@ let TEXTS = #"""
 "Zostaw ten ekran w spokoju",
 "Deixar este ecrã em paz",
 "Не трогать этот экран",
-"Låt skärmen vara i fred"
+"Lämna skärmen orörd"
 ],
 "Hide the moon": [
 "Mond ausblenden",
@@ -206,7 +242,7 @@ let TEXTS = #"""
 "Dayscape jest darmowy. Mały datek pomaga go rozwijać",
 "O Dayscape é grátis. Uma pequena doação ajuda a mantê-lo",
 "Dayscape бесплатен. Небольшой подарок помогает ему жить",
-"Dayscape är gratis. En liten gåva håller den igång"
+"Dayscape är gratis. En liten gåva hjälper appen att leva vidare"
 ],
 "On": [
 "Ein",
@@ -251,7 +287,7 @@ let TEXTS = #"""
 "Zatrzymano tutaj",
 "Parado aqui",
 "Остановлено здесь",
-"Stannad här"
+"Står still här"
 ],
 "follows the sun": [
 "folgt der Sonne",
@@ -523,15 +559,6 @@ let TEXTS = #"""
 "Это не динамическая тема",
 "Det är inget dynamiskt tema"
 ],
-"macOS didn't allow it. Turn on Dayscape in System Settings → Privacy & Security → Automation.": [
-"macOS hat es nicht erlaubt. Aktiviere Dayscape unter Systemeinstellungen → Datenschutz & Sicherheit → Automation.",
-"macOS no lo permitió. Activa Dayscape en Ajustes del Sistema → Privacidad y seguridad → Automatización.",
-"macOS ne l'a pas autorisé. Activez Dayscape dans Réglages Système → Confidentialité et sécurité → Automatisation.",
-"macOS na to nie pozwolił. Włącz Dayscape w Ustawienia systemowe → Prywatność i ochrona → Automatyzacja.",
-"O macOS não permitiu. Ative o Dayscape em Ajustes do Sistema → Privacidade e Segurança → Automação.",
-"macOS не разрешила. Включите Dayscape в Системных настройках → Конфиденциальность и безопасность → Автоматизация.",
-"macOS tillät det inte. Slå på Dayscape i Systeminställningar → Integritet och säkerhet → Automatisering."
-],
 "Looking…": [
 "Suche…",
 "Buscando…",
@@ -539,7 +566,7 @@ let TEXTS = #"""
 "Szukam…",
 "Procurando…",
 "Поиск…",
-"Letar…"
+"Söker…"
 ],
 "Couldn't find you. Turn on Location Services in System Settings, or search for your city.": [
 "Dein Standort wurde nicht gefunden. Aktiviere die Ortungsdienste in den Systemeinstellungen oder suche deine Stadt.",
@@ -548,7 +575,7 @@ let TEXTS = #"""
 "Nie udało się Cię znaleźć. Włącz usługi lokalizacji w Ustawieniach systemowych albo wyszukaj miasto.",
 "Não foi possível localizar você. Ative os Serviços de Localização nos Ajustes do Sistema ou busque sua cidade.",
 "Не удалось вас найти. Включите службы геолокации в Системных настройках или найдите свой город.",
-"Hittade dig inte. Slå på Platstjänster i Systeminställningar, eller sök efter din stad."
+"Kunde inte hitta dig. Slå på Platstjänster i Systeminställningar, eller sök efter din stad."
 ],
 "A .heic from macOS, a .ddw theme, several photos of one place, or a single photo": [
 "Eine .heic-Datei aus macOS, ein .ddw-Thema, mehrere Fotos eines Ortes oder ein einzelnes Foto",
@@ -584,7 +611,7 @@ let TEXTS = #"""
 "Brak odpowiedzi – sprawdź internet",
 "Sem resposta – verifique a internet",
 "Нет ответа – проверьте интернет",
-"Inget svar – kolla internet"
+"Inget svar – kontrollera internet"
 ],
 "Move Dayscape to Applications, open it there and try again.": [
 "Bewege Dayscape in „Programme“, öffne es dort und versuche es erneut.",
@@ -647,7 +674,7 @@ let TEXTS = #"""
 "Pobiera i instaluje nową wersję. Twoje motywy i ustawienia zostaną zachowane.",
 "Baixa e instala a nova versão. Seus temas e configurações são mantidos.",
 "Загружает и устанавливает новую версию. Ваши темы и настройки сохранятся.",
-"Laddar ner och installerar den nya versionen. Dina teman och inställningar sparas."
+"Hämtar och installerar den nya versionen. Dina teman och inställningar finns kvar."
 ],
 "Your city, the moon, transitions, lock screen, language and more": [
 "Deine Stadt, der Mond, Übergänge, Sperrbildschirm, Sprache und mehr",
@@ -683,7 +710,7 @@ let TEXTS = #"""
 "Kliknij, aby pobrać",
 "Clique para baixar",
 "Нажмите, чтобы загрузить",
-"Klicka för att ladda ner"
+"Klicka för att hämta"
 ],
 "You can also drop them on the window": [
 "Du kannst sie auch auf das Fenster ziehen",
@@ -791,7 +818,7 @@ let TEXTS = #"""
 "Wolno (1 godz.)",
 "Lento (1 hora)",
 "Медленно (1 час)",
-"Långsamt (1 h)"
+"Långsam (1 timme)"
 ],
 "Medium (20 min)": [
 "Mittel (20 Min.)",
@@ -800,7 +827,7 @@ let TEXTS = #"""
 "Średnio (20 min)",
 "Médio (20 min)",
 "Средне (20 мин)",
-"Mellan (20 min)"
+"Medel (20 min)"
 ],
 "Quick": [
 "Schnell",
@@ -809,7 +836,7 @@ let TEXTS = #"""
 "Szybko",
 "Rápido",
 "Быстро",
-"Snabbt"
+"Snabb"
 ],
 "The real moon": [
 "Der echte Mond",
@@ -827,7 +854,7 @@ let TEXTS = #"""
 "W krajobrazie, gdy świeci tam, gdzie mieszkasz, w dzisiejszym kształcie",
 "Na sua paisagem quando está no céu onde você mora, com a forma desta noite",
 "В пейзаже, когда она взошла там, где вы живёте, в сегодняшней фазе",
-"Syns i landskapet när den är uppe där du bor, med kvällens form"
+"Syns i landskapet när den är uppe där du bor, med samma form som på riktigt"
 ],
 "Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.": [
 "Größer, wenn er der Erde nah ist, und rot in Nächten mit einer sichtbaren totalen Mondfinsternis.",
@@ -863,7 +890,7 @@ let TEXTS = #"""
 "Co rano wybiera jeden z Twoich",
 "Escolhe uma das suas a cada manhã",
 "Каждое утро выбирает один из ваших",
-"Väljer ett av dina varje morgon"
+"Väljer ett av dina landskap varje morgon"
 ],
 "Different on each screen": [
 "Auf jedem Bildschirm ein anderes",
@@ -899,7 +926,7 @@ let TEXTS = #"""
 "Jak twoje ekrany – najostrzej i najlżej",
 "Igual às suas telas é o mais nítido e leve",
 "Как ваши экраны – чётче и легче всего",
-"Samma som skärmarna är skarpast och lättast"
+"Samma storlek som skärmarna är skarpast och lättast"
 ],
 "Same as my screens": [
 "Wie meine Bildschirme",
@@ -908,7 +935,7 @@ let TEXTS = #"""
 "Jak moje ekrany",
 "Igual às minhas telas",
 "Как мои экраны",
-"Som skärmarna"
+"Samma som skärmarna"
 ],
 "As big as they come": [
 "So groß wie möglich",
@@ -917,7 +944,7 @@ let TEXTS = #"""
 "Największy możliwy",
 "O maior possível",
 "Максимальный",
-"Så stora som möjligt"
+"Största möjliga"
 ],
 "Lock screen": [
 "Sperrbildschirm",
@@ -944,7 +971,7 @@ let TEXTS = #"""
 "Zostaw ekran w spokoju",
 "Deixar um ecrã em paz",
 "Не трогать экран",
-"Låt en skärm vara i fred"
+"Lämna en skärm orörd"
 ],
 "On: this screen keeps its own wallpaper. Off: it follows the sun.": [
 "An: Dieser Bildschirm behält seinen eigenen Hintergrund. Aus: Er folgt der Sonne.",
@@ -954,24 +981,6 @@ let TEXTS = #"""
 "Ligado: este ecrã mantém o seu próprio fundo. Desligado: segue o sol.",
 "Вкл.: экран сохраняет свои обои. Выкл.: он следует за солнцем.",
 "På: skärmen behåller sin egen bakgrund. Av: den följer solen."
-],
-"Dark at night": [
-"Nachts dunkel",
-"Oscuro de noche",
-"Sombre la nuit",
-"Ciemny nocą",
-"Escuro à noite",
-"Тёмный ночью",
-"Mörkt på natten"
-],
-"The Mac turns dark at sunset and light at sunrise. macOS asks you first": [
-"Der Mac wird bei Sonnenuntergang dunkel und bei Sonnenaufgang hell. macOS fragt dich zuerst",
-"El Mac se oscurece al atardecer y se aclara al amanecer. macOS te preguntará antes",
-"Le Mac passe en sombre au coucher du soleil et en clair au lever. macOS vous demande d'abord",
-"Mac ciemnieje o zachodzie i jaśnieje o wschodzie. macOS najpierw zapyta",
-"O Mac escurece no pôr do sol e clareia no nascer. O macOS pergunta antes",
-"Mac темнеет на закате и светлеет на рассвете. macOS сначала спросит",
-"Macen blir mörk vid solnedgång och ljus vid soluppgång. macOS frågar dig först"
 ],
 "Icon in the menu bar": [
 "Symbol in der Menüleiste",
@@ -1000,50 +1009,32 @@ let TEXTS = #"""
 "Внешний вид",
 "Utseende"
 ],
-"Style": [
-"Stil",
-"Estilo",
-"Style",
-"Styl",
-"Estilo",
-"Стиль",
-"Stil"
+"Dark mode": [
+"Dunkelmodus",
+"Modo oscuro",
+"Mode sombre",
+"Tryb ciemny",
+"Modo escuro",
+"Тёмный режим",
+"Mörkt läge"
 ],
-"Light or dark look for this window": [
-"Helles oder dunkles Aussehen für dieses Fenster",
-"Aspecto claro u oscuro de esta ventana",
-"Apparence claire ou sombre de cette fenêtre",
-"Jasny lub ciemny wygląd tego okna",
-"Aparência clara ou escura desta janela",
-"Светлый или тёмный вид этого окна",
-"Ljust eller mörkt utseende för fönstret"
+"How this window looks. Follow the device: dark when the rest of your computer is dark": [
+"So sieht dieses Fenster aus. Wie das Gerät: dunkel, wenn der Rest deines Computers dunkel ist",
+"El aspecto de esta ventana. Como el dispositivo: oscura cuando el resto del ordenador está oscuro",
+"L'aspect de cette fenêtre. Comme l'appareil : sombre quand le reste de l'ordinateur est sombre",
+"Wygląd tego okna. Jak na urządzeniu: ciemne, gdy reszta komputera jest ciemna",
+"O aspecto desta janela. Como no dispositivo: escura quando o resto do computador está escuro",
+"Вид этого окна. Как на устройстве: тёмное, когда остальная система тёмная",
+"Hur fönstret ser ut. Följ enheten: mörkt när resten av datorn är mörk"
 ],
-"Follow system": [
-"Wie das System",
-"Seguir el sistema",
-"Suivre le système",
-"Jak w systemie",
-"Seguir o sistema",
-"Как в системе",
-"Följ systemet"
-],
-"Light": [
-"Hell",
-"Claro",
-"Clair",
-"Jasny",
-"Claro",
-"Светлый",
-"Ljust"
-],
-"Dark": [
-"Dunkel",
-"Oscuro",
-"Sombre",
-"Ciemny",
-"Escuro",
-"Тёмный",
-"Mörkt"
+"Follow the device": [
+"Wie das Gerät",
+"Como el dispositivo",
+"Comme l'appareil",
+"Jak na urządzeniu",
+"Como no dispositivo",
+"Как на устройстве",
+"Följ enheten"
 ],
 "Language": [
 "Sprache",
@@ -1061,7 +1052,7 @@ let TEXTS = #"""
 "Język aplikacji i jej ikony",
 "O idioma do app e do ícone",
 "Язык приложения и его значка",
-"Språket i appen och i dess ikon"
+"Språket i appen och ikonen"
 ],
 "Space used": [
 "Belegter Speicher",
@@ -1126,6 +1117,15 @@ let TEXTS = #"""
 "Написать",
 "Skriv"
 ],
+"Removes Dayscape, its themes and settings, and gives you your old wallpaper back": [
+"Entfernt Dayscape, seine Designs und Einstellungen und stellt deinen alten Hintergrund wieder her",
+"Quita Dayscape, sus temas y ajustes, y te devuelve tu fondo anterior",
+"Supprime Dayscape, ses thèmes et réglages, et remet votre ancien fond d'écran",
+"Usuwa Dayscape, jego motywy i ustawienia oraz przywraca poprzednią tapetę",
+"Remove o Dayscape, seus temas e ajustes, e devolve seu papel de parede antigo",
+"Удаляет Dayscape, его темы и настройки и возвращает прежние обои",
+"Tar bort Dayscape, dess teman och inställningar och ger dig din gamla bakgrund"
+],
 "{} themes · {}": [
 "{} Themen · {}",
 "{} temas · {}",
@@ -1178,16 +1178,7 @@ let TEXTS = #"""
 "Nie udało się wysłać – sprawdź internet",
 "Não foi possível enviar – verifique a internet",
 "Не удалось отправить – проверьте интернет",
-"Kunde inte skicka – kolla internet"
-],
-"Cancel": [
-"Abbrechen",
-"Cancelar",
-"Annuler",
-"Anuluj",
-"Cancelar",
-"Отмена",
-"Avbryt"
+"Kunde inte skicka – kontrollera internet"
 ],
 "Send": [
 "Senden",
@@ -1259,7 +1250,7 @@ let TEXTS = #"""
 "Pomiń ten obraz",
 "Não incluir esta imagem",
 "Не использовать это изображение",
-"Ta inte med den här bilden"
+"Hoppa över den här bilden"
 ],
 "My own times": [
 "Eigene Zeiten",

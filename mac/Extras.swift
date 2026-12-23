@@ -53,19 +53,9 @@ extension Model {
     func each(_ on: Bool) { config.oneForAll = on ? nil : true; shuffle(true) }
     func shuffle(_ on: Bool) { stopPlay(); config.day = nil; config.shuffle = on ? true : nil; engine.update(); if on { at = Model.nowSeconds() } }
 
-    // dark at night, light by day
+    // an older setting turned the Mac dark at sunset. It is gone: the look you had comes back, once
     static var macIsDark: Bool { UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleInterfaceStyle"] as? String == "Dark" }
-    func darkAtNight(_ on: Bool) {
-        if on { config.wasDark = Model.macIsDark; config.dark = true; Model.lastNight = nil; engine.update() }
-        else { lightAgain(); config.dark = nil; config.wasDark = nil }
-    }
-    static var lastNight: Bool?
-    func darkness(_ down: Bool) { if Model.lastNight != down { Model.lastNight = down; Model.setDark(down) { [weak self] ok in if !ok { self?.refused() } } } }
-    func lightAgain() { Model.lastNight = nil; if config.dark == true, let w = config.wasDark, w != Model.macIsDark { Model.setDark(w) { _ in } } }
-    private func refused() {
-        config.dark = nil; config.wasDark = nil; Model.lastNight = nil
-        message = T.r("macOS didn't allow it. Turn on Dayscape in System Settings → Privacy & Security → Automation.")
-    }
+    func lightAgain() { if config.dark == true { if let w = config.wasDark { Model.setDark(w) { _ in } }; config.dark = nil; config.wasDark = nil } }
     static func setDark(_ on: Bool, _ done: @escaping (Bool) -> Void) {
         if on == macIsDark { return done(true) }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -340,13 +330,12 @@ struct Settings: View {
                     }
                 }
                 Section("Mac") {
-                    Line(T.r("Dark at night"), T.r("The Mac turns dark at sunset and light at sunrise. macOS asks you first")) { flag(m.config.dark == true) { m.darkAtNight($0) } }
                     Line(T.r("Start at login"), T.r("So the wallpaper follows the sun after a restart too")) { flag(SMAppService.mainApp.status == .enabled) { m.atLogin($0) } }
                     Line(T.r("Icon in the menu bar"), T.r("Without it, open Dayscape from Applications")) { flag(m.config.hideIcon != true) { m.config.hideIcon = $0 ? nil : true; m.changed() } }
                 }
                 Section(T.r("Appearance")) {
-                    Line(T.r("Style"), T.r("Light or dark look for this window")) { choice(m.config.style ?? "", [("", T.r("Follow system")), ("light", T.r("Light")), ("dark", T.r("Dark"))]) { m.config.style = $0.isEmpty ? nil : $0; m.look() } }
-                    Line(T.r("Language"), T.r("The language of this app and its icon")) { choice(m.config.language ?? "", [("", T.r("Follow system"))] + T.names.map { ($0.0, $0.1) }) { l in T.set(l.isEmpty ? nil : l); m.config.language = l.isEmpty ? nil : l } }
+                    Line(T.r("Dark mode"), T.r("How this window looks. Follow the device: dark when the rest of your computer is dark")) { choice(m.config.style ?? "", [("", T.r("Follow the device")), ("dark", T.r("On")), ("light", T.r("Off"))]) { m.config.style = $0.isEmpty ? nil : $0; m.look() } }
+                    Line(T.r("Language"), T.r("The language of this app and its icon")) { choice(m.config.language ?? "", [("", T.r("Follow the device"))] + T.names.map { ($0.0, $0.1) }) { l in T.set(l.isEmpty ? nil : l); m.config.language = l.isEmpty ? nil : l } }
                 }
                 Section {
                     Line(T.r("Space used"), T.r("Right-click a landscape to remove it")) { Text(n.used).foregroundColor(.secondary) }
@@ -354,6 +343,7 @@ struct Settings: View {
                         if let v = m.fresh { Button(T.r("Update to {}", v)) { m.update() }.buttonStyle(.borderedProminent) } else { Button(T.r("Check for updates")) { m.checkUpdate(true) } }
                     }
                     Line(T.r("Feedback"), T.r("What is good, what is wrong, or what do you miss?")) { Button(T.r("Write")) { m.sheet = .feedback } }
+                    Line(String(T.r("Uninstall Dayscape…").dropLast()), T.r("Removes Dayscape, its themes and settings, and gives you your old wallpaper back")) { Button(T.r("Remove")) { m.askRemove() } }
                 }
             }.formStyle(.grouped)
             if !m.message.isEmpty { Text(m.message).font(.callout).foregroundColor(.orange).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 20).padding(.bottom, 14) }

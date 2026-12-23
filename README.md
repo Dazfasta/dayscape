@@ -56,7 +56,7 @@ Everything is worked out on your own computer.
 
 ## Settings
 
-Transitions (slow, medium or quick) · a new theme every day · dark style at night (GNOME) · accent colour from the picture (GNOME) ·
+Transitions (slow, medium or quick) · a new theme every day · accent colour from the picture (GNOME) ·
 picture size from *same as my screens* up to the 6016 × 6016 original · light/dark look · space used · updates from inside the app · 8 languages
 (English, Deutsch, Español, Français, Polski, Português, Русский, Svenska).
 
@@ -75,7 +75,7 @@ picture size from *same as my screens* up to the 6016 × 6016 original · light/
 git clone https://github.com/Dazfasta/dayscape
 cd dayscape
 ./install.sh            # installs for your user only, asks for anything missing
-./install.sh uninstall  # removes it again
+./install.sh uninstall  # removes everything again (or the button in Settings)
 ```
 
 Needs Python 3.10+, GTK 4, libadwaita, Pillow and `heif-dec` (libheif).
@@ -94,6 +94,7 @@ Windows 10 and 11. Wallpapers from a Mac (`.heic`) and WinDynamicDesktop themes 
 Download **Dayscape.dmg** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest), open it and drag **Dayscape** to Applications.
 For Intel and Apple silicon, macOS 13 or later. The app isn't registered with Apple, so the first time macOS stops it: open **System Settings →
 Privacy & Security**, scroll down and press **Open Anyway**. After that it opens like any other app and lives in the menu bar.
+To remove it, use **Uninstall Dayscape** in its Settings: then the landscapes and settings go too, and your old wallpaper comes back.
 
 ## Support
 

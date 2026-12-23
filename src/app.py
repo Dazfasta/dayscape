@@ -479,8 +479,6 @@ class Window(Adw.ApplicationWindow):
                                tooltip_text=_("GNOME shows your wallpaper, softly blurred, behind the lock screen"))
             lr.add_prefix(Gtk.Image(icon_name="system-lock-screen-symbolic"))
             g.add(lr)
-            switch("dark_night", _("Dark style at night"), _("Apps turn dark at sunset and light at sunrise"),
-                   _("Switches GNOME's light and dark style with the sun"))
         sizes = [_("Same as my screens"), "1080p", "1440p", "4K", "5K", _("Original (up to 6016 × 6016)")]
         qrow = Adw.ComboRow(title=_("Picture size"), subtitle=_("Same as your screens is sharpest and lightest"),
                             model=Gtk.StringList.new(sizes))
@@ -527,9 +525,9 @@ class Window(Adw.ApplicationWindow):
             sbox.append(ag)
 
         look = Adw.PreferencesGroup(title=_("Appearance"))
-        styles = [("system", _("Follow system")), ("light", _("Light")), ("dark", _("Dark"))]
-        st = Adw.ComboRow(title=_("Style"), model=Gtk.StringList.new([t for _k, t in styles]),
-                          tooltip_text=_("Light or dark look for this window. Follow system matches the rest of your desktop."))
+        styles = [("system", _("Follow the device")), ("dark", _("On")), ("light", _("Off"))]
+        st = Adw.ComboRow(title=_("Dark mode"), model=Gtk.StringList.new([t for _k, t in styles]),
+                          tooltip_text=_("How this window looks. Follow the device: dark when the rest of your computer is dark"))
         st.set_selected([k for k, _t in styles].index(self.c.get("style", "system")))
 
         def on_style(row, _p):
@@ -538,7 +536,7 @@ class Window(Adw.ApplicationWindow):
             apply_style(self.c["style"])
         st.connect("notify::selected", on_style)
         look.add(st)
-        langs = [("system", _("Follow system")), ("en", "English"), ("de", "Deutsch"), ("es", "Español"),
+        langs = [("system", _("Follow the device")), ("en", "English"), ("de", "Deutsch"), ("es", "Español"),
                  ("fr", "Français"), ("pl", "Polski"), ("pt", "Português"), ("ru", "Русский"), ("sv", "Svenska")]
         lang = Adw.ComboRow(title=_("Language"), model=Gtk.StringList.new([t for _k, t in langs]),
                             tooltip_text=_("The language of this app and its top-bar icon"))
@@ -554,6 +552,10 @@ class Window(Adw.ApplicationWindow):
         lang.connect("notify::selected", on_lang)
         look.add(lang)
         sbox.append(look)
+        gone = Gtk.Button(label=_("Uninstall Dayscape…"), halign=Gtk.Align.CENTER, css_classes=["flat", "destructive-action"],
+                          tooltip_text=_("Removes Dayscape, its themes and settings, and gives you your old wallpaper back"))
+        gone.connect("clicked", lambda *_a: self.on_uninstall())
+        sbox.append(gone)
         settings_page = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=760, child=sbox),
                                            hscrollbar_policy=Gtk.PolicyType.NEVER)
 
@@ -564,6 +566,28 @@ class Window(Adw.ApplicationWindow):
         if hasattr(self, "switcher"):
             self.switcher.set_stack(view)
         return view
+
+    def on_uninstall(self):
+        d = Adw.AlertDialog(heading=_("Uninstall Dayscape…").rstrip("…") + "?",
+                            body=_("Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched."))
+        d.add_response("no", _("Cancel"))
+        d.add_response("yes", _("Uninstall Dayscape…").rstrip("…"))
+        d.set_response_appearance("yes", Adw.ResponseAppearance.DESTRUCTIVE)
+        d.set_close_response("no")
+
+        def done(ok):
+            if ok:
+                self.get_application().quit()
+            else:
+                self.set_sensitive(True)
+                self.toast.add_toast(Adw.Toast(title=_("Couldn't remove Dayscape. Nothing was changed.")))
+
+        def answer(_d, r):
+            if r == "yes":
+                self.set_sensitive(False)
+                threading.Thread(target=lambda: GLib.idle_add(done, core.uninstall()), daemon=True).start()
+        d.connect("response", answer)
+        d.present(self)
 
     def build_empty(self):
         self.empty = Adw.StatusPage(icon_name="weather-few-clouds-symbolic", title=_("Add your first dynamic wallpaper"))

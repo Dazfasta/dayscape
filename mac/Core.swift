@@ -689,7 +689,7 @@ enum Veil {
 /// Changes the wallpaper and then sleeps until the next picture is due. Nothing runs in between.
 final class Engine {
     var config: () -> Config, theme: (String) -> Theme?, remember: ([String: String]) -> Void
-    var newDay: (Int) -> Void = { _ in }, night: (Bool) -> Void = { _ in }      // pick today's landscape; the sun went down or up
+    var newDay: (Int) -> Void = { _ in }      // pick today's landscape
     private var timer: Timer?
     private let work = DispatchQueue(label: "dayscape.fit", qos: .utility)
     private var shown: [String: URL] = [:]                // screen -> the picture it has now
@@ -749,12 +749,6 @@ final class Engine {
         let c = config(); guard c.on, let place = c.place else { return }
         var next = 3600.0, before = c.before, cache: [String: (look: Look, left: Double)] = [:]
         next = min(next, max(1, (Calendar.current.date(byAdding: .day, value: 1, to: day0) ?? now).timeIntervalSince(now)))
-        if c.dark == true {
-            let (rise, set) = Sun.times(day0, place.lat, place.lon)
-            let down = rise != nil && set != nil ? (rise! < set! ? sec < rise! || sec >= set! : sec >= set! && sec < rise!) : Sun.altitude(now, place.lat, place.lon) < -0.833
-            night(down)
-            for x in [rise, set] { if let x = x, x > sec { next = min(next, x - sec) } }
-        }
         var has: [(key: String, frame: CGRect, theme: String)] = []
         for s in NSScreen.screens where !(c.alone ?? []).contains(s.key) && c.moon(on: s.key) {
             guard let id = Self.themeID(c, s.key), let t = theme(id), !t.moon.isEmpty, { $0 == nil || $0!.theme != id || $0!.moon != nil }((c.held ?? [:])[c.same ? "*" : s.key]) else { continue }

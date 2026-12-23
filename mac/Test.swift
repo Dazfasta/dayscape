@@ -238,4 +238,17 @@ func split() {
     }
     app.run()
 }
+/// The Settings window's own picture, then everything is removed from DAYSCAPE_HOME. Run it on a copy of the app.  --gone
+func gone() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.accessory); let m = Model(); m.config.on = false; T.set("sv"); m.look()
+    let w = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 520, height: 1250), styleMask: [.titled], backing: .buffered, defer: false)
+    w.contentView = NSHostingView(rootView: Settings(m: m).frame(height: 1250)); w.setContentSize(NSSize(width: 520, height: 1250)); w.setFrameOrigin(NSPoint(x: -4000, y: -4000)); w.orderBack(nil)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        func roll(_ v: NSView) { if let s = v as? NSScrollView, let d = s.documentView { d.scroll(NSPoint(x: 0, y: d.isFlipped ? d.frame.height : 0)); s.displayIfNeeded() }; v.subviews.forEach(roll) }
+        let v = w.contentView!; roll(v); let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+        try! r.representation(using: .png, properties: [:])!.write(to: Store.dir.deletingLastPathComponent().appendingPathComponent("settings.png"))
+        print("mapp före:", FileManager.default.fileExists(atPath: Store.dir.path)); m.removeAll()
+    }
+    app.run()
+}
 #endif

@@ -11,12 +11,9 @@ DESKTOP="$HOME/.local/share/applications/$APP.desktop"
 ICON="$HOME/.local/share/icons/hicolor/scalable/apps/$APP.svg"
 
 if [ "$1" = "uninstall" ]; then
+    [ -f "$DEST/src/core.py" ] && python3 -I "$DEST/src/core.py" --uninstall || true     # your old wallpaper back, themes and settings gone
     rm -rf "$DEST" "$BIN" "$DESKTOP" "$ICON" "$HOME/.config/autostart/$APP.Tray.desktop"
-    pkill -f "dayscape/src/(tray.py|dayscape-helper-)" 2>/dev/null || true
-    systemctl --user disable --now dayscape-update.timer 2>/dev/null || true
-    rm -f "$HOME/.config/systemd/user/dayscape-update.service" "$HOME/.config/systemd/user/dayscape-update.timer"
-    echo "Dayscape removed. Turn it off in the app first to get your old wallpaper back."
-    echo "Your themes are in ~/.local/share/dayscape, settings in ~/.config/dayscape (delete them if you like)."
+    echo "Dayscape is removed, with its themes and settings."
     exit 0
 fi
 
