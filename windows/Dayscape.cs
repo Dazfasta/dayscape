@@ -973,7 +973,7 @@ namespace Dayscape
                 }
                 using (var ia = new ImageAttributes())
                 {
-                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)(q * (day ? .12 : 1)) });
+                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)(q * (day ? .07 : 1)) });
                     using (var b = new TextureBrush(face, new Rectangle(0, 0, S, S), ia)) { b.TranslateTransform(ox, oy); g.FillPolygon(b, edge.ToArray()); }
                 }
             }

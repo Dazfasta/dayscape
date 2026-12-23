@@ -208,7 +208,7 @@ def draw_moon(im, i, place, box):
     for d in range(90, -91, -3):
         edge.append(((1 - 2 * lit) * math.cos(math.radians(d)), math.sin(math.radians(d))))
     shape = Image.new("L", (S, S))
-    ImageDraw.Draw(shape).polygon([(c + ox + R * (u * rx - v * ry), c + oy + R * (u * ry + v * rx)) for u, v in edge], fill=round(255 * q * (.12 if day else 1)))
+    ImageDraw.Draw(shape).polygon([(c + ox + R * (u * rx - v * ry), c + oy + R * (u * ry + v * rx)) for u, v in edge], fill=round(255 * q * (.07 if day else 1)))
     face = Image.new("L" if day else "RGB", (S, S), 255 if day else (208, 98, 60) if red else (210, 209, 198))
     fd = ImageDraw.Draw(face)
     for x, y, w in ((-.32, -.30, .27), (.18, -.52, .13), (.36, .08, .21), (-.12, .40, .17), (-.58, .22, .12), (.42, .52, .10), (.02, -.08, .09)):

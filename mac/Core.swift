@@ -196,7 +196,7 @@ enum Moon {
         var edge: [CGPoint] = []                              // along the rim, then back where day meets night on it
         for d in stride(from: -90.0, through: 90, by: 3) { edge.append(point(cos(d * .pi / 180), sin(d * .pi / 180))) }
         for d in stride(from: 87.0, through: -87, by: -3) { edge.append(point((1 - 2 * lit) * cos(d * .pi / 180), sin(d * .pi / 180))) }
-        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q * (day ? 0.12 : 1))); c.beginTransparencyLayer(auxiliaryInfo: nil)
+        c.saveGState(); c.addLines(between: edge); c.closePath(); c.clip(); c.setAlpha(CGFloat(q * (day ? 0.07 : 1))); c.beginTransparencyLayer(auxiliaryInfo: nil)
         if day { c.setBlendMode(.copy) }                      // the sky shines through its seas
         c.setFillColor(day ? rgb(250, 251, 252, 1) : red ? rgb(208, 98, 60, 1) : rgb(210, 209, 198, 1)); c.fill(disc(cx, cy, r + 2))
         c.setFillColor(day ? rgb(250, 251, 252, 0.84) : red ? rgb(172, 72, 46, 1) : rgb(188, 187, 179, 1)); for s in seas { c.fillEllipse(in: disc(cx + s.0 * r, cy - s.1 * r, s.2 * r)) }
