@@ -966,6 +966,13 @@ def screens():
             return out
     except Exception:
         pass
+    try:                                         # just logged in, the desktop isn't up yet: the screens from last time
+        with open(os.path.join(CACHE, "screens.json")) as f:
+            got = [dict(zip(("name", "x", "y", "w", "h"), s), model=s[0]) for s in json.load(f) if len(s) == 5]
+        if got:
+            return got
+    except (OSError, ValueError, TypeError):
+        pass
     return [{"name": "screen", "x": 0, "y": 0, "w": 1920, "h": 1080}]
 
 
