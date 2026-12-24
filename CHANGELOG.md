@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.17
 
 - Linux: **another landscape no longer shows up for a moment after you log in.** With different landscapes on your screens, Dayscape could start before
   the desktop did and fall back on an old choice. It now remembers your screens, and if it can't tell them apart it leaves your wallpaper as it is

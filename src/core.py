@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.16"
+VERSION = "0.1.17"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
