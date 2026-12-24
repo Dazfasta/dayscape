@@ -117,13 +117,44 @@ def lock_image():
     return subprocess.run(["kreadconfig6", *LOCK_KEYS], capture_output=True, text=True).stdout.strip() or None
 
 
+LOCK_KIND = ["--file", "kscreenlockerrc", "--group", "Greeter", "--key", "WallpaperPlugin"]
+KIND_BEFORE = os.path.join(core.DATA_DIR, "kde-lock-before")      # what the lock screen showed if it wasn't a picture
+
+
+def lock_is_ours():
+    return core.RENDER in (lock_image() or "")
+
+
+def _lock_kind():
+    r = subprocess.run(["kreadconfig6", *LOCK_KIND], capture_output=True, text=True).stdout.strip() if shutil.which("kreadconfig6") else ""
+    return r or "org.kde.image"
+
+
 def set_lock(path):
     """The lock screen shows the same landscape as the first screen Dayscape looks after."""
-    if shutil.which("kwriteconfig6"):
-        if path:
-            subprocess.run(["kwriteconfig6", *LOCK_KEYS, "file://" + path], capture_output=True)
-        else:
-            subprocess.run(["kwriteconfig6", *LOCK_KEYS, "--delete"], capture_output=True)
+    if not path or not shutil.which("kwriteconfig6"):
+        return
+    kind = _lock_kind()
+    if kind != "org.kde.image":                   # a plain colour, the picture of the day …: a picture would never be seen
+        with open(KIND_BEFORE, "w") as f:
+            f.write(kind)
+        subprocess.run(["kwriteconfig6", *LOCK_KIND, "org.kde.image"], capture_output=True)
+    subprocess.run(["kwriteconfig6", *LOCK_KEYS, "file://" + path], capture_output=True)
+
+
+def give_back_lock(old):
+    """What the lock screen showed before Dayscape."""
+    if not shutil.which("kwriteconfig6"):
+        return
+    subprocess.run(["kwriteconfig6", *LOCK_KEYS, old or "--delete"], capture_output=True)
+    try:
+        with open(KIND_BEFORE) as f:
+            kind = f.read().strip()
+        os.remove(KIND_BEFORE)
+        if kind:
+            subprocess.run(["kwriteconfig6", *LOCK_KIND, kind], capture_output=True)
+    except OSError:
+        pass
 
 
 # ---------- the day's plan, carried out by the helper ----------

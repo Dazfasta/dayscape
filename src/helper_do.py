@@ -91,6 +91,8 @@ def tick():
             kde.set_lock(lock)
     except Exception as e:
         print("dayscape:", e, file=sys.stderr)
+        print(20)                                # just logged in, Plasma isn't up yet: again soon, not at the next picture
+        return
     print(int(kde.next_change(plan, sec) or 0))
 
 

@@ -93,6 +93,12 @@ class Helper(Gio.Application):
             self.omon = Gio.File.new_for_path(os.path.join(os.path.dirname(core.CONF_DIR), "kwinoutputconfig.json")
                                               ).monitor_file(Gio.FileMonitorFlags.NONE, None)
             self.omon.connect("changed", self.on_monitors)
+            try:                                  # timers stand still while the computer sleeps: look again when it wakes up
+                self.system = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+                self.system.signal_subscribe("org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForSleep", None, None,
+                                             Gio.DBusSignalFlags.NONE, lambda *a: None if a[5].unpack()[0] else self.kde_tick())
+            except GLib.Error:
+                pass
             self.kde_tick()
 
     # ---------- the top-bar icon (StatusNotifierItem) ----------
@@ -221,9 +227,9 @@ class Helper(Gio.Application):
                 k.drop_old_steps([*files.values(), lock])
             except Exception as e:
                 print("dayscape:", e, file=sys.stderr)
-        wait = k.next_change(plan, sec)
+        wait = k.next_change(plan, sec) if self._shown == want else 20      # Plasma wasn't ready: again soon
         if wait:
-            self._kde_timer = GLib.timeout_add_seconds(max(5, int(wait)), self.kde_tick)
+            self._kde_timer = GLib.timeout_add_seconds(max(5, min(600, int(wait))), self.kde_tick)      # never longer: it stands still while the computer sleeps
         return False
 
     # ---------- screens plugged in or out ----------

@@ -5,9 +5,12 @@
  *
  *   dayscape-helper /path/to/src        (src holds helper_do.py and app.py)
  * Where this can't be built or run, tray.py does the same job. */
+#include <errno.h>
 #include <gio/gio.h>
+#include <glib-unix.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/timerfd.h>
 #include <unistd.h>
 
 #define APP "io.github.dazfasta.Dayscape"
@@ -18,7 +21,8 @@ static GDBusConnection *bus;
 static char *src, *conf, *plan, *name;
 static char *mode;
 static gboolean visible = TRUE, kde = FALSE;
-static guint rev = 1, sync_id, plug_id, kde_id, plan_id;
+static guint rev = 1, sync_id, plug_id, plan_id;
+static int clock_fd = -1;
 static gboolean kde_busy = FALSE, kde_again = FALSE;
 static const char *labels[N_LABELS] = { "Open Dayscape", "Wallpaper", "Dynamic – follows the sun", "Day", "Night", "Quit" };
 
@@ -259,6 +263,29 @@ static void on_monitors(GDBusConnection *c, const char *s, const char *o, const 
 /* ---------- Plasma: show the picture for now, then sleep for as long as helper_do.py says ---------- */
 static gboolean kde_tick(gpointer u);
 
+/* An alarm by the clock on the wall. An ordinary timer stands still while the computer sleeps, and then the evening's picture
+ * would still be there in the morning. This one rings as soon as the computer wakes up, and also when the clock is changed. */
+static gboolean rang(int fd, GIOCondition c, gpointer u)
+{
+    guint64 n;
+    if (read(fd, &n, sizeof n) < 0 && errno != ECANCELED) return G_SOURCE_CONTINUE;
+    kde_tick(NULL);
+    return G_SOURCE_CONTINUE;
+}
+
+static void alarm_in(int seconds)                          /* 0 = none */
+{
+    if (clock_fd < 0) {
+        if (!seconds) return;
+        clock_fd = timerfd_create(CLOCK_REALTIME, TFD_NONBLOCK | TFD_CLOEXEC);
+        if (clock_fd < 0) return;
+        g_unix_fd_add(clock_fd, G_IO_IN, rang, NULL);
+    }
+    struct itimerspec t = { { 0, 0 }, { 0, 0 } };
+    if (seconds) { clock_gettime(CLOCK_REALTIME, &t.it_value); t.it_value.tv_sec += seconds; }
+    timerfd_settime(clock_fd, seconds ? TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET : 0, &t, NULL);
+}
+
 static void kde_done(GObject *p, GAsyncResult *r, gpointer u)
 {
     g_autofree char *out = NULL;
@@ -266,12 +293,12 @@ static void kde_done(GObject *p, GAsyncResult *r, gpointer u)
     kde_busy = FALSE;
     int wait = out ? atoi(out) : 0;
     if (kde_again) { kde_again = FALSE; kde_tick(NULL); }
-    else if (wait > 0) kde_id = g_timeout_add_seconds(MAX(5, wait), kde_tick, NULL);
+    else if (wait > 0) alarm_in(MAX(5, wait));
 }
 
 static gboolean kde_tick(gpointer u)
 {
-    if (kde_id) { g_source_remove(kde_id); kde_id = 0; }
+    alarm_in(0);
     if (kde_busy) { kde_again = TRUE; return G_SOURCE_REMOVE; }
     g_autoptr(GSubprocess) p = run(G_SUBPROCESS_FLAGS_STDOUT_PIPE, "helper_do.py", "tick", NULL);
     if (p) { kde_busy = TRUE; g_subprocess_communicate_utf8_async(p, NULL, NULL, kde_done, NULL); }

@@ -532,7 +532,8 @@ namespace Dayscape
         }
 
         /// <summary>The picture on these screens (null = every one), except those left alone.</summary>
-        public static void Set(string path, ICollection<string> alone, ICollection<string> on = null)
+        /// <summary>False when Windows didn't take it, for example because the desktop isn't up yet.</summary>
+        public static bool Set(string path, ICollection<string> alone, ICollection<string> on = null)
         {
             var w = Com();
             if (w != null)
@@ -544,12 +545,12 @@ namespace Dayscape
                     if (alone.Count == 0 && on == null) w.SetWallpaper(null, path);
                     else foreach (var s in Screens()) if (!alone.Contains(s.Key) && (on == null || on.Contains(s.Key))) w.SetWallpaper(s.Key, path);
                     Marshal.ReleaseComObject(w);
-                    return;
+                    return true;
                 }
                 catch { }
             }
-            if (alone.Count > 0 || on != null) return;      // the old way below can't tell screens apart
-            SystemParametersInfo(0x14, 0, path, 3);        // SPI_SETDESKWALLPAPER, save + tell everyone
+            if (alone.Count > 0 || on != null) return false;      // the old way below can't tell screens apart
+            return SystemParametersInfo(0x14, 0, path, 3);        // SPI_SETDESKWALLPAPER, save + tell everyone
         }
 
         /// <summary>The screens plugged in right now, from left to right: Windows' own name for each and where it is.</summary>
@@ -662,14 +663,18 @@ namespace Dayscape
         public const string UnKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Dayscape";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
+        static bool fine = true;                   // can the file that is there be read? Only then is it worth keeping as the copy
         public static Dictionary<string, object> Load()
         {
-            try
-            {
-                var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(ConfFile, Encoding.UTF8));
-                if (d != null) return d;
-            }
-            catch { }
+            foreach (var f in new[] { ConfFile, ConfFile + ".bak" })       // broken, for example by a power cut: the choices before the last one
+                try
+                {
+                    if (!File.Exists(ConfFile)) break;                      // nothing chosen yet
+                    var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(f, Encoding.UTF8));
+                    if (d != null) { fine = f == ConfFile; return d; }
+                }
+                catch { }
+            fine = false;
             return new Dictionary<string, object>();
         }
 
@@ -677,8 +682,10 @@ namespace Dayscape
         {
             Directory.CreateDirectory(Data);
             string tmp = ConfFile + ".tmp";
-            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(c), Encoding.UTF8);
-            if (File.Exists(ConfFile)) File.Replace(tmp, ConfFile, null); else File.Move(tmp, ConfFile);
+            var b = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(c));
+            using (var o = File.Create(tmp)) { o.Write(b, 0, b.Length); o.Flush(true); }
+            if (File.Exists(ConfFile)) File.Replace(tmp, ConfFile, fine ? ConfFile + ".bak" : null); else File.Move(tmp, ConfFile);
+            fine = true;
         }
 
         public static string Str(Dictionary<string, object> c, string k, string def)
@@ -756,6 +763,14 @@ namespace Dayscape
             var file = Rt("Windows.Storage.StorageFile", "Windows.Storage");
             object f = Wait(file.GetMethod("GetFileFromPathAsync").Invoke(null, new object[] { path }), file);
             Wait(Rt("Windows.System.UserProfile.LockScreen", "Windows.System.UserProfile").GetMethod("SetImageFileAsync").Invoke(null, new[] { f }), null);
+        }
+        /// <summary>Windows said no, twice – a workplace or a school can decide over the lock screen.</summary>
+        public static bool Refused;
+        public static void Try(string path)
+        {
+            try { Set(path); }
+            catch { Thread.Sleep(1500); Set(path); }
+            Refused = false;
         }
         public static string Get()
         {
@@ -2381,10 +2396,12 @@ namespace Dayscape
             }
             hurry = false;
             if (jobs.Count > 0) Show(jobs);
-            timer.Interval = (int)Math.Max(1000, Math.Min(int.MaxValue, wait * 1000));
+            // never longer than ten minutes: many laptops don't tell that they have slept, and a timer stands still meanwhile
+            timer.Interval = (int)Math.Max(1000, Math.Min(600000, wait * 1000));
             timer.Start();
         }
 
+        int tries;
         bool hurry;                               // you just chose something: one whole picture at once, the exact mix a few seconds later
 
         /// <summary>One wallpaper to make, and the screens it is for (null = all).</summary>
@@ -2445,9 +2462,9 @@ namespace Dayscape
                                 Pics.SaveJpg(m, x.Path, 92);
                             }
                         }
-                        lock (gate) if (!off) Wall.Set(x.Path, alone, x.On);
+                        lock (gate) if (!off && !Wall.Set(x.Path, alone, x.On)) ok = false;
                     }
-                    if (lockToo) try { if (first) { spot = LockPic.Spotlight; oldLock = LockPic.Get(); } LockPic.Set(jobs[0].Path); } catch { }
+                    if (lockToo) try { if (first) { spot = LockPic.Spotlight; oldLock = LockPic.Get(); } LockPic.Try(jobs[0].Path); } catch { LockPic.Refused = true; }
                 }
                 catch { ok = false; }
                 ui.Post(__ =>
@@ -2460,6 +2477,7 @@ namespace Dayscape
                         if (jobs.Count == 1) foreach (var old in Directory.GetFiles(Store.Cache, "frame-?-*.jpg")) try { File.Delete(old); } catch { }
                     }
                     else shownKey = null;
+                    if (ok) tries = 0; else if (++tries <= 8) { settle.Stop(); settle.Interval = Math.Min(60000, 4000 * tries); settle.Start(); }      // the desktop wasn't ready: again soon, not at the next picture
                     if (oldLock != null) { C["previous_lock"] = oldLock; if (spot) C["previous_spotlight"] = "True"; Store.Save(C); }
                     if (win == null) Trim();                       // with the window open, speed matters more
                     if (pending) { pending = false; Tick(); }
@@ -3864,7 +3882,7 @@ namespace Dayscape
             auto.CheckedChanged += (s, a) => Store.Autostart = auto.Checked;
             var daily = Switch("shuffle", T.R("New theme every day"), T.R("Picks one of your themes each morning"));
             if (Screen.AllScreens.Length > 1) Under(daily, Switch("each", T.R("Different on each screen"), T.R("Off: the same one on all screens")));
-            Switch("lockscreen", T.R("Lock screen too"), T.R("The lock screen shows the same picture"));
+            Switch("lockscreen", T.R("Lock screen too"), T.R(LockPic.Refused && en.Opt("lockscreen") ? "Windows didn't allow it. A workplace or school may have locked it" : "The lock screen shows the same picture"));
             var sizes = new[] { "screen", "1080", "1440", "2160", "2880", "max" };
             Choice(T.R("Picture size"), T.R("Same as your screens is sharpest and lightest"),
                    T.R("How big the wallpaper pictures are made. Bigger than your screens can't look sharper, it only uses more memory – but it's your choice."),

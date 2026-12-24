@@ -6,6 +6,11 @@
   the desktop did and fall back on an old choice. It now remembers your screens, and if it can't tell them apart it leaves your wallpaper as it is
 - KDE: **the lock screen no longer loses the top of the picture** when your screens have different shapes, also when Dayscape leaves one of them alone.
   Thanks to stanrc85 for reporting it
+- KDE: "Lock screen too" now also works when the lock screen showed a plain colour or the picture of the day. You get that back when you switch it off
+- KDE and Windows: **the right picture after sleep.** Dayscape could show yesterday evening's landscape for hours after the computer woke up
+- KDE and Windows: if the desktop isn't ready when Dayscape starts, it tries again within seconds instead of waiting for the next picture
+- Windows: a lock screen that doesn't take the picture gets a second try, and Settings tells you if Windows says no
+- A settings file damaged by a power cut no longer resets everything: the choices before the last one are kept as a copy
 - A screen keeps its own landscape while the other ones are switched off, and a new screen gets one you already use
 
 ## 0.1.16

@@ -32,11 +32,18 @@ PREVIEW_W = 1280          # stored small copies for the window
 
 # ---------- settings ----------
 def load():
-    try:
-        with open(CONF, encoding="utf-8") as f:
-            c = json.load(f)
-    except (OSError, ValueError):
-        c = {}
+    c = {}
+    for p in (CONF, CONF + ".bak"):
+        try:
+            with open(p, encoding="utf-8") as f:
+                c = json.load(f)
+            if isinstance(c, dict):
+                break
+            c = {}
+        except FileNotFoundError:                 # nothing chosen yet
+            break
+        except (OSError, ValueError):             # broken, for example by a power cut: the choices before the last one
+            continue
     c.setdefault("smooth", True)
     c.setdefault("same", True)
     c.setdefault("screens", {})
@@ -57,6 +64,14 @@ def save(c):
     tmp = CONF + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(c, f, indent=1, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    try:                                          # only a copy that can be read is worth keeping
+        with open(CONF, encoding="utf-8") as f:
+            json.load(f)
+        shutil.copyfile(CONF, CONF + ".bak")
+    except (OSError, ValueError):
+        pass
     os.replace(tmp, CONF)
 
 
@@ -1555,7 +1570,11 @@ def _apply_kde(c, segs, scr, day0, progress=None):
     lock = kde.lock_for(plan, want, c, shown) if c.get("lockscreen", True) else None
     kde.set_images(shown)                        # right away – the helper takes over from here
     if lock:
+        if not kde.lock_is_ours():                # you chose another one yourself meanwhile: that is what you get back
+            c["previous_lock"] = kde.lock_image()
         kde.set_lock(lock)
+    elif not c.get("lockscreen", True) and kde.lock_is_ours():       # just switched off
+        kde.give_back_lock(c.get("previous_lock"))
     c["active"] = True
     save(c)
     _tidy(keep=set(files) | set(shown.values()) | {lock})
@@ -1651,7 +1670,8 @@ def turn_off(c=None):
             skip = {str(s["plasma"]) for s in screens() if s["name"] in (c.get("alone") or [])}      # may have a newer one by now
             kde.restore({k: v for k, v in (c.pop("previous_kde", None) or {}).items() if k not in skip})
             lock = c.pop("previous_lock", None)
-            kde.set_lock(lock.replace("file://", "") if lock else None)
+            if c.get("lockscreen", True) and kde.lock_is_ours():
+                kde.give_back_lock(lock)
             os.remove(kde.PLAN)
         except Exception:
             pass
