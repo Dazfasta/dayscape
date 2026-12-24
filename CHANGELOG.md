@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.1.16
 
 - **Mac: the picture before you log in is the right one.** macOS sometimes stops saving it for a whole day, so you could meet
   the afternoon in the middle of the night. Dayscape now notices that and gets macOS going again
