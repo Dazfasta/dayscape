@@ -771,6 +771,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--lights") { lights(); return }
         if a.contains("--split") { split(); return }
         if a.contains("--gone") { gone(); return }
+        if a.contains("--login") { loginproof(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }
         #endif
         let app = NSApplication.shared, d = Delegate()

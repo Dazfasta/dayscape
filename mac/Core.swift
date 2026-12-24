@@ -2,6 +2,7 @@
 import AppKit
 import Foundation
 import ImageIO
+import Darwin.membership
 
 let VERSION = "0.1.15"
 
@@ -686,6 +687,34 @@ enum Veil {
     }
 }
 
+/// The picture before you log in. macOS saves it itself every time the wallpaper changes, but now and then it gets stuck at login
+/// ("still waiting for initial response from the export daemon") and saves nothing for the rest of the day: then you meet
+/// yesterday afternoon in the middle of the night. A restart of its wallpaper service helps, and can't be seen behind Dayscape's own picture.
+enum LoginPicture {
+    static var folder = ProcessInfo.processInfo.environment["DAYSCAPE_LOGIN"] ?? "/private/var/db/Wallpapers"
+    static var help: () -> Void = { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["WallpaperAgent"]; try? p.run() }
+    private static var last = Date.distantPast
+    private static func has(_ o: Any, _ name: Data) -> Bool {
+        if let d = o as? Data { return d.range(of: name) != nil }
+        if let l = o as? [Any] { return l.contains { has($0, name) } }
+        return (o as? [String: Any])?.values.contains { has($0, name) } ?? false
+    }
+    /// Has macOS saved this picture? nil = there is nothing to compare with.
+    static func saved(_ picture: URL, _ user: String) -> Bool? {
+        guard let d = FileManager.default.contents(atPath: "\(folder)/\(user)/Metadata.plist"), let o = try? PropertyListSerialization.propertyList(from: d, format: nil) else { return nil }
+        return has(o, Data(picture.lastPathComponent.utf8))
+    }
+    static let user: String = {
+        var id = [UInt8](repeating: 0, count: 16)
+        return mbr_uid_to_uuid(getuid(), &id) == 0 ? NSUUID(uuidBytes: id).uuidString : ""
+    }()
+    @discardableResult
+    static func check(_ picture: URL, _ now: Date = Date()) -> Bool {
+        guard now.timeIntervalSince(last) > 1800, saved(picture, user) == false else { return false }
+        last = now; help(); return true
+    }
+}
+
 /// Changes the wallpaper and then sleeps until the next picture is due. Nothing runs in between.
 final class Engine {
     var config: () -> Config, theme: (String) -> Theme?, remember: ([String: String]) -> Void
@@ -798,6 +827,14 @@ final class Engine {
             next = min(next, hit.left)
         }
         if before != c.before { remember(before) }
+        // the screen with the menu bar is the one macOS saves for the login; it needs up to a minute to do so
+        if let k = NSScreen.screens.first?.key, let base = parts[k]?.last {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 90) { [weak self] in
+                guard let self = self, self.config().on, self.parts[k]?.last == base, let s = NSScreen.screens.first, s.key == k,
+                      NSWorkspace.shared.desktopImageURL(for: s) == base else { return }
+                self.work.async { LoginPicture.check(base) }
+            }
+        }
         let keep = Set(parts.values.joined().map { $0.lastPathComponent })
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in      // the picture before may still be fading out
             guard let self = self, Set(self.parts.values.joined().map { $0.lastPathComponent }) == keep else { return }

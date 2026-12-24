@@ -251,4 +251,16 @@ func gone() {
     }
     app.run()
 }
+/// The login picture: is a stuck macOS noticed, and only once? (nothing real is touched)
+func loginproof() {
+    let ok = { (b: Bool, t: String) in print(b ? "OK   " : "FEL  ", t) }, pic = NSWorkspace.shared.desktopImageURL(for: NSScreen.screens[0])!
+    print("nu", pic.lastPathComponent, LoginPicture.user, LoginPicture.saved(pic, LoginPicture.user) as Any)
+    ok(LoginPicture.saved(pic, LoginPicture.user) == true, "macOS har sparat rätt bild")
+    ok(LoginPicture.saved(URL(fileURLWithPath: "/x/something-else.jpg"), LoginPicture.user) == false, "fel bild märks")
+    var n = 0; LoginPicture.help = { n += 1 }; let t = Date(), wrong = URL(fileURLWithPath: "/x/something-else.jpg")
+    LoginPicture.check(pic, t); ok(n == 0, "rätt bild: inget görs")
+    LoginPicture.check(wrong, t); LoginPicture.check(wrong, t.addingTimeInterval(300)); ok(n == 1, "fel bild: hjälper en gång")
+    LoginPicture.check(wrong, t.addingTimeInterval(2000)); ok(n == 2, "igen efter en halvtimme")
+    LoginPicture.folder = "/nowhere"; LoginPicture.check(wrong, t.addingTimeInterval(9000)); ok(n == 2, "ingen fil: inget görs")
+}
 #endif
