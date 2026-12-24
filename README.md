@@ -1,11 +1,15 @@
-# Dayscape
+<p align="center"><img src="mac/icon.iconset/icon_256x256.png" width="104" alt=""></p>
+<h1 align="center">Dayscape</h1>
+<p align="center"><b>Wallpapers that follow the sun – and the moon.</b><br>Bright at noon, warm at sunset, dark at night, with slow, smooth fades worked out for where you live.<br>Free &nbsp;·&nbsp; No ads &nbsp;·&nbsp; No tracking &nbsp;·&nbsp; Linux (GNOME and KDE Plasma), Windows and Mac</p>
 
-**Wallpapers that follow the sun – and the moon. For Linux (GNOME and KDE Plasma), Windows and Mac.**
+<p align="center"><a href="docs/demo.mp4"><img src="docs/demo.webp" alt="Dayscape through a day: the light follows the sun, the moon goes up at night, each screen has a time of its own, and the twelve landscapes"></a></p>
 
-Bright at noon, warm at sunset, dark at night – with slow, smooth fades in between, worked out for where you live.
-Like the dynamic wallpapers on a Mac, but with every resolution, every screen, and your own photos too.
-
-![Dayscape – drag through the day and watch your desktop change](docs/demo.gif)
+<p align="center">
+<a href="https://github.com/Dazfasta/dayscape/releases/latest/download/Dayscape.exe"><img src="docs/get-windows.png" width="230" alt="Download for Windows 10 and 11"></a>
+<a href="https://github.com/Dazfasta/dayscape/releases/latest/download/Dayscape.dmg"><img src="docs/get-mac.png" width="230" alt="Download for macOS 13 or newer"></a>
+<a href="https://github.com/Dazfasta/dayscape/releases/latest"><img src="docs/get-linux.png" width="230" alt="Download for Linux: .deb, .rpm and Arch"></a>
+</p>
+<p align="center">How to install it: <a href="#windows">Windows</a> · <a href="#mac">Mac</a> · <a href="#install">Linux</a></p>
 
 ## Twelve landscapes of its own, in 8K
 
