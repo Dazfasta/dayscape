@@ -945,7 +945,7 @@ class Window(Adw.ApplicationWindow):
                 self.c["locks"] = {k: v for k, v in locks.items() if v[0] != tid}
             elif self.wanted != name:                    # you have picked something else since
                 pass
-            elif self.c.get("same", True) or len(self.scr) < 2:
+            elif core.together(self.c, self.scr):
                 self.c["theme"] = tid
             else:
                 self.c["screens"][self.scr[self.target]["name"]] = tid
@@ -963,14 +963,14 @@ class Window(Adw.ApplicationWindow):
         self.each_row.set_visible(len(self.scr) > 1 and bool(self.c.get("shuffle")))
 
     def current_for_target(self):
-        same = self.c.get("same", True) or len(self.scr) < 2
+        same = core.together(self.c, self.scr)
         if not same and self.scr[self.target]["name"] in (self.c.get("alone") or []):
             return ""
         if self.c.get("shuffle"):
             return core.daily_themes(self.c, self.scr)[self.target if self.target < len(self.scr) else 0]
         if same:
             return self.c.get("theme")
-        return self.c["screens"].get(self.scr[self.target]["name"]) or self.c.get("theme")
+        return core.theme_on(self.c, self.scr[self.target]["name"])
 
     def select_card(self):
         want = self.current_for_target()
@@ -1219,7 +1219,7 @@ class Window(Adw.ApplicationWindow):
 
     def target_screens(self):
         """The screens the chooser points at: all of them, or the one picked."""
-        if self.c.get("same", True) or len(self.scr) < 2:
+        if core.together(self.c, self.scr):
             return [s["name"] for s in self.scr]
         return [self.scr[self.target]["name"]]
 
@@ -1320,7 +1320,7 @@ class Window(Adw.ApplicationWindow):
                 self.show_at(stopped)
 
     def show_target(self):
-        same = self.c.get("same", True) or len(self.scr) < 2
+        same = core.together(self.c, self.scr)
         alone = self.c.get("alone") or []
         for i, b in enumerate(self.screen_btns):
             (b.add_css_class if not same and i == self.target else b.remove_css_class)("ds-on")
@@ -1363,7 +1363,7 @@ class Window(Adw.ApplicationWindow):
     def same_everywhere(self, name):
         """This screen's landscape on all of them."""
         shown = dict(zip([s["name"] for s in self.scr], core.daily_themes(self.c, self.scr))) if self.c.get("shuffle") else {}
-        tid = shown[name] if name in shown else self.c.get("theme") if self.c.get("same", True) else self.c["screens"].get(name) or self.c.get("theme")
+        tid = shown[name] if name in shown else self.c.get("theme") if self.c.get("same", True) else core.theme_on(self.c, name)
         if not self.c.get("same", True):
             self.join(name)
         self.c["theme"], self.c["same"], self.c["shuffle"] = tid, True, False
@@ -1411,7 +1411,7 @@ class Window(Adw.ApplicationWindow):
             self.on_add_photos()
             return
         self.wanted = None                                # your choice wins over a download that finishes later
-        if self.c.get("same", True) or len(self.scr) < 2:
+        if core.together(self.c, self.scr):
             self.c["theme"] = child.tid
             self.c["shuffle"] = False                     # choosing one yourself beats the daily pick
         else:
@@ -1761,7 +1761,7 @@ class Window(Adw.ApplicationWindow):
                 if err:
                     self.toast.add_toast(Adw.Toast(title=_("Couldn't add: {}").format(err), timeout=5))
                     return
-                if self.c.get("same", True) or len(self.scr) < 2:
+                if core.together(self.c, self.scr):
                     self.c["theme"] = tid
                 else:
                     self.c["screens"][self.scr[self.target]["name"]] = tid

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Linux: **another landscape no longer shows up for a moment after you log in.** With different landscapes on your screens, Dayscape could start before
+  the desktop did and fall back on an old choice. It now remembers your screens, and if it can't tell them apart it leaves your wallpaper as it is
+- A screen keeps its own landscape while the other ones are switched off, and a new screen gets one you already use
+
 ## 0.1.16
 
 - **Mac: the picture before you log in is the right one.** macOS sometimes stops saving it for a whole day, so you could meet

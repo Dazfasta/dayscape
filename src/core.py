@@ -924,6 +924,9 @@ def pick(t, when, loc, times=None):
     return (e["night"] or e["day"] or e["sunrise"])[0]
 
 
+NOWHERE = "screen"                               # the name when nobody could tell which screens there are
+
+
 def screens():
     """Your monitors from GNOME: [{name, x, y, w, h}] in pixels, left to right."""
     if desktop() == "kde":
@@ -973,7 +976,7 @@ def screens():
             return got
     except (OSError, ValueError, TypeError):
         pass
-    return [{"name": "screen", "x": 0, "y": 0, "w": 1920, "h": 1080}]
+    return [{"name": NOWHERE, "x": 0, "y": 0, "w": 1920, "h": 1080}]
 
 
 def daily_theme(c):
@@ -993,14 +996,24 @@ def daily_themes(c, scr):
     return [ts[(day + i * step) % len(ts)] for i in range(len(scr))]
 
 
+def together(c, scr):
+    """One choice for all screens? A screen with its own keeps it also while the others are switched off."""
+    return bool(c.get("same", True)) or (len(scr) < 2 and not (scr and c["screens"].get(scr[0]["name"])))
+
+
+def theme_on(c, name):
+    """What you chose for that screen. A screen Dayscape hasn't seen gets one you use on another, not an old choice."""
+    return c["screens"].get(name) or next((t for t in c["screens"].values() if t and theme(t)), None) or c.get("theme")
+
+
 def screen_themes(c, scr):
     """Theme id per screen, in screen order."""
     if c.get("shuffle"):
         ts = daily_themes(c, scr)
-    elif c.get("same", True) or len(scr) < 2:
+    elif together(c, scr):
         ts = [c.get("theme")] * len(scr)
     else:
-        ts = [c["screens"].get(s["name"]) or c.get("theme") for s in scr]
+        ts = [theme_on(c, s["name"]) for s in scr]
     alone = c.get("alone") or []
     return ["=" + own_picture(c, s, scr) if s["name"] in alone else t for s, t in zip(scr, ts)]
 
@@ -1484,6 +1497,8 @@ def apply(c=None, progress=None):
     """Work out today, render what's missing, point GNOME at it. Returns the number of pictures today."""
     c = c or load()
     scr = screens()
+    if c.get("active") and scr[0]["name"] == NOWHERE and not c.get("same", True) and c["screens"]:
+        return 0                                 # no telling which screen is which: what you have stays until we know
     day0 = sun.now().replace(hour=0, minute=0, second=0, microsecond=0)
     segs = timeline(c, scr, day0)
     if not segs:

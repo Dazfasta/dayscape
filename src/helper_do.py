@@ -20,6 +20,8 @@ def shape():
 
 
 def remember(sh):
+    if not sh or sh[0][0] == core.NOWHERE:
+        return                                   # not known yet: better the ones from last time
     os.makedirs(core.CACHE, exist_ok=True)
     with open(SHAPE, "w") as f:
         json.dump(sh, f)
@@ -56,7 +58,7 @@ def refit():
             old = json.load(f)
     except (OSError, ValueError):
         old = None
-    if new and new != old:
+    if new and new[0][0] != core.NOWHERE and new != old:
         remember(new)
         c = core.load()
         if c.get("active"):
