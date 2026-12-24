@@ -83,10 +83,12 @@ def tick():
     n = core.sun.now()
     sec = n.hour * 3600 + n.minute * 60 + n.second
     try:
-        files = kde.files_for(plan, kde.wanted(plan, sec), core.load())
+        want, c = kde.wanted(plan, sec), core.load()
+        files = kde.files_for(plan, want, c)
         kde.set_images(files)
-        if plan.get("lock", True) and files:
-            kde.set_lock(next(iter(files.values())))
+        lock = kde.lock_for(plan, want, c, files) if plan.get("lock", True) else None
+        if lock:
+            kde.set_lock(lock)
     except Exception as e:
         print("dayscape:", e, file=sys.stderr)
     print(int(kde.next_change(plan, sec) or 0))

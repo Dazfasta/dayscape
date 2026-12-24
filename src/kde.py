@@ -118,7 +118,7 @@ def lock_image():
 
 
 def set_lock(path):
-    """The lock screen shows the same picture as the (first) screen."""
+    """The lock screen shows the same landscape as the first screen Dayscape looks after."""
     if shutil.which("kwriteconfig6"):
         if path:
             subprocess.run(["kwriteconfig6", *LOCK_KEYS, "file://" + path], capture_output=True)
@@ -184,6 +184,25 @@ def files_for(plan, want, c):
             pa = core.blend_file(pa, frame(b[i], s, c), q / STEPS)
         out[s.get("plasma", i)] = pa
     return out
+
+
+def lock_for(plan, want, c, files):
+    """The lock screen has one picture for all screens, and Plasma cuts it to each of them. One that is already cut to a
+    wide screen would lose its top or its sides on the others: they get the whole picture then."""
+    scr = plan["scr"]
+    i = next((i for i, k in enumerate(want[0]) if k[0][0] != "="), None)
+    if i is None or not files:
+        return None
+    if len({(s["w"], s["h"]) for s in scr}) < 2:
+        return files[scr[i].get("plasma", i)]
+    from PIL import Image
+    a, b, q = want
+    with Image.open(core.image(core.theme(a[i][0]), a[i][1])) as im:
+        w, h = im.size
+    k = max(max(s["w"] / w, s["h"] / h) for s in scr)
+    whole = {"name": "lock", "x": 0, "y": 0, "w": round(w * k), "h": round(h * k)}
+    pa = frame(a[i], whole, c)
+    return core.blend_file(pa, frame(b[i], whole, c), q / STEPS) if b is not None and b[i] != a[i] else pa
 
 
 def drop_old_steps(now):

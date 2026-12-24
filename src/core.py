@@ -1550,13 +1550,15 @@ def _apply_kde(c, segs, scr, day0, progress=None):
         return 0
     plan = kde.load_plan()
     now = sun.now()
-    shown = kde.files_for(plan, kde.wanted(plan, now.hour * 3600 + now.minute * 60 + now.second), c)
+    want = kde.wanted(plan, now.hour * 3600 + now.minute * 60 + now.second)
+    shown = kde.files_for(plan, want, c)
+    lock = kde.lock_for(plan, want, c, shown) if c.get("lockscreen", True) else None
     kde.set_images(shown)                        # right away – the helper takes over from here
-    if c.get("lockscreen", True) and shown:
-        kde.set_lock(next(iter(shown.values())))
+    if lock:
+        kde.set_lock(lock)
     c["active"] = True
     save(c)
-    _tidy(keep=set(files) | set(shown.values()))
+    _tidy(keep=set(files) | set(shown.values()) | {lock})
     _timer(True)
     tray(True)
     return len({f for f in files})

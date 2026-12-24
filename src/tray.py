@@ -214,10 +214,11 @@ class Helper(Gio.Application):
                 c = core.load()
                 files = k.files_for(plan, want, c)
                 k.set_images(files)
-                if plan.get("lock", True):
-                    k.set_lock(next(iter(files.values())))
+                lock = k.lock_for(plan, want, c, files) if plan.get("lock", True) else None
+                if lock:
+                    k.set_lock(lock)
                 self._shown = want
-                k.drop_old_steps(files.values())
+                k.drop_old_steps([*files.values(), lock])
             except Exception as e:
                 print("dayscape:", e, file=sys.stderr)
         wait = k.next_change(plan, sec)
