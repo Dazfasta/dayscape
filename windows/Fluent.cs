@@ -17,7 +17,7 @@ namespace Dayscape
         public static bool Dark;
         public static string Style = "system";        // or "light" / "dark": your choice in Settings
         public static Color Bg, Surface, Stroke, Text, Sub, Ctrl, CtrlHover, CtrlPressed, CtrlStroke,
-                            SubtleHover, SubtlePressed, Accent, AccentHover, AccentPressed, AccentText, Disabled, Track, Thumb, Menu;
+                            SubtleHover, SubtlePressed, Accent, AccentHover, AccentPressed, AccentText, Disabled, Track, Thumb, Menu, Side;      // Side: behind the menu to the left
         static string body = "Segoe UI", icons = "Segoe MDL2 Assets";
         static bool fontsChecked;
 
@@ -46,8 +46,17 @@ namespace Dayscape
                 }
             }
             catch { }
-            bool changed = dark != Dark || acc != Accent;
-            Dark = dark; Accent = acc;
+            bool changed = dark != Dark || acc != usual;
+            Dark = dark; usual = acc;
+            Paint();
+            return changed;
+        }
+        static Color usual;
+
+        /// <summary>All the colours, in the tone of the picture when there is one.</summary>
+        public static void Paint()
+        {
+            Color acc = Accent = Look.Accent(usual, Dark); bool dark = Dark;
             if (dark)
             {
                 Bg = Hex(0x202020); Surface = Hex(0x2B2B2B); Stroke = Hex(0x1D1D1D); Text = Color.White; Sub = Hex(0xC5C5C5);
@@ -62,8 +71,11 @@ namespace Dayscape
                 SubtleHover = Hex(0xE9E9E9); SubtlePressed = Hex(0xEDEDED); AccentText = Color.White; Disabled = Hex(0xC5C5C5);
                 Track = Hex(0x8A8A8A); Thumb = Color.White; Menu = Hex(0xF9F9F9);
             }
+            Bg = Look.Tone(Bg, dark); Surface = Look.Tone(Surface, dark); Stroke = Look.Tone(Stroke, dark); Sub = Look.Tone(Sub, dark); Ctrl = Look.Tone(Ctrl, dark); CtrlHover = Look.Tone(CtrlHover, dark); CtrlPressed = Look.Tone(CtrlPressed, dark);
+            CtrlStroke = Look.Tone(CtrlStroke, dark); SubtleHover = Look.Tone(SubtleHover, dark); SubtlePressed = Look.Tone(SubtlePressed, dark); Disabled = Look.Tone(Disabled, dark); Menu = Look.Tone(Menu, dark);
+            if (Look.On && dark) AccentText = Look.Tone(Hex(0x1A1A1A), true);
+            Side = Look.Mix(Bg, dark ? Color.Black : Hex(0xDADADA), dark ? 0.16 : 0.20);
             AccentHover = Mix(acc, Bg, 0.10); AccentPressed = Mix(acc, Bg, 0.20);
-            return changed;
         }
 
         static void CheckFonts()
@@ -97,9 +109,25 @@ namespace Dayscape
                 int d = Dark ? 1 : 0;
                 if (DwmSetWindowAttribute(h, 20, ref d, 4) != 0) DwmSetWindowAttribute(h, 19, ref d, 4);
                 DwmSetWindowAttribute(h, 33, ref corners, 4);
-                int mica = 2; DwmSetWindowAttribute(h, 38, ref mica, 4);
             }
             catch { }
+        }
+
+        static Color[] Now() { return new[] { Bg, Surface, Stroke, Text, Sub, Ctrl, CtrlStroke, Accent, AccentText, Side }; }
+        /// <summary>The colours changed while windows are open: every control that wore an old one gets the new one.</summary>
+        public static void Repaint(Action change)
+        {
+            var old = Now(); change(); var now = Now();
+            Func<Color, Color> to = c => { for (int i = 0; i < old.Length; i++) if (old[i].ToArgb() == c.ToArgb()) return now[i]; return c; };
+            Action<Control> walk = null;
+            walk = c =>
+            {
+                Color b = c.BackColor, f = c.ForeColor, nb = to(b), nf = to(f);
+                if (nb != b) c.BackColor = nb; if (nf != f) c.ForeColor = nf;
+                var fb = c as FButton; if (fb != null && fb.Tint != Color.Empty) fb.Tint = to(fb.Tint);
+                foreach (Control k in c.Controls) walk(k);
+            };
+            foreach (Form f in Application.OpenForms) { walk(f); Look.Caption(f, Side, Dark); f.Invalidate(true); }
         }
 
         /// <summary>Dark scrollbars / combo boxes in dark mode.</summary>
@@ -148,6 +176,56 @@ namespace Dayscape
                 TextRenderer.DrawText(e.Graphics, e.ToolTipText, font, new Rectangle(10, 7, e.Bounds.Width - 18, e.Bounds.Height - 12), Fluent.Text, How);
             };
         }
+    }
+
+    /// <summary>One line in the menu to the left, as in Windows' own Settings: a mark in the accent colour at the one you are on.</summary>
+    class FNav : Control
+    {
+        public string Glyph = ""; public Color Tint = Color.Empty; public bool Small;
+        bool on, hover, down; float grown; readonly Timer move = new Timer { Interval = 15 };
+        public bool On { get { return on; } set { if (on == value) return; on = value; if (IsHandleCreated && Visible) move.Start(); else grown = on ? 1 : 0; Invalidate(); } }
+        public FNav()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
+            Height = 38; Cursor = Cursors.Hand; Font = Fluent.UI(10f);
+            move.Tick += (s, e) => { grown += ((on ? 1 : 0) - grown) * 0.28f; if (Math.Abs((on ? 1 : 0) - grown) < 0.03f) { grown = on ? 1 : 0; move.Stop(); } Invalidate(); };
+        }
+        protected override void Dispose(bool all) { if (all) move.Dispose(); base.Dispose(all); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) OnClick(EventArgs.Empty); base.OnKeyUp(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; Look.Behind(g, this, Fluent.Side, Fluent.Dark); g.SmoothingMode = SmoothingMode.AntiAlias;
+            var ink = Fluent.Dark ? Color.White : Color.Black; int a = (on ? 20 : 0) + (hover && Enabled ? (down ? 8 : 14) : 0);
+            if (a > 0) Fluent.Fill(g, new RectangleF(0, 0, Width - 1, Height - 1), 5, Color.FromArgb(a, ink), Color.Empty);
+            if (grown > 0.02f) { float h = 16 * grown; Fluent.Fill(g, new RectangleF(0, (Height - h) / 2f - 0.5f, 3, h), 1.5f, Fluent.Accent, Color.Empty); }
+            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 3, Height - 3), 5)) g.DrawPath(pen, p);
+            var fl = TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine; var fg = !Enabled ? Fluent.Sub : Fluent.Text;
+            using (var fi = Fluent.Icons(12f)) TextRenderer.DrawText(g, Glyph, fi, new Rectangle(Small ? 0 : 11, 0, Small ? Width : 20, Height), Tint != Color.Empty ? Tint : fg, fl | TextFormatFlags.HorizontalCenter);
+            if (!Small) TextRenderer.DrawText(g, Text, Font, new Rectangle(44, 0, Width - 50, Height), fg, fl | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    /// <summary>What lies to the right of the menu: a sheet with a rounded corner on top of the light.</summary>
+    class FSheet : Panel
+    {
+        public FSheet() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.Clear(BackColor); if (!e.ClipRectangle.IntersectsWith(new Rectangle(0, 0, Width, 10))) { Line(g); return; }
+            using (var path = Fluent.Round(new RectangleF(0.5f, 0.5f, Width + 20, Height + 20), 9)) using (var out_ = new Region(new Rectangle(0, 0, 12, 12)))
+            {
+                out_.Exclude(path); var was = g.Save(); g.SetClip(out_, CombineMode.Replace); Look.Behind(g, this, Fluent.Side, Fluent.Dark); g.Restore(was);
+                g.SmoothingMode = SmoothingMode.AntiAlias; using (var pen = new Pen(Fluent.CtrlStroke)) g.DrawPath(pen, path); g.SmoothingMode = SmoothingMode.Default;
+            }
+        }
+        void Line(Graphics g) { using (var pen = new Pen(Fluent.CtrlStroke)) g.DrawLine(pen, 0, 9, 0, Height); }
     }
 
     /// <summary>Windows 11 button: Accent (filled), Standard (outlined) or Subtle (no frame until hovered). Optional icon.</summary>

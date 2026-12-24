@@ -18,6 +18,8 @@ namespace Dayscape
 
         static readonly Dictionary<string, string[]> W = new Dictionary<string, string[]>
         {
+            { "Colours from the picture", new[] { "Färger från bilden", "Farben aus dem Bild", "Colores de la imagen", "Couleurs de l'image", "Kolory z obrazu", "Cores da imagem", "Цвета из картинки" } },
+            { "The window and its buttons take the colours of your wallpaper", new[] { "Fönstret och knapparna får samma färger som din bakgrund", "Das Fenster und die Tasten nehmen die Farben deines Hintergrunds an", "La ventana y sus botones toman los colores de tu fondo", "La fenêtre et ses boutons prennent les couleurs de votre fond d'écran", "Okno i przyciski przyjmują kolory tapety", "A janela e os botões usam as cores do seu fundo", "Окно и кнопки принимают цвета ваших обоев" } },
             { "Accent colour from the picture", new[] { "Accentfärg från bilden", "Akzentfarbe aus dem Bild", "Color de acento de la imagen", "Couleur d'accent de l'image", "Kolor akcentu z obrazu", "Cor de destaque da imagem", "Акцентный цвет из изображения" } },
             { "Buttons and highlights match your wallpaper", new[] { "Knappar och markeringar matchar bakgrunden", "Schaltflächen und Hervorhebungen passen zu deinem Hintergrund", "Los botones y resaltados combinan con tu fondo", "Les boutons et surlignages s'accordent à ton fond d'écran", "Przyciski i wyróżnienia pasują do tapety", "Botões e destaques combinam com o papel de parede", "Кнопки и выделения подходят к обоям" } },
             { "Find my location", new[] { "Hitta min plats", "Meinen Standort finden", "Encontrar mi ubicación", "Trouver ma position", "Znajdź moją lokalizację", "Encontrar minha localização", "Найти моё местоположение" } },
