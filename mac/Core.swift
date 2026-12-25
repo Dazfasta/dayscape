@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import Darwin.membership
 
-let VERSION = "0.1.18"
+let VERSION = "0.1.19"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
@@ -734,6 +734,8 @@ final class Engine {
             nc.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.update() }
         }
     }
+    /// Is the picture this screen should have the one that is there?
+    func settled(_ key: String) -> Bool { shown[key] != nil && Veil.on[key]?.url == shown[key] }
     static func themeID(_ c: Config, _ screen: String) -> String? { c.same ? c.theme : c.screens[screen] ?? c.theme }
 
     /// What a landscape shows at a time: one picture, or some steps on the way to the next one.

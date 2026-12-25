@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.18.0")]
-[assembly: AssemblyFileVersion("0.1.18.0")]
+[assembly: AssemblyVersion("0.1.19.0")]
+[assembly: AssemblyFileVersion("0.1.19.0")]
 
 namespace Dayscape
 {
@@ -3185,7 +3185,7 @@ namespace Dayscape
                 if (en.On && (how != "dynamic" || moved)) { en.Release(on); Sync(); } else UpdatePreview();
             };
             tip.SetToolTip(now, T.R("Follows the time right now: the slider and the picture move with the clock. Click to come back here after looking at another time."));
-            slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.SmallChange = 15; slider.LargeChange = 60;
+            slider.Page = cards; slider.Minimum = 0; slider.Maximum = 24 * 60 - 1; slider.SmallChange = 15; slider.LargeChange = 60;
             slider.Scroll += (s, a_) => { StopPlay(false); following = false; UpdatePreview(); Follow(); rest.Stop(); if (!slider.Held) rest.Start(); };
             slider.LetGo += (s, a_) => { rest.Stop(); StopHere(); };
             rest.Tick += (s, a_) => { rest.Stop(); StopHere(); };

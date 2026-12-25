@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.19
+
+- **Your desktop follows the slider.** While you drag, the wallpaper itself changes with your hand, not only the preview. When you let go it stays right
+  there, at once. Windows already did this; now Linux (GNOME) and Mac do too
+- **Scrolling never moves the slider.** The wheel scrolls the page, also when the pointer happens to be over the slider
+- The preview keeps up with your hand: the day's pictures are made ready when the pointer gets near the slider, and nothing fades while you drag
+
 ## 0.1.18
 
 - Windows: a new look. A menu to the left as in Windows' own Settings, the landscapes on cards that fill the window, and the settings in the same window.

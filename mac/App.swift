@@ -15,6 +15,7 @@ final class Model: ObservableObject {
     @Published var at = Model.nowSeconds()                // the time of day in the preview
     @Published var query = ""
     @Published var picking = false                        // the city list is open
+    @Published var held = false                           // the line is under your finger
     @Published var playing = false                        // the whole day in ten seconds, only here in the window
     @Published var mons: [Mon] = Mon.now()
     @Published var sheet: Sheet?                          // settings, feedback or your own pictures
@@ -244,6 +245,7 @@ final class Reel: ObservableObject {
     @Published var frames: [Frame] = []
     static let time = 0.4
     var moon = 0                                          // … in the picture asked for last
+    var now = false                                       // under your finger: no fading, exactly where the line is
     private var want = "", n = 0, jumped = Date.distantPast, asked = Set<URL>()
     func go(_ t: Theme, _ a: Int, _ b: Int, _ f: Double, _ side: Int) {
         let key = "\(t.id) \(t.stamp) \(a) \(b)"; want = key
@@ -258,7 +260,7 @@ final class Reel: ObservableObject {
         guard let x = Pics.ready(t.small(a), side) else { return }          // until it is here, the one before stays
         let y = a == b ? nil : Pics.ready(t.small(b), side)
         if let o = frames.last {
-            let next = o.theme == t.id && !Set([a, b]).isDisjoint(with: [o.a, o.b]), quick = Date().timeIntervalSince(jumped) < 0.12      // dragging fast
+            let next = o.theme == t.id && !Set([a, b]).isDisjoint(with: [o.a, o.b]), quick = now || Date().timeIntervalSince(jumped) < 0.12      // dragging fast
             if !next { jumped = Date() }
             if next || quick { frames[frames.count - 1] = Frame(n: o.n, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon); return }
         }
@@ -283,7 +285,7 @@ struct MoonView: View {
 }
 struct Fade: View {
     let t: Theme, a: Int, b: Int, f: Double, side: Int
-    var moon = 0
+    var moon = 0, now = false
     @StateObject private var r = Reel()
     var body: some View {
         let key = "\(t.id) \(t.stamp) \(a) \(b)"
@@ -298,8 +300,48 @@ struct Fade: View {
                 }
             }
         }.clipped()
-        .onAppear { r.moon = moon; r.go(t, a, b, f, side) }
-        .onChange(of: key) { _ in r.moon = moon; r.go(t, a, b, f, side) }
+        .onAppear { r.moon = moon; r.now = now; r.go(t, a, b, f, side) }
+        .onChange(of: key) { _ in r.moon = moon; r.now = now; r.go(t, a, b, f, side) }
+    }
+}
+/// While you drag the line, the desktop itself shows what the preview shows, at once: the same pictures drawn by the same code, on a thin
+/// window above Dayscape's own. When you let go, the sharp wallpaper fades in over it, and then it is gone.
+enum Live {
+    struct Desk: View {
+        @ObservedObject var m: Model
+        let key: String
+        var body: some View {
+            if let t = m.theme(on: key) { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: 960, moon: m.moon(t, m.at, on: key), now: m.held).ignoresSafeArea() }
+        }
+    }
+    private static var on: [String: NSWindow] = [:], job = 0
+    static func follow(_ m: Model) {
+        guard m.config.on, let t = m.shown, m.chosen(t.id) else { return }
+        job += 1; let me = job
+        for s in NSScreen.screens where on[s.key] == nil && !(m.config.alone ?? []).contains(s.key) && (m.config.same || m.mons.count < 2 || s.key == m.screen) {
+            let w = NSWindow(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
+            w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]; w.ignoresMouseEvents = true; w.isOpaque = false; w.backgroundColor = .clear
+            w.hasShadow = false; w.isReleasedWhenClosed = false; w.animationBehavior = .none; w.isExcludedFromWindowsMenu = true
+            w.contentView = NSHostingView(rootView: Desk(m: m, key: s.key)); w.setFrame(s.frame, display: true); w.alphaValue = 0; w.orderFront(nil); on[s.key] = w
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.12; w.animator().alphaValue = 1 }        // the first one comes softly
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { if me == job { leave(m) } }                  // never forgotten there
+    }
+    static func leave(_ m: Model) {
+        guard !on.isEmpty else { return }
+        job += 1; let me = job, began = Date(); var ready: [String: Date] = [:]
+        func look() {
+            guard me == job else { return }                // you are dragging again
+            for (k, w) in on {
+                if m.engine.settled(k) { if ready[k] == nil { ready[k] = Date() } } else { ready[k] = nil }
+                guard Date().timeIntervalSince(began) > 12 || ready[k].map({ Date().timeIntervalSince($0) > Veil.time + 0.2 }) == true else { continue }
+                on[k] = nil
+                NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; w.animator().alphaValue = 0 }, completionHandler: { w.orderOut(nil); w.contentView = nil })
+            }
+            if !on.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: look) }
+        }
+        look()
     }
 }
 struct NightHalf: Shape {
@@ -386,7 +428,7 @@ struct DayLine: View {
                 Circle().fill(.white).frame(width: 22, height: 22).shadow(color: .black.opacity(0.4), radius: 4, y: 1).offset(x: min(max(0, x - 11), g.size.width - 22))
             }
             .frame(height: g.size.height).contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in m.stopPlay(); m.at = min(86340, max(0, Double(v.location.x / g.size.width) * 86400)) }.onEnded { _ in m.stopHere() })
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in m.stopPlay(); m.held = true; m.at = min(86340, max(0, Double(v.location.x / g.size.width) * 86400)); Live.follow(m) }.onEnded { _ in m.held = false; m.stopHere(); Live.leave(m) })
         }
         .frame(height: 26).help(T.r("Drag to see the whole day. The wallpaper stays where you let go"))
         .accessibilityElement().accessibilityLabel(T.r("Time of day")).accessibilityValue(clock(m.at))
@@ -431,7 +473,7 @@ struct Stage: View {
             if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side, moon: m.moon(t, h, on: s.key)) }
             else {                                         // the line is the chosen screen's: the others stay as they are now
                 let at = m.config.on && !m.config.same && m.mons.count > 1 && s.key != m.screen && !m.playing ? Model.nowSeconds() : m.at
-                let q = m.blend(t, at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, at, on: s.key))
+                let q = m.blend(t, at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, at, on: s.key), now: m.held)
             }
         }
     }

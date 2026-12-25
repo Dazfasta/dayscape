@@ -219,9 +219,11 @@ class Stage(Gtk.Widget):
                 out[i] = (ox + (s["x"] - self.x0) * f + 3, oy + (s["y"] - self.y0) * f + 3, s["w"] * f - 6, s["h"] * f - 6)
         return out
 
-    def put(self, a, b=None, f=0):
+    def put(self, a, b=None, f=0, now=False):
         """Going on to the next picture is seamless; another landscape or time of day fades in over the one before."""
-        if self.a is not None and not any(n is not None and (n is self.a or n is self.b) for n in (a, b)):
+        if now:                                               # under your finger: exactly where the slider is, at once
+            self.below.clear()
+        elif self.a is not None and not any(n is not None and (n is self.a or n is self.b) for n in (a, b)):
             now = time.monotonic()
             quick, self.jumped = now - self.jumped < 0.12, now       # dragging: straight to the picture
             if not quick and self.get_mapped() and self.get_settings().get_property("gtk-enable-animations"):
@@ -314,6 +316,47 @@ def hm(sec):
     return f"{sec // 3600:02d}:{sec % 3600 // 60:02d}"
 
 
+class Live:
+    """The desktop itself follows the slider: live.py draws it, in a program of its own that is only there meanwhile."""
+    def __init__(self, win):
+        self.win, self.p, self.day, self.on = win, None, None, False
+
+    def start(self):
+        w = self.win
+        if "GNOME" not in (os.environ.get("XDG_CURRENT_DESKTOP") or "").upper() or core.desktop() != "gnome" or not os.environ.get("DISPLAY") or not w.c.get("active") or not w.segs:
+            return
+        if self.p is None or self.p.poll() is not None:
+            self.p = subprocess.Popen([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "live.py"), json.dumps(w.scr)],
+                                      stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+            self.day = None
+        if self.day != w.segs:
+            self.day = list(w.segs)
+            n, sec = 0, w.scale.get_value()
+            for i, (s, _k) in enumerate(self.day):
+                n = i if s <= sec else n
+            keys = [k for _s, k in self.day]
+            self.say({"day": keys[n:] + keys[:n]})
+
+    def say(self, what):
+        try:
+            os.write(self.p.stdin.fileno(), (json.dumps(what) + "\n").encode())
+        except (OSError, AttributeError):
+            self.p = None
+
+    def show(self, a, b, f):
+        if a is None or any(t[0] == "=" for t, _i in a):      # a screen that keeps your own wallpaper is not covered
+            return
+        self.start()
+        if self.p:
+            self.on = True
+            self.say({"a": a, "b": b, "f": f})
+
+    def leave(self, ms):
+        if self.on:
+            self.on = False
+            self.say({"leave": ms})
+
+
 class Shade(Gtk.Widget):
     """The part of a picture that hasn't come in yet, darkened."""
     f = 0.0
@@ -359,6 +402,7 @@ class Window(Adw.ApplicationWindow):
         self.cards_of = {}
         self.segs = []
         self.playing = None              # the day being played: {start, from, segs}
+        self.keep, self._warming = KEEP, None
         self.follow = True               # the slider follows the clock until you drag it
         self.target = 0                  # which screen the theme cards choose for (when screens differ)
 
@@ -495,6 +539,18 @@ class Window(Adw.ApplicationWindow):
         self.scale.add_css_class("ds-scale")
         self.scale.set_tooltip_text(_("Drag to watch your day go by – let go and the wallpaper stays at that moment"))
         self.scale.connect("value-changed", self.on_scrub)
+        cs = self.scale.observe_controllers()                 # the wheel scrolls the page, also when the pointer is over the slider
+        for q in [cs.get_item(i) for i in range(cs.get_n_items())]:
+            if isinstance(q, Gtk.EventControllerScroll):
+                self.scale.remove_controller(q)
+        self._held, self.live = False, Live(self)
+        press = Gtk.EventControllerLegacy(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        press.connect("event", self.on_press)
+        self.scale.add_controller(press)
+        near = Gtk.EventControllerMotion()                    # the day's pictures are made ready when your hand gets there
+        near.connect("enter", lambda *_a: self.come_near(True))
+        near.connect("leave", lambda *_a: self.come_near(False))
+        self.scale.add_controller(near)
 
         row.append(self.scale)
         box.append(row)
@@ -1080,7 +1136,7 @@ class Window(Adw.ApplicationWindow):
             soft = im.resize((64, 24), Image.BOX).filter(ImageFilter.GaussianBlur(3)).resize((512, 192), Image.BICUBIC)
             fr = texture(im), texture(soft)
         self.frames[key] = fr                             # newest last
-        while len(self.frames) > KEEP:                    # a day can have 80 pictures: never hold them all
+        while len(self.frames) > self.keep:               # a day can have 80 pictures: never hold them all
             self.frames.pop(next(iter(self.frames)), None)
         return fr
 
@@ -1199,7 +1255,7 @@ class Window(Adw.ApplicationWindow):
             self._marked = near
             self.mark_strip(near)
         try:
-            self.picture.put(self.frame(a), self.frame(b) if b is not None and f > 0.01 else None, f)
+            self.picture.put(self.frame(a), self.frame(b) if b is not None and f > 0.01 else None, f, now=bool(getattr(self, "_stop_timer", None) or self.playing))
         except Exception as e:
             print("dayscape: preview:", e, file=sys.stderr)
 
@@ -1208,15 +1264,64 @@ class Window(Adw.ApplicationWindow):
             self.stop_play(back=False)
             self.follow = False
             self.let_go()
-            # when the slider has been still for a moment, the wallpaper stops right there
-            if getattr(self, "_stop_timer", None):
+            # let go, and the wallpaper stops right there; with the arrow keys, when the slider has been still for a moment
+            if (getattr(self, "_stop_timer", None) or 0) > 0:
                 GLib.source_remove(self._stop_timer)
-            self._stop_timer = GLib.timeout_add(900, self._stop_due)
-        self.show_at(sc.get_value())
+            self._stop_timer = -1 if self._held else GLib.timeout_add(600, self._stop_due)
+            self.show_at(sc.get_value())
+            self.live.show(*self.blend_at(sc.get_value()))
+        else:
+            self.show_at(sc.get_value())
+
+    def on_press(self, c, _e):
+        e = c.get_current_event()                             # the one handed over is empty in some versions of PyGObject
+        kind = e.get_event_type() if e else None
+        if kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.TOUCH_BEGIN):
+            self._held = True
+        elif kind in (Gdk.EventType.BUTTON_RELEASE, Gdk.EventType.TOUCH_END, Gdk.EventType.TOUCH_CANCEL):
+            self._held = False
+            if (getattr(self, "_stop_timer", None) or 0) < 0:
+                GLib.idle_add(self._stop_due)                 # after the slider itself has heard of it
+        return False
+
+    def come_near(self, here):
+        if getattr(self, "_near", None):
+            GLib.source_remove(self._near)
+        self._near = GLib.timeout_add(120 if here else 20000, self._heat if here else self._cool)
+
+    def _heat(self):
+        """The whole day's pictures, nearest first, so that none has to be drawn while you drag."""
+        self._near = None
+        segs, sec = list(self.segs), self.scale.get_value()
+        self.keep = max(KEEP, len(segs) + 2)
+        near = sorted(segs, key=lambda q: min((q[0] - sec) % 86400, (sec - q[0]) % 86400))
+        job = self._warming = object()
+
+        def work():
+            for _s, key in near:
+                if self._warming is not job:
+                    return
+                try:
+                    if key not in self.frames:
+                        self.frame(key)
+                except Exception:
+                    pass
+        threading.Thread(target=work, daemon=True).start()
+        self.live.start()
+        return False
+
+    def _cool(self):
+        """You are somewhere else: the memory goes back."""
+        self._near = self._warming = None
+        self.keep = KEEP
+        while len(self.frames) > KEEP:
+            self.frames.pop(next(iter(self.frames)), None)
+        return False
 
     def _stop_due(self):
         self._stop_timer = None
-        self.stop_here()
+        if self.stop_here() is None:                          # nothing changed: the wallpaper is already this one
+            self.live.leave(200)
         self.show_at(self.scale.get_value())
         return False
 
@@ -1287,19 +1392,19 @@ class Window(Adw.ApplicationWindow):
     def stop_here(self):
         """You let go of the slider: the wallpaper stays at that moment until you press Automatic."""
         if self.follow or not self.c.get("active"):    # off: dragging only looks, it changes nothing
-            return False
+            return None
         sec = int(self.scale.get_value())
         if self.each_alone():                          # just this screen; the others go on as they are
             a, b, f = self.blend_at(sec)
             if a is None or a[self.target][0][0] == "=":
-                return False
+                return None
             tid, i = (b if b is not None and f > 0.5 else a)[self.target]
             self.c.setdefault("locks", {})[self.scr[self.target]["name"]] = [tid, i, sec]
             self.c["mode"] = "dynamic"
             self.changed()
             return False
         if self.c.get("mode") == "at" and abs(self.c.get("at", -1) - sec) < 60:
-            return False
+            return None
         self.c["mode"], self.c["at"] = "at", sec
         self.changed()
         return False
@@ -1559,6 +1664,8 @@ class Window(Adw.ApplicationWindow):
         def done(msg):
             if job != self._job:                         # something newer is on its way
                 return False
+            if not getattr(self, "_stop_timer", None):       # GNOME fades to it for a second; then ours can go
+                self.live.leave(1500 if not msg else 0)
             if msg:
                 self.toast.add_toast(Adw.Toast(title=msg, timeout=4))
                 return False

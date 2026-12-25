@@ -398,7 +398,14 @@ namespace Dayscape
         protected override void OnMouseUp(MouseEventArgs e) { drag = false; Capture = false; Glide(); base.OnMouseUp(e); if (e.Button == MouseButtons.Left && LetGo != null) LetGo(this, e); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Glide(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Glide(); base.OnMouseLeave(e); }
-        protected override void OnMouseWheel(MouseEventArgs e) { Set(val + (e.Delta > 0 ? SmallChange : -SmallChange)); base.OnMouseWheel(e); }
+        /// <summary>What the wheel scrolls when the pointer is over the slider (or the slider was the last thing you clicked). Never the slider itself.</summary>
+        public Control Page;
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x20A) { if (Page != null && Page.IsHandleCreated) SendMessage(Page.Handle, m.Msg, m.WParam, m.LParam); return; }
+            base.WndProc(ref m);
+        }
         protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
