@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.18
 
 - Windows: a new look. A menu to the left as in Windows' own Settings, the landscapes on cards that fill the window, and the settings in the same window.
 - Windows: the window takes its colours from your wallpaper, on Windows 10 too, also while you drag through the day or play it. It can be turned off under Appearance.
