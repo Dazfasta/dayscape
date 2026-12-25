@@ -247,6 +247,17 @@ def draw_moon(im, i, place, box):
 GLINT = ((-1, 0), (-.3, -1), (.4, -1), (1, 0), (.3, 1), (-.4, 1))
 
 
+def thrifty():
+    """Pictures come and go here: give their memory back at once instead of keeping it for later (glibc only)."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None)
+        libc.mallopt(-3, 256 * 1024)              # M_MMAP_THRESHOLD: a fixed one, it otherwise grows with every picture
+        libc.mallopt(-8, 2)                       # M_ARENA_MAX
+    except (ImportError, OSError, AttributeError):
+        pass
+
+
 def image(t, i, small=False):
     if t.get("kind") == "own":
         return _small_own(t["file"]) if small else t["file"]

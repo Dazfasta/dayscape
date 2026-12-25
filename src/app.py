@@ -12,10 +12,16 @@ from i18n import _
 
 # Draw with the CPU (cairo): just as smooth for a small, mostly still window, and ~250 MB less memory.
 os.environ.setdefault("GSK_RENDERER", "cairo")
+core.thrifty()
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gsk, Gtk
+try:
+    gi.require_foreign("cairo")
+    import cairo
+except ImportError:                                          # a package of its own on some systems; works without it too
+    cairo = None
 
 CSS = b"""
 .ds-clock { font-size: 21px; font-weight: 800; font-feature-settings: "tnum"; }
@@ -46,8 +52,57 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-scale highlight { background: none; }
 """
 KEEP = 14                      # preview pictures kept ready
-PREVIEW_W = 1400
 CARD_W, CARD_H = 200, 138
+
+
+def pixels():
+    """How many real pixels a point has, on the sharpest screen."""
+    return max([m.get_scale_factor() for m in Gdk.Display.get_default().get_monitors()] or [1])
+
+
+def texture(im):
+    return Gdk.MemoryTexture.new(im.width, im.height, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(im.tobytes()), im.width * 3)
+
+
+class Small(GObject.Object, Gdk.Paintable):
+    """A small picture drawn straight from memory. GTK copies every texture in the window each time anything in it
+    moves, also the ones that stand still, and that made playing the day cost more than the day itself."""
+    def __init__(self, im):
+        super().__init__()
+        self.w, self.h = im.size
+        self.data = bytearray(im.tobytes("raw", "BGRX" if sys.byteorder == "little" else "XRGB"))
+        self.pic = cairo.ImageSurface.create_for_data(self.data, cairo.FORMAT_RGB24, self.w, self.h, self.w * 4)
+
+    def do_snapshot(self, s, w, h):
+        cr = s.append_cairo(rect(0, 0, w, h))
+        cr.scale(w / self.w, h / self.h)
+        cr.set_source_surface(self.pic, 0, 0)
+        cr.get_source().set_extend(cairo.EXTEND_PAD)          # no soft edge around it
+        cr.rectangle(0, 0, self.w, self.h)
+        cr.fill()
+
+    def do_get_flags(self):
+        return Gdk.PaintableFlags.SIZE | Gdk.PaintableFlags.CONTENTS
+
+    def do_get_intrinsic_width(self):
+        return self.w
+
+    def do_get_intrinsic_height(self):
+        return self.h
+
+    def do_get_intrinsic_aspect_ratio(self):
+        return self.w / self.h
+
+
+def picture(path, w, h):
+    """A picture file, only as big as the place it fills: a whole one is 3.5 MB of memory for a stamp."""
+    from PIL import Image
+    with Image.open(path) as im:
+        k = min(1, max(w / im.width, h / im.height) * pixels())
+        size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+        im.draft("RGB", size)
+        im = im.convert("RGB").resize(size, Image.LANCZOS, reducing_gap=2)
+        return Small(im) if cairo else texture(im)
 
 
 class Glide:
@@ -102,7 +157,7 @@ class Preview(Gtk.Picture):
             return (16 if cap < 100 else 160), round(cap * self.ratio), -1, -1
         w = for_size if for_size > 0 else round(cap * self.ratio)
         h = min(round(w / self.ratio), cap + 20 if cap > 100 else cap)
-        return h, h, -1, -1
+        return (h if for_size > 0 else min(h, round(16 / self.ratio))), h, -1, -1
 
 
 def rect(x, y, w, h):
@@ -128,6 +183,7 @@ class Stage(Gtk.Widget):
     def __init__(self, scr, **kw):
         super().__init__(overflow=Gtk.Overflow.HIDDEN, **kw)
         self.scr, self.a, self.b, self.f = scr, None, None, 0
+        self.size, self.stills = None, {}
         self.below, self.glide, self.jumped = [], Glide(self, lambda: self.below.clear()), 0      # what is being faded away from
         self.x0, self.y0 = min(s["x"] for s in scr), min(s["y"] for s in scr)
         self.W, self.H = max(s["x"] + s["w"] for s in scr) - self.x0, max(s["y"] + s["h"] for s in scr) - self.y0
@@ -174,32 +230,18 @@ class Stage(Gtk.Widget):
         self.a, self.b, self.f = a, b, f
         self.queue_draw()
 
-    def _tex(self, s, k, r):
-        def one(t):
+    def _still(self, s, t):
+        """The whole thing with one picture in it."""
+        def tex(k, r):
             if hasattr(s, "append_scaled_texture"):
                 s.append_scaled_texture(t[k], Gsk.ScalingFilter.TRILINEAR, r)
             else:
                 s.append_texture(t[k], r)
-        for a, b, f, see in self.below + [(self.a, self.b, self.f, self.glide.f if self.below else 1.0)]:
-            if see < 1:
-                s.push_opacity(see)
-            if b is None or f <= 0:
-                one(a)
-            else:
-                s.push_cross_fade(f)
-                one(a)
-                s.pop()
-                one(b)
-                s.pop()
-            if see < 1:
-                s.pop()
-
-    def do_snapshot(self, s):
         w, h = self.get_width(), self.get_height()
         s.push_rounded_clip(rounded(rect(0, 0, w, h), 18))
         s.append_color(rgba("#16171b"), rect(0, 0, w, h))
-        if self.a:
-            self._tex(s, 1, rect(-w * .06, -h * .06, w * 1.12, h * 1.12))
+        if t:
+            tex(1, rect(-w * .06, -h * .06, w * 1.12, h * 1.12))
             s.append_color(rgba("rgba(0,0,0,0.38)"), rect(0, 0, w, h))
         E = self.EDGE
         for sc, (x, y, sw, sh) in zip(self.scr, self.places()):
@@ -215,11 +257,56 @@ class Stage(Gtk.Widget):
             s.pop()
             x, y, sw, sh = x + E, y + E, sw - 2 * E, sh - 2 * E
             s.push_rounded_clip(rounded(rect(x, y, sw, sh), 5))
-            if self.a:                                   # this screen's part of the whole desktop
+            if t:                                        # this screen's part of the whole desktop
                 fx, fy = sw / sc["w"], sh / sc["h"]
-                self._tex(s, 0, rect(x - (sc["x"] - self.x0) * fx, y - (sc["y"] - self.y0) * fy, self.W * fx, self.H * fy))
+                tex(0, rect(x - (sc["x"] - self.x0) * fx, y - (sc["y"] - self.y0) * fy, self.W * fx, self.H * fy))
             s.pop()
         s.pop()
+
+    def do_snapshot(self, s):
+        """Each picture is drawn once, with its shadows and blur, and kept while it is on screen. Fading then only
+        mixes two finished pictures, which any computer can do many times a second."""
+        w, h, px = self.get_width(), self.get_height(), self.get_scale_factor()
+        if w < 1 or h < 1:
+            return
+        if self.size != (w, h, px):
+            self.size, self.stills = (w, h, px), {}
+        layers = self.below + [(self.a, self.b, self.f, self.glide.f if self.below else 1.0)]
+        self.stills = {k: v for k, v in self.stills.items() if any(v[0] is p for q in layers for p in q[:2])}
+        paint = []                                           # (picture, how much of it), one on top of the other
+        for a, b, f, see in layers:
+            f = f if b is not None else 0
+            if see * f < 1:
+                paint.append((a, see * (1 - f) / (1 - see * f)))
+            if f > 0:
+                paint.append((b, see * f))
+        cr = None
+        for t, much in paint:
+            if much < 0.002:
+                continue
+            if id(t) not in self.stills:
+                self.stills[id(t)] = (t, self._finish(t, w, h, px))
+            pic = self.stills[id(t)][1]
+            if cairo:                                        # drawn straight from memory, without a copy for every frame
+                if cr is None:
+                    cr = s.append_cairo(rect(0, 0, w, h))
+                    cr.scale(1 / px, 1 / px)
+                cr.set_source_surface(pic, 0, 0)
+                cr.paint_with_alpha(much)
+            else:
+                s.push_opacity(much)
+                s.append_texture(pic, rect(0, 0, w, h))
+                s.pop()
+
+    def _finish(self, t, w, h, px):
+        q = Gtk.Snapshot()
+        q.scale(px, px)
+        self._still(q, t)
+        if cairo:
+            pic = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * px, h * px)
+            q.to_node().draw(cairo.Context(pic))
+            return pic
+        return self.get_native().get_renderer().render_texture(q.to_node(), rect(0, 0, w * px, h * px))
 
 
 def hm(sec):
@@ -726,14 +813,14 @@ class Window(Adw.ApplicationWindow):
         for i in order:
             pic = Preview(16 / 9, content_fit=Gtk.ContentFit.COVER, overflow=Gtk.Overflow.HIDDEN)
             pic.max_h = 63
-            pic.set_filename(core.image(t, i, True))
+            pic.set_paintable(picture(core.image(t, i, True), 112, 63))
             v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             v.append(pic)
             shown = i in first
             summer = not shown and t["kind"] == "solar" and any(e[2] == i and e[0] > top for e in t["entries"])
             v.append(Gtk.Label(label=hm(first[i]) if shown else _("Not showing"),
                                css_classes=["caption"] + ([] if shown else ["dim-label"])))
-            b = Gtk.Box(css_classes=["ds-frame"], margin_top=3, margin_bottom=3,
+            b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["ds-frame"], margin_top=3, margin_bottom=3,
                         tooltip_text=_("The light at {} today. It moves all day, like the real sun").format(hm(first[i])) if light
                         else _("Shown from {} today").format(hm(first[i])) if shown
                         else _("Shown when the sun is high – in summer at your place") if summer
@@ -809,9 +896,9 @@ class Window(Adw.ApplicationWindow):
                 pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, css_classes=["ds-thumb"], overflow=Gtk.Overflow.HIDDEN,
                                   width_request=CARD_W, height_request=CARD_H)
                 try:
-                    pic.set_filename(core.card(t))           # half day, half night
+                    pic.set_paintable(picture(core.card(t), 320, CARD_H))     # half day, half night
                 except Exception:
-                    pic.set_filename(core.image(t, 0, True))
+                    pic.set_paintable(picture(core.image(t, 0, True), 320, CARD_H))
                 v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                 child = Gtk.FlowBoxChild(child=v, css_classes=["ds-card"])
                 v.append(self.new_pictures(t, pic, child) if core.is_old(t) else pic)
@@ -883,12 +970,12 @@ class Window(Adw.ApplicationWindow):
 
     def load_gallery_thumbs(self, pics):
         """Fetch the small previews (cached after the first time) and show each as soon as it's here."""
-        def show(pic, path):
-            pic.set_filename(path)
+        def show(pic, ready):
+            pic.set_paintable(ready)
             return False
         for name, pic in pics.items():
             try:
-                GLib.idle_add(show, pic, core.gallery_thumb(name))
+                GLib.idle_add(show, pic, picture(core.gallery_thumb(name), 320, CARD_H))
             except Exception:
                 pass
 
@@ -988,10 +1075,10 @@ class Window(Adw.ApplicationWindow):
         from PIL import Image, ImageFilter
         fr = self.frames.pop(key, None)
         if fr is None:
-            im = core.render(key, self.scr, small=True, size=(PREVIEW_W, PREVIEW_W))
+            px, st = pixels(), self.picture                # as many pixels as the preview shows, not more
+            im = core.render(key, self.scr, small=True, size=(1060 * px, round((370 - st.TOP - st.BOTTOM) * px * st.H / max(s["h"] for s in self.scr)) if st.row else 370 * px))
             soft = im.resize((64, 24), Image.BOX).filter(ImageFilter.GaussianBlur(3)).resize((512, 192), Image.BICUBIC)
-            fr = tuple(Gdk.MemoryTexture.new(p.width, p.height, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(p.tobytes()), p.width * 3)
-                       for p in (im, soft))
+            fr = texture(im), texture(soft)
         self.frames[key] = fr                             # newest last
         while len(self.frames) > KEEP:                    # a day can have 80 pictures: never hold them all
             self.frames.pop(next(iter(self.frames)), None)
