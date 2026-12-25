@@ -4,6 +4,7 @@
 
 - Windows: a new look. A menu to the left as in Windows' own Settings, the landscapes on cards that fill the window, and the settings in the same window.
 - Windows: the window takes its colours from your wallpaper, on Windows 10 too, also while you drag through the day or play it. It can be turned off under Appearance.
+- Windows: playing the day and dragging through it take half the processor they used to, and the clock no longer shows a faint double while the day plays
 - Linux: **much lighter.** The window uses about 60 MB of memory however long you browse (it could grow past 400), and playing the day takes a tenth of
   the processor it used to
 - Linux: the ring around the picture that is on screen fits it exactly

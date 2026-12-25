@@ -2323,9 +2323,14 @@ namespace Dayscape
         public Theme CurrentTheme()
         {
             string id = ThemeId();
-            if (theme == null || theme.Id != id) { theme = Store.AllThemes().FirstOrDefault(x => x.Id == id); plan = null; }
+            if (theme != null && theme.Id == id) return theme;
+            DateTime at = Directory.Exists(Store.Themes) ? Directory.GetLastWriteTimeUtc(Store.Themes) : DateTime.MinValue;
+            if (theme == null && missing == id && missedAt == at) return null;          // looked for it already, and no landscape has come or gone since
+            theme = Store.AllThemes().FirstOrDefault(x => x.Id == id); plan = null;
+            missing = theme == null ? id : null; missedAt = at;
             return theme;
         }
+        string missing; DateTime missedAt;
 
         public City Place()
         {
@@ -2652,16 +2657,46 @@ namespace Dayscape
         [DllImport("msimg32.dll")] static extern bool AlphaBlend(IntPtr to, int x, int y, int w, int h, IntPtr from, int x2, int y2, int w2, int h2, int how);
         static void Drop(ref IntPtr p) { if (p != IntPtr.Zero) DeleteObject(p); p = IntPtr.Zero; }
         /// <summary>Everything as it looks now, as a bitmap Windows can blend.</summary>
-        IntPtr Photo() { using (var b = new Bitmap(Width, Height, PixelFormat.Format32bppRgb)) { using (var g = Graphics.FromImage(b)) Draw(g); return b.GetHbitmap(); } }
-        void Blend(Graphics g)
+        IntPtr Photo(Action<Graphics> how) { using (var b = new Bitmap(Width, Height, PixelFormat.Format32bppRgb)) { using (var g = Graphics.FromImage(b)) how(g); return b.GetHbitmap(); } }
+
+        // While the day plays or the slider moves, each picture is drawn once with its shadows and its light, and Windows only mixes two finished ones.
+        class Still { public object[] Pics; public string Rest; public IntPtr Bmp; }
+        readonly List<Still> stills = new List<Still>();
+        /// <summary>The day is playing, or the slider is being moved.</summary>
+        public bool Moving;
+        void NoStills() { foreach (var s in stills) DeleteObject(s.Bmp); stills.Clear(); }
+        static bool Fades(Mon m) { return m.Over != null && m.Alpha > 0; }
+        /// <summary>Do all the screens fade at the same pace? Different landscapes may not.</summary>
+        bool OnePace(out double f)
+        {
+            f = 0; bool any = false;
+            foreach (var m in Mons) { if (m.Pic == null) return false; if (!Fades(m)) continue; if (any && Math.Abs(m.Alpha - f) > 0.002) return false; f = m.Alpha; any = true; }
+            return Mons.Count > 0 && Width > 8 && Height > 8;
+        }
+        IntPtr Finished(bool next)
+        {
+            var pics = Mons.Select(m => (object)(next && Fades(m) ? m.Over : m.Pic)).ToArray();
+            string rest = Width + "x" + Height + "|" + string.Join(";", Mons.Select(m => m.At + "" + m.Alone + (m == hover))) + (Mons.Count > 1 ? Chosen + Fluent.Accent.ToArgb() : "");
+            var old = stills.FirstOrDefault(s => s.Rest == rest && s.Pics.SequenceEqual(pics));
+            if (old != null) { stills.Remove(old); stills.Add(old); return old.Bmp; }
+            while (stills.Count >= 3) { DeleteObject(stills[0].Bmp); stills.RemoveAt(0); }
+            var now = Mons.Select(Look).ToList();
+            try
+            {
+                foreach (var m in Mons) { if (next && Fades(m)) { m.Pic = m.Over; m.Soft = m.SoftOver; } m.Over = m.SoftOver = null; m.Alpha = 0; }
+                var made = new Still { Pics = pics, Rest = rest, Bmp = Photo(Body) };
+                stills.Add(made); return made.Bmp;
+            }
+            finally { Wear(now); }
+        }
+        void Mix(Graphics g, IntPtr a, IntPtr b, double f)
         {
             IntPtr to = g.GetHdc(), dc = CreateCompatibleDC(to);
             try
             {
-                var o = SelectObject(dc, was);
+                var o = SelectObject(dc, a);
                 BitBlt(to, 0, 0, Width, Height, dc, 0, 0, 0x00CC0020);
-                SelectObject(dc, then);
-                AlphaBlend(to, 0, 0, Width, Height, dc, 0, 0, Width, Height, (int)Math.Round(glide.F * 255) << 16);
+                if (b != IntPtr.Zero) { SelectObject(dc, b); AlphaBlend(to, 0, 0, Width, Height, dc, 0, 0, Width, Height, (int)Math.Round(f * 255) << 16); }
                 SelectObject(dc, o);
             }
             finally { DeleteDC(dc); g.ReleaseHdc(to); }
@@ -2686,7 +2721,7 @@ namespace Dayscape
             if (quick || !Visible || Width < 9 || Height < 9) return;
             var now = Mons.Select(Look).ToList();
             IntPtr before;
-            try { Wear(old); before = Photo(); }
+            try { Wear(old); before = Photo(Draw); }
             catch { return; }
             finally { Wear(now); }
             Drop(ref was);
@@ -2695,7 +2730,7 @@ namespace Dayscape
             glide.Start();
         }
         void Wear(List<object[]> l) { for (int i = 0; i < Mons.Count && i < l.Count; i++) { var m = Mons[i]; m.Pic = (Image)l[i][0]; m.Over = (Image)l[i][1]; m.Soft = (Image)l[i][2]; m.SoftOver = (Image)l[i][3]; m.Alpha = (double)l[i][4]; } }
-        protected override void Dispose(bool disposing) { if (disposing) { if (glide != null) glide.Dispose(); Drop(ref was); Drop(ref then); } base.Dispose(disposing); }
+        protected override void Dispose(bool disposing) { if (disposing) { if (glide != null) glide.Dispose(); Drop(ref was); Drop(ref then); NoStills(); } base.Dispose(disposing); }
 
         /// <summary>One of your screens: where it stands, and the pictures on it (they belong to the window's cache).</summary>
         public class Mon { public string Id, Name = ""; public Rectangle Real, At; public Image Pic, Over, Soft, SoftOver; public string A, B; public double Alpha; public bool Alone; public string Own; }
@@ -2755,26 +2790,42 @@ namespace Dayscape
                         if (by[i].SoftOver != null && by[i].Alpha > 0)
                             using (var ia = new ImageAttributes()) { ia.SetColorMatrix(new ColorMatrix { Matrix33 = (float)by[i].Alpha }); t.DrawImage(by[i].SoftOver, to, 0, 0, by[i].SoftOver.Width, by[i].SoftOver.Height, GraphicsUnit.Pixel, ia); }
                     }
+                    t.PixelOffsetMode = PixelOffsetMode.Default;
+                    using (var b = new SolidBrush(Color.FromArgb(100, 0, 0, 0))) t.FillRectangle(b, 0, 0, 64, 24);      // dimmed while it is tiny
                 }
                 using (var mid = new Bitmap(Math.Max(1, Width / 4), Math.Max(1, Height / 4), PixelFormat.Format32bppPArgb))
                 {
                     using (var t = Graphics.FromImage(mid)) { t.InterpolationMode = InterpolationMode.HighQualityBicubic; t.DrawImage(tiny, new Rectangle(-mid.Width / 12, -mid.Height / 10, mid.Width * 7 / 6, mid.Height * 6 / 5)); }
-                    var old = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-                    g.DrawImage(mid, new Rectangle(-4, -4, Width + 8, Height + 8));
-                    g.InterpolationMode = old;
+                    using (var half = new Bitmap(Width / 2 + 5, Height / 2 + 5, PixelFormat.Format32bppPArgb))       // so soft that half the pixels are enough
+                    {
+                        using (var t = Graphics.FromImage(half)) { t.InterpolationMode = InterpolationMode.Bilinear; t.DrawImage(mid, new Rectangle(-2, -2, half.Width + 4, half.Height + 4)); }
+                        var old = g.InterpolationMode; var po = g.PixelOffsetMode; g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                        g.DrawImage(half, new Rectangle(-4, -4, half.Width * 2, half.Height * 2));
+                        g.InterpolationMode = old; g.PixelOffsetMode = po;
+                    }
                 }
             }
-            using (var b = new SolidBrush(Color.FromArgb(100, 0, 0, 0))) g.FillRectangle(b, ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             if (glide != null && glide.On && was != IntPtr.Zero && of == Size)
             {
-                if (then == IntPtr.Zero) then = Photo();
-                Blend(e.Graphics);
+                if (then == IntPtr.Zero) then = Photo(Draw);
+                Mix(e.Graphics, was, then, glide.F);
             }
-            else Draw(e.Graphics);
+            else
+            {
+                double f;
+                if (Moving && OnePace(out f))
+                {
+                    var one = Finished(false); var two = f > 0 ? Finished(true) : IntPtr.Zero;
+                    Mix(e.Graphics, one, two, f);
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    Words(e.Graphics); Corners(e.Graphics);
+                }
+                else { NoStills(); Draw(e.Graphics); }
+            }
             base.OnPaint(e);
         }
 
@@ -2790,6 +2841,13 @@ namespace Dayscape
                                       TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
             }
+            Body(g); Words(g); Corners(g);
+        }
+
+        /// <summary>The screens on their stands, in front of their own light.</summary>
+        void Body(Graphics g)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             Backdrop(g);
             foreach (var m in Mons)
             {
@@ -2799,9 +2857,9 @@ namespace Dayscape
                     using (var b = new SolidBrush(Color.FromArgb(38, 40, 46))) g.FillRectangle(b, r.Left + r.Width / 2 - 13, r.Bottom - 1, 26, 13);
                     Fluent.Fill(g, new RectangleF(r.Left + r.Width / 2 - 40, r.Bottom + 11, 80, 5), 2.5f, Color.FromArgb(52, 55, 62), Color.Empty);
                 }
-                for (int i = 4; i >= 1; i--) Fluent.Fill(g, new RectangleF(r.Left - i * 2, r.Top - i * 2 + 6, r.Width + i * 4, r.Height + i * 4), 10 + i * 2, Color.FromArgb(20, 0, 0, 0), Color.Empty);
-                Fluent.Fill(g, r, 9, Color.FromArgb(23, 24, 28), Color.Empty);
-                var gl = Glass(m);
+                var gl = Glass(m); var hole = Rectangle.Inflate(gl, -8, -8);               // the picture covers the middle: only what sticks out is painted
+                for (int i = 4; i >= 1; i--) Ring(g, new RectangleF(r.Left - i * 2, r.Top - i * 2 + 6, r.Width + i * 4, r.Height + i * 4), 10 + i * 2, hole, Color.FromArgb(20, 0, 0, 0));
+                Ring(g, r, 9, m.Pic == null ? Rectangle.Empty : hole, Color.FromArgb(23, 24, 28));
                 using (var path = Round(gl, 5))
                 {
                     if (m.Pic != null) Pics.Paint(g, m.Pic, gl.Location, path);
@@ -2819,6 +2877,15 @@ namespace Dayscape
                     using (var b = new SolidBrush(on ? Fluent.AccentText : Color.White)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap }) g.DrawString(name, f, b, tag, sf);
                 }
             }
+        }
+
+        static void Ring(Graphics g, RectangleF r, float round, Rectangle hole, Color c)
+        {
+            using (var p = Fluent.Round(r, round)) using (var b = new SolidBrush(c)) { if (hole.Width > 0 && hole.Height > 0) p.AddRectangle(hole); g.FillPath(b, p); }
+        }
+
+        void Words(Graphics g)
+        {
             if (Big != "")
                 using (var fb = Fluent.Strong(15f))
                 using (var fs = Fluent.UI(9f))
@@ -2829,7 +2896,12 @@ namespace Dayscape
                     g.DrawString(Big, fb, Brushes.White, box.Left + 9, box.Top + 3);
                     using (var br = new SolidBrush(Color.FromArgb(220, 255, 255, 255))) g.DrawString(SmallText, fs, br, box.Left + 11 + s1.Width, box.Top + 3 + (s1.Height - s2.Height) / 2);
                 }
-            // rounded corners: the window's colour around them
+        }
+
+        /// <summary>Rounded corners: the window's colour around them.</summary>
+        void Corners(Graphics g)
+        {
+            var full = new Rectangle(0, 0, Width - 1, Height - 1);
             using (var path = Round(full, 14)) using (var out_ = new Region(new Rectangle(-1, -1, Width + 2, Height + 2)))
             {
                 out_.Exclude(path);
@@ -3525,10 +3597,11 @@ namespace Dayscape
                 if (c != th.Current || k != th.Kept) { th.Current = c; th.Kept = k; th.Invalidate(); }
                 if (c && live) strip.ScrollControlIntoView(th);
             }
-            preview.Change(() => PutAll(sec, a, b, f), slider.Held);
+            preview.Change(() => PutAll(sec, a, b, f), slider.Held || playing != null);
             var ts = TimeSpan.FromSeconds(sec);
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
             preview.SmallText = playing != null ? T.R("Playing your day") : T.R(Light(sec));
+            preview.Moving = playing != null || slider.Held;
             preview.Invalidate();
             if (playing != null && toneAt.ElapsedMilliseconds > 330) { Tone(true); toneAt.Restart(); }
             string face = string.Join("|", preview.Mons.Select(m => m.Id == on || on == null ? (m.Alpha > 0.5 ? m.B : m.A) : "")); if (face != tonedFor) { tonedFor = face; if (slider.Held) { if (toneAt.ElapsedMilliseconds > 330) { Tone(true); toneAt.Restart(); } } if (playing == null) tone.Stop(); tone.Start(); }      // while the day plays or you drag: a few times a second, not at every picture
