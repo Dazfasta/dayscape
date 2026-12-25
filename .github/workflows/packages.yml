@@ -69,6 +69,7 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
       - name: Build
         run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "$X"; sudo xcode-select -s "$X"      # the glass buttons need the newest one
           cd mac
           ./build.sh
           ditto -c -k --norsrc --noextattr --keepParent build/Dayscape.app ../Dayscape-macOS.zip      # for the update inside the app
