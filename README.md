@@ -88,6 +88,14 @@ For the city search: libgweather 4. The top-bar icon needs nothing extra (on GNO
 
 ## Windows
 
+<p align="center"><a href="docs/windows.mp4"><img src="docs/windows.webp" alt="Dayscape on Windows: drag through the day and the whole desktop follows, and the window takes the colours of the picture"></a></p>
+
+| | |
+|---|---|
+| ![Sunrise: the desktop and the window in the same light](screenshots/windows-sunrise.jpg) | ![The settings in the same window](screenshots/windows-settings.jpg) |
+
+It looks like a part of Windows, and wears the colours of your wallpaper, on Windows 10 too. Still one small file of 4 MB.
+
 Download **Dayscape.exe** from the [latest release](https://github.com/Dazfasta/dayscape/releases/latest), open it and press **Install**.
 No admin rights needed. It is then in your Start menu and in Windows' list of installed apps, and sleeps by the clock without using the processor.
 Pick a theme and press **Use as wallpaper**. **Quit** closes Dayscape and leaves the wallpaper as it is; **Turn off Dayscape** in Settings gives your old one back; uninstall it in Dayscape's or Windows' settings and everything is removed.

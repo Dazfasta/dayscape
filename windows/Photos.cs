@@ -207,7 +207,7 @@ namespace Dayscape
             help.AutoSize = false; help.ForeColor = Fluent.Sub; help.SetBounds(pad, 64, W - 2 * pad, 22); Controls.Add(help);
             flow.SetBounds(pad - 4, 92, W - 2 * pad + 8, 300); flow.BackColor = BackColor; Fluent.Theme(flow, false); Controls.Add(flow);
             footY = 404; ClientSize = new Size(W, footY + 68);
-            Color foot = Fluent.Dark ? Color.FromArgb(28, 28, 28) : Color.FromArgb(238, 238, 238);
+            Color foot = Fluent.Side;
             more.Text = T.R("Add pictures…"); more.BackColor = foot; more.Fit(); more.Location = new Point(pad, footY + 18);
             more.Click += (s, e) => { var f = Choose(this); if (f != null) Add(f); };
             make.Text = T.R("Create theme"); make.BackColor = foot; make.Fit(); make.Location = new Point(W - pad - make.Width, footY + 18);
@@ -317,7 +317,7 @@ namespace Dayscape
         {
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
             Fluent.Fill(g, nameBox, 4, Fluent.Ctrl, Fluent.CtrlStroke);
-            using (var b = new SolidBrush(Fluent.Dark ? Color.FromArgb(28, 28, 28) : Color.FromArgb(238, 238, 238))) g.FillRectangle(b, 0, footY, ClientSize.Width, ClientSize.Height - footY);
+            using (var b = new SolidBrush(Fluent.Side)) g.FillRectangle(b, 0, footY, ClientSize.Width, ClientSize.Height - footY);
             using (var pen = new Pen(Fluent.Dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(225, 225, 225))) g.DrawLine(pen, 0, footY, ClientSize.Width, footY);
         }
     }

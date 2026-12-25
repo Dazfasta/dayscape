@@ -3212,7 +3212,7 @@ namespace Dayscape
             }
             catch { } finally { if (mine && pic != null) pic.Dispose(); }
         }
-        bool toned; string tonedFor;
+        bool toned; string tonedFor; readonly Stopwatch toneAt = Stopwatch.StartNew();
 
         protected override void OnShown(EventArgs e)
         {
@@ -3530,7 +3530,8 @@ namespace Dayscape
             preview.Big = string.Format("{0:00}:{1:00}", ts.Hours, ts.Minutes);
             preview.SmallText = playing != null ? T.R("Playing your day") : T.R(Light(sec));
             preview.Invalidate();
-            if (playing == null) { string face = string.Join("|", preview.Mons.Select(m => m.Id == on || on == null ? (m.Alpha > 0.5 ? m.B : m.A) : "")); if (face != tonedFor) { tonedFor = face; tone.Stop(); tone.Start(); } }
+            if (playing != null && toneAt.ElapsedMilliseconds > 330) { Tone(true); toneAt.Restart(); }
+            string face = string.Join("|", preview.Mons.Select(m => m.Id == on || on == null ? (m.Alpha > 0.5 ? m.B : m.A) : "")); if (face != tonedFor) { tonedFor = face; if (slider.Held) { if (toneAt.ElapsedMilliseconds > 330) { Tone(true); toneAt.Restart(); } } if (playing == null) tone.Stop(); tone.Start(); }      // while the day plays or you drag: a few times a second, not at every picture
             if (!live) preview.Update();                        // right now, also while the slider is moving
             bool sun = selPlan.Rise >= 0 && selPlan.Set >= 0;
             slider.Sun(sun ? (int)(selPlan.Rise / 60) : -1, sun ? (int)(selPlan.Set / 60) : -1);      // the slider shows the times itself

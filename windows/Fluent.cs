@@ -12,6 +12,7 @@ namespace Dayscape
     static class Fluent
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+        [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr r, IntPtr rgn, uint how);
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string id);
 
         public static bool Dark;
@@ -127,7 +128,7 @@ namespace Dayscape
                 var fb = c as FButton; if (fb != null && fb.Tint != Color.Empty) fb.Tint = to(fb.Tint);
                 foreach (Control k in c.Controls) walk(k);
             };
-            foreach (Form f in Application.OpenForms) { walk(f); Look.Caption(f, Side, Dark); f.Invalidate(true); }
+            foreach (Form f in Application.OpenForms) { walk(f); Look.Caption(f, Side, Dark); if (f.IsHandleCreated) RedrawWindow(f.Handle, IntPtr.Zero, IntPtr.Zero, 0x1 | 0x80 | 0x100); }      // all of it at once, also while you drag
         }
 
         /// <summary>Dark scrollbars / combo boxes in dark mode.</summary>
