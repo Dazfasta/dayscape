@@ -152,6 +152,13 @@ final class Model: ObservableObject {
         try? FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)
         NSApp.terminate(nil)
     }
+    private var renewed: Set<String> = []                  // asked for once per run
+    // older pictures are replaced by themselves, one landscape at a time
+    func renew() {
+        guard fetches.isEmpty, let l = Landscape.all.first(where: { l in !renewed.contains(l.id) && themes.contains { $0.id == l.id && $0.ours && $0.edition < Landscape.edition($0.name) } }) else { return }
+        renewed.insert(l.id); get(l)
+    }
+    func renewAgain() { renewed = []; renew() }
     func get(_ l: Landscape) {
         guard fetches[l.id] == nil else { return }
         let had = themes.contains { $0.id == l.id }        // new pictures for one you have: it stays where it is used
@@ -159,6 +166,7 @@ final class Model: ObservableObject {
         fetches[l.id] = Fetch(l, progress: { [weak self] p in self?.getting[l.id] = p }, done: { [weak self] err in
             guard let self = self else { return }
             self.fetches[l.id] = nil; self.getting[l.id] = nil
+            defer { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.renew() } }
             if let e = err { self.message = e; return }
             self.reload()
             if had { self.config.held = self.config.held?.filter { $0.value.theme != l.id }; self.engine.update() }
@@ -241,7 +249,7 @@ struct Pic: View {
 /// What the preview shows: the picture now and the one it is turning into. Going on to the next one is seamless;
 /// another landscape, or another time of day, fades in over the one before.
 final class Reel: ObservableObject {
-    struct Frame { let n: Int; var key: String, theme: String, a: Int, b: Int, x: NSImage, y: NSImage?, f: Double, moon = 0, place: [Double] = [] }
+    struct Frame { let n: Int; var key: String, theme: String, a: Int, b: Int, x: NSImage, y: NSImage?, f: Double, moon = 0, place: [Double] = [], land: Theme? = nil }
     @Published var frames: [Frame] = []
     static let time = 0.4
     var moon = 0                                          // … in the picture asked for last
@@ -262,12 +270,43 @@ final class Reel: ObservableObject {
         if let o = frames.last {
             let next = o.theme == t.id && !Set([a, b]).isDisjoint(with: [o.a, o.b]), quick = now || Date().timeIntervalSince(jumped) < 0.12      // dragging fast
             if !next { jumped = Date() }
-            if next || quick { frames[frames.count - 1] = Frame(n: o.n, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon); return }
+            if next || quick { frames[frames.count - 1] = Frame(n: o.n, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon, land: t); return }
         }
-        n += 1; let me = n, new = Frame(n: me, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon)
+        n += 1; let me = n, new = Frame(n: me, key: key, theme: t.id, a: a, b: b, x: x, y: y, f: f, moon: moon, place: t.moon, land: t)
         if frames.isEmpty { frames = [new]; return }
         withAnimation(.easeInOut(duration: Self.time)) { frames.append(new) }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.time + 0.1) { [weak self] in self?.frames.removeAll { $0.n < me } }
+    }
+}
+/// The sun over one of the preview's pictures: in the sky only, its glow faintly on the land too.
+struct SunView: View {
+    let theme: Theme?, pic: Int
+    var body: some View {
+        if let t = theme, t.shines(pic), let l = SunArt.look(t.entries[pic], t.sun), let sky = SunArt.sky(t.mask) {
+            let ratio = CGFloat(sky.w) / CGFloat(sky.h), hid = SunArt.hiding(l, t.mask)
+            GeometryReader { g in
+                let w = max(g.size.width, g.size.height * ratio), h = w / ratio, r = CGFloat(l.r) * w
+                let mid = CGPoint(x: (g.size.width - w) / 2 + CGFloat(l.x) * w, y: (g.size.height - h) / 2 + CGFloat(l.y) * h)
+                let c = Color(red: l.glow[0], green: l.glow[1], blue: l.glow[2])
+                let glow = { (a: Double) in
+                    Circle().fill(RadialGradient(stops: [.init(color: c.opacity(a), location: 0), .init(color: c.opacity(a * 0.93), location: 0.15), .init(color: c.opacity(a * 0.48), location: 0.4),
+                                                         .init(color: c.opacity(a * 0.17), location: 0.65), .init(color: c.opacity(0), location: 1)], center: .center, startRadius: 0, endRadius: 5.8 * r))
+                        .frame(width: 11.6 * r, height: 11.6 * r).position(mid)
+                }
+                ZStack {
+                    glow(l.strength * 0.176).blendMode(.screen)
+                    ZStack {
+                        glow(l.strength * 0.624)
+                        if hid > 0.02, let rays = SunArt.rays {
+                            Image(decorative: rays.white, scale: 1).resizable().interpolation(.high).colorMultiply(Color(red: l.disc[0], green: l.disc[1], blue: l.disc[2]))
+                                .opacity(0.15 * hid).frame(width: 20 * r, height: 20 * r).position(mid).blendMode(.screen)
+                        }
+                        Circle().fill(Color(red: l.disc[0], green: l.disc[1], blue: l.disc[2]).opacity(l.solid)).frame(width: 2 * r, height: 2 * r).position(mid).blendMode(.lighten)
+                    }
+                    .mask(Image(decorative: sky.image, scale: 1).resizable().frame(width: w, height: h).position(x: g.size.width / 2, y: g.size.height / 2).luminanceToAlpha())
+                }
+            }.allowsHitTesting(false)
+        }
     }
 }
 struct MoonView: View {
@@ -284,8 +323,9 @@ struct MoonView: View {
     }
 }
 struct Fade: View {
+    private struct Ask: Equatable { let key: String, t: Theme, a: Int, b: Int, f: Double, moon: Int, now: Bool; static func == (l: Ask, r: Ask) -> Bool { l.key == r.key } }
     let t: Theme, a: Int, b: Int, f: Double, side: Int
-    var moon = 0, now = false
+    var moon = 0, now = false, sun = true
     @StateObject private var r = Reel()
     var body: some View {
         let key = "\(t.id) \(t.stamp) \(a) \(b)"
@@ -293,15 +333,16 @@ struct Fade: View {
             ZStack {
                 ForEach(r.frames, id: \.n) { q in
                     ZStack {
-                        Image(nsImage: q.x).resizable().aspectRatio(contentMode: .fill)
-                        if let y = q.y { Image(nsImage: y).resizable().aspectRatio(contentMode: .fill).opacity(q.key == key ? f : q.f) }
+                        ZStack { Image(nsImage: q.x).resizable().aspectRatio(contentMode: .fill); if sun { SunView(theme: q.land, pic: q.a) } }
+                        if let y = q.y { ZStack { Image(nsImage: y).resizable().aspectRatio(contentMode: .fill); if sun { SunView(theme: q.land, pic: q.b) } }.opacity(q.key == key ? f : q.f) }
                         MoonView(code: q.key == key ? moon : q.moon, place: q.place)
                     }.transition(softly)
                 }
             }
         }.clipped()
         .onAppear { r.moon = moon; r.now = now; r.go(t, a, b, f, side) }
-        .onChange(of: key) { _ in r.moon = moon; r.now = now; r.go(t, a, b, f, side) }
+        // what onChange is handed, not what the view holds: inside the closure those are still the old ones, a step behind
+        .onChange(of: Ask(key: key, t: t, a: a, b: b, f: f, moon: moon, now: now)) { q in r.moon = q.moon; r.now = q.now; r.go(q.t, q.a, q.b, q.f, side) }
     }
 }
 /// While you drag the line, the desktop itself shows what the preview shows, at once: the same pictures drawn by the same code, on a thin
@@ -311,7 +352,7 @@ enum Live {
         @ObservedObject var m: Model
         let key: String
         var body: some View {
-            if let t = m.theme(on: key) { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: 960, moon: m.moon(t, m.at, on: key), now: m.held).ignoresSafeArea() }
+            if let t = m.theme(on: key) { let q = m.blend(t, m.at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: 960, moon: m.moon(t, m.at, on: key), now: m.held, sun: m.config.sun(on: key)).ignoresSafeArea() }
         }
     }
     private static var on: [String: NSWindow] = [:], job = 0
@@ -470,10 +511,10 @@ struct Stage: View {
         if (m.config.alone ?? []).contains(s.key) {
             if let n = NSScreen.screens.first(where: { $0.key == s.key }), let u = NSWorkspace.shared.desktopImageURL(for: n) { Pic(url: u, side: side) } else { Color(white: 0.12) }
         } else if let t = m.theme(on: s.key) {
-            if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side, moon: m.moon(t, h, on: s.key)) }
+            if let h = m.config.held?[s.key], !m.config.same, s.key != m.screen, !m.playing, h.theme == t.id, h.pic < t.entries.count { Fade(t: t, a: h.pic, b: h.pic, f: 0, side: side, moon: m.moon(t, h, on: s.key), sun: m.config.sun(on: s.key)) }
             else {                                         // the line is the chosen screen's: the others stay as they are now
                 let at = m.config.on && !m.config.same && m.mons.count > 1 && s.key != m.screen && !m.playing ? Model.nowSeconds() : m.at
-                let q = m.blend(t, at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, at, on: s.key), now: m.held)
+                let q = m.blend(t, at); Fade(t: t, a: q.a, b: q.b, f: q.f, side: side, moon: m.moon(t, at, on: s.key), now: m.held, sun: m.config.sun(on: s.key))
             }
         }
     }
@@ -503,6 +544,7 @@ struct Stage: View {
                     }
                     if m.mons.count > 1 || alone { Button(alone ? T.r("Follow the sun again") : T.r("Leave this screen alone")) { m.leaveAlone(s.key, !alone) } }
                     if !alone { let moon = m.config.moon(on: s.key); Button(moon ? T.r("Hide the moon") : T.r("Show the moon")) { m.showMoon(!moon, on: s.key) } }
+                    if !alone { let sun = m.config.sun(on: s.key); Button(sun ? T.r("Hide the sun") : T.r("Show the sun")) { m.showSun(!sun, on: s.key) } }
                 }
                 .help(m.mons.count > 1 ? T.r("Click to choose a landscape just for this screen · Right-click for more") : T.r("Your desktop at the time below – every screen, as it will look"))
                 .position(x: r.midX, y: r.midY)
@@ -752,6 +794,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         m.changed = { [weak self] in self?.item.isVisible = self?.m.config.hideIcon != true }
         let login = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == keyAELaunchedAsLogInItem
         if !login || !m.config.on { open() }              // started with the Mac: stay out of the way
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.m.renew() }
+        Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.m.renewAgain() }
     }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { open(); return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
@@ -805,6 +849,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         #if TEST
         if a.contains("--selftest") { selftest(); return }
         if a.contains("--proof") { proof(); return }
+        if a.contains("--sun") { sunproof(); return }
         if a.contains("--moon") { moonproof(); return }
         if a.contains("--share") { shareproof(); return }
         if a.contains("--swap") { swap(); return }
@@ -814,6 +859,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--split") { split(); return }
         if a.contains("--gone") { gone(); return }
         if a.contains("--login") { loginproof(); return }
+        if a.contains("--live") { liveproof(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }
         #endif
         let app = NSApplication.shared, d = Delegate()

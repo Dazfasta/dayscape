@@ -45,6 +45,90 @@ extension Sun {
     }
 }
 
+// MARK: - the sun that crosses the sky
+/// A landscape with "sun": [x in the middle of the day, how far to each side, horizon, highest, lift at sunrise, radius] in its
+/// theme.json and a sunmask.png (white = sky) gets a sun that rises to the right and sets to the left. Parts of the picture, y from the top.
+enum SunArt {
+    static let tops = [8.0, 33, 62]
+    // height, disc, glow, strength of the glow, how solid the disc is
+    static let table: [[Double]] = [[-3.5, 255, 120, 80, 255, 100, 80, 0, 0], [-1.5, 255, 140, 90, 255, 125, 90, 0.45, 0.7], [0, 255, 206, 132, 255, 170, 104, 0.7, 1],
+        [4, 255, 236, 180, 255, 200, 125, 0.7, 1], [12, 255, 248, 215, 255, 228, 165, 0.45, 1], [33, 255, 253, 240, 255, 244, 215, 0.28, 1]]
+    struct Look { let x, y, r, strength, solid: Double, disc, glow: [Double] }
+
+    /// Soft uneven rays out to 9 radii, in a square 20 radii wide: as a mask, and as white with alpha for SwiftUI.
+    static let rays: (mask: CGImage, white: CGImage)? = {
+        let n = 400; var way = [Double](repeating: 0, count: 1440)
+        for k in 0..<14 {
+            let c = -Double.pi + 2 * .pi * (Double(k) + 0.35 * sin(Double(k) * 2.4)) / 14, half = 0.07 + 0.035 * sin(Double(k) * 1.7 + 1)
+            for i in 0..<1440 {
+                let turn = (Double(i) * .pi / 720 - c).truncatingRemainder(dividingBy: 2 * .pi)
+                let off = abs((turn + 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi) - .pi)
+                if off < half { way[i] = max(way[i], pow(1 - off / half, 0.8) * (0.65 + 0.35 * sin(Double(k) * 3.1))) }
+            }
+        }
+        var gray = [UInt8](repeating: 0, count: n * n), white = [UInt8](repeating: 0, count: n * n * 4)
+        for j in 0..<n { for i in 0..<n {
+            let u = (Double(i) + 0.5) / Double(n) * 20 - 10, v = (Double(j) + 0.5) / Double(n) * 20 - 10, d = hypot(u, v)
+            if d <= 1 || d >= 9 { continue }
+            let q = UInt8(255 * way[Int((atan2(v, u) + .pi) * 720 / .pi) % 1440] * min(1, (d - 1) / 0.8) * pow(1 - d / 9, 2.4))
+            gray[j * n + i] = q; for c in 0..<4 { white[(j * n + i) * 4 + c] = q }
+        } }
+        guard let a = CGDataProvider(data: Data(gray) as CFData), let b = CGDataProvider(data: Data(white) as CFData),
+              let m = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: a, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+              let w = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: b, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+        return (m, w)
+    }()
+
+    /// The mask of a landscape at 1280 wide, kept: for the window, and to see how much of the sun is hidden.
+    final class Sky { let image: CGImage, bytes: [UInt8], w: Int, h: Int; init(_ i: CGImage, _ b: [UInt8], _ w: Int, _ h: Int) { image = i; bytes = b; self.w = w; self.h = h } }
+    private static let skies = NSCache<NSString, Sky>()
+    static func sky(_ mask: URL) -> Sky? {
+        let made = (try? FileManager.default.attributesOfItem(atPath: mask.path))?[.modificationDate] as? Date, key = "\(mask.path) \(made?.timeIntervalSince1970 ?? 0)" as NSString
+        if let s = skies.object(forKey: key) { return s }
+        let w = 1280, h = 720; var b = [UInt8](repeating: 0, count: w * h)
+        guard let s = CGImageSourceCreateWithURL(mask as CFURL, nil), let m = CGImageSourceCreateImageAtIndex(s, 0, nil) else { return nil }
+        let image = b.withUnsafeMutableBytes { p -> CGImage? in
+            guard let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            c.interpolationQuality = .high; c.draw(m, in: CGRect(x: 0, y: 0, width: w, height: h)); return c.makeImage()
+        }
+        guard let i = image else { return nil }
+        let out = Sky(i, b, w, h); skies.setObject(out, forKey: key); return out
+    }
+    /// 0 until about half the sun is covered, 1 when only an edge is left, 0 again when it is deep behind something.
+    static func hiding(_ l: Look, _ mask: URL) -> Double {
+        guard let s = sky(mask) else { return 0 }
+        var near = 0.0, wide = 0.0, n = 0.0, w = 0.0; let r = l.r * Double(s.w)
+        for j in 0..<50 { for i in 0..<50 {
+            let u = (Double(i) - 24.5) / 10, v = (Double(j) - 24.5) / 10, d = hypot(u, v); if d >= 2.5 { continue }
+            let x = Int(l.x * Double(s.w) + u * r), y = Int(l.y * Double(s.h) + v * r)
+            let open = x < 0 || y < 0 || x >= s.w || y >= s.h ? 1 : Double(s.bytes[y * s.w + x]) / 255          // above the picture it is all sky
+            wide += open; w += 1; if d < 1 { near += open; n += 1 }
+        } }
+        let t = max(0, min(1, (1 - near / n - 0.45) / 0.3))
+        return t * t * (3 - 2 * t) * min(1, wide / w / 0.35) * l.solid
+    }
+    /// nil at night. 'entry' is the moment the picture is from.
+    static func look(_ entry: String, _ place: [Double]) -> Look? {
+        guard place.count == 6, let kind = entry.first, kind != "n" else { return nil }
+        let h: Double, alt: Double
+        if kind == "d" {
+            let p = entry.dropFirst().split(separator: ":")
+            guard p.count == 2, let i = Int(p[0]), tops.indices.contains(i), let u = Double(p[1]) else { return nil }
+            h = u; alt = tops[i] * cos(u * .pi / 2)
+        } else {
+            guard let v = Double(entry.dropFirst()) else { return nil }
+            h = kind == "a" ? -1 + v * 0.012 : 1 - v * 0.012; alt = v
+        }
+        guard alt > table[0][0], h > -1.1, h < 1.1 else { return nil }
+        let low = place[2] - place[4] * min(1, max(0, -h))
+        var k = 1; while k < table.count - 1 && alt > table[k][0] { k += 1 }
+        let f = max(0, min(1, (alt - table[k - 1][0]) / (table[k][0] - table[k - 1][0])))
+        let v = (0..<9).map { table[k - 1][$0] + (table[k][$0] - table[k - 1][$0]) * f }
+        return Look(x: place[0] - place[1] * h, y: alt > 0 ? low - (low - place[3]) * pow(alt / 33, 0.75) : low - alt * 0.012,
+                    r: place[5], strength: v[7], solid: v[8], disc: v[1...3].map { $0 / 255 }, glow: v[4...6].map { $0 / 255 })
+    }
+}
+
 // MARK: - tonight's moon, where you live
 /// A landscape with "moon": [x, y, radius] in its theme.json gets the real moon there while it is up: bright at night,
 /// pale in the daytime. "water": [[x, y, half width], …] are the glints it makes, and a night without a moon is a little darker.
@@ -237,6 +321,14 @@ struct Theme: Identifiable, Equatable {
     /// Not Dayscape's own: "solar" [[the sun's height, its direction, picture]], "time" [[part of the day, picture]],
     /// "phases" [sunrise, day, sunset, night] with the pictures of each
     var kind = "light", plan: [[Double]] = [], count = 0, edition = 1, source = "", print = "", stamp = 0, moon: [Double] = []
+    var sun: [Double] = []
+    var mask: URL { dir.appendingPathComponent("sunmask.png") }
+    /// Is there a sun to draw in picture i?
+    func shines(_ i: Int) -> Bool { !sun.isEmpty && entries.indices.contains(i) && SunArt.look(entries[i], sun) != nil }
+    func sunMoved(_ a: Int, _ b: Int) -> Bool {
+        guard shines(a), shines(b), let p = SunArt.look(entries[a], sun), let q = SunArt.look(entries[b], sun) else { return false }
+        return hypot(p.x - q.x, (p.y - q.y) * 9 / 16) > sun[5] * 0.4
+    }
     var light: Bool { kind == "light" }
     /// Made by Dayscape, also when it isn't in the list of this version.
     var ours: Bool { source == "originals" }
@@ -265,8 +357,10 @@ struct Theme: Identifiable, Equatable {
         }
         guard n > 0, n < 1000, (0..<n).allSatisfy({ FileManager.default.fileExists(atPath: dir.appendingPathComponent("img-\($0).jpg").path) }) else { return nil }
         let made = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
-        return Theme(id: dir.lastPathComponent, name: name, entries: e, dir: dir, kind: kind, plan: plan, count: n, edition: j["edition"] as? Int ?? 1,
+        var t = Theme(id: dir.lastPathComponent, name: name, entries: e, dir: dir, kind: kind, plan: plan, count: n, edition: j["edition"] as? Int ?? 1,
                      source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" && (j["moon"] as? [Double])?.count == 3 ? j["moon"] as! [Double] + ((j["arc"] as? [Double]).flatMap { $0.count == 2 ? $0 : nil } ?? [-0.075, 0.075]) + (j["water"] as? [[Double]] ?? []).filter { $0.count == 3 }.flatMap { $0 } : [])
+        if kind == "light", let p = j["sun"] as? [Double], p.count == 6, FileManager.default.fileExists(atPath: t.mask.path) { t.sun = p }
+        return t
     }
     static func valid(_ s: String) -> Bool {
         if s.hasPrefix("d0:") || s.hasPrefix("d1:") { return Double(s.dropFirst(3)) != nil }
@@ -368,7 +462,9 @@ struct Theme: Identifiable, Equatable {
         let k = (ms.lastIndex { $0.at <= sec } ?? n - 1), a = ms[k], b = ms[(k + 1) % n]
         if light {                                        // always on its way to the next
             if slow < 3600 { let p = Theme.pick(ms, sec).pic; return (p, p, 0, 0) }
-            let long = gap(a.at, b.at); return (a.pic, b.pic, long > 0 ? min(1, gap(a.at, sec) / long) : 0, long)
+            let long = gap(a.at, b.at)
+            if long > 3, sunMoved(a.pic, b.pic) { return (a.pic, b.pic, max(0, min(1, (gap(a.at, sec) - (long - 3)) / 3)), 3) }     // a slow fade would show two suns
+            return (a.pic, b.pic, long > 0 ? min(1, gap(a.at, sec) / long) : 0, long)
         }
         for i in [k, (k + 1) % n] {                       // a fade lies around the moment one picture takes over
             let p = ms[(i - 1 + n) % n], q = ms[i], r = ms[(i + 1) % n]
@@ -438,21 +534,20 @@ enum Light {
 struct Landscape: Identifiable {
     let name: String, mb: Int, key: String
     var id: String { "dayscape-" + key }
-    private static let newer = ["Petra", "Angkor Wat"]                                              // new pictures since 0.1.9
-    static func edition(_ name: String) -> Int { newer.contains(name) ? 4 : 3 }                     // a higher number: those with older pictures are offered the new ones
-    private var from: String { Self.newer.contains(name) ? "v0.1.11" : "v0.1.9" }                   // the release they are in
-    static let all = [Landscape(name: "Petra", mb: 375, key: "petra"),
-                      Landscape(name: "Angkor Wat", mb: 350, key: "angkor-wat"),
-                      Landscape(name: "Maja", mb: 415, key: "maja"),
-                      Landscape(name: "Victoria Falls", mb: 472, key: "victoria-falls"),
-                      Landscape(name: "Everbay", mb: 315, key: "everbay"),
-                      Landscape(name: "Great Wall", mb: 389, key: "great-wall"),
-                      Landscape(name: "Fuji", mb: 585, key: "fuji"),
-                      Landscape(name: "Oasis", mb: 509, key: "oasis"),
-                      Landscape(name: "Fjord", mb: 403, key: "fjord"),
-                      Landscape(name: "Canyon", mb: 430, key: "canyon"),
-                      Landscape(name: "Winter Lake", mb: 515, key: "winter-lake"),
-                      Landscape(name: "Pyramids", mb: 378, key: "pyramids")]
+    static func edition(_ name: String) -> Int { 5 }                     // a higher number: those with older pictures are offered the new ones
+    private var from: String { "v0.1.19" }                   // the release they are in
+    static let all = [Landscape(name: "Petra", mb: 409, key: "petra"),
+                      Landscape(name: "Angkor Wat", mb: 380, key: "angkor-wat"),
+                      Landscape(name: "Maja", mb: 448, key: "maja"),
+                      Landscape(name: "Victoria Falls", mb: 524, key: "victoria-falls"),
+                      Landscape(name: "Everbay", mb: 355, key: "everbay"),
+                      Landscape(name: "Great Wall", mb: 436, key: "great-wall"),
+                      Landscape(name: "Fuji", mb: 645, key: "fuji"),
+                      Landscape(name: "Oasis", mb: 558, key: "oasis"),
+                      Landscape(name: "Fjord", mb: 435, key: "fjord"),
+                      Landscape(name: "Canyon", mb: 466, key: "canyon"),
+                      Landscape(name: "Winter Lake", mb: 558, key: "winter-lake"),
+                      Landscape(name: "Pyramids", mb: 404, key: "pyramids")]
     var zip: URL { URL(string: "https://github.com/Dazfasta/dayscape/releases/download/\(from)/theme-\(key).zip")! }
     func thumb(_ part: String) -> URL { URL(string: "https://raw.githubusercontent.com/Dazfasta/dayscape/\(from)/themes/\(key)-\(part).jpg")! }
 }
@@ -479,6 +574,8 @@ struct Config: Codable {
     var login: Bool?                      // start at login: nil = not set up yet, false = you said no
     var moonless: [String]?               // screens where you hid the moon (noMoon = on all of them)
     func moon(on key: String) -> Bool { noMoon != true && !(moonless ?? []).contains(key) }
+    var noSun: Bool?, sunless: [String]?  // the sun: chosen like the moon
+    func sun(on key: String) -> Bool { noSun != true && !(sunless ?? []).contains(key) }
     var slow: Double { Double(fade ?? 3600) }
 }
 
@@ -562,6 +659,11 @@ final class Fetch: NSObject, URLSessionDownloadDelegate {
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
             p.arguments = ["-qq", "-o", "-j", zip.path, "theme.json", "img-*.jpg", "small-*.jpg", "-d", tmp.path]   // only a theme's own files
             try p.run(); p.waitUntilExit()
+            if p.terminationStatus == 0 {                         // the sky of a travelling sun; not every landscape has one
+                let q = Process(); q.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+                q.arguments = ["-qq", "-o", "-j", zip.path, "sunmask.png", "-d", tmp.path]; q.standardError = FileHandle.nullDevice
+                try q.run(); q.waitUntilExit()
+            }
             guard p.terminationStatus == 0, Theme.load(tmp) != nil else { throw CocoaError(.fileReadCorruptFile) }
             let home = Store.themes.appendingPathComponent(item.id)
             if fm.fileExists(atPath: home.path) { _ = try fm.replaceItemAt(home, withItemAt: tmp) } else { try fm.moveItem(at: tmp, to: home) }
@@ -609,6 +711,44 @@ enum Fit {
                   space: x.colorSpace?.model == .rgb ? x.colorSpace! : CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
             let r = CGRect(x: 0, y: 0, width: x.width, height: x.height)
             c.draw(x, in: r); c.setAlpha(f); c.draw(y, in: r)
+            return c.makeImage().map { jpg($0, dst, 0.93) } ?? false
+        }
+    }
+    /// A finished picture, cut for the screen, with the sun in it where the mask lets the sky through.
+    static func sun(_ a: URL, _ entry: String, _ place: [Double], _ mask: URL, _ dst: URL) -> Bool {
+        if FileManager.default.fileExists(atPath: dst.path) { return true }
+        return autoreleasepool {
+            let open = { (u: URL) -> CGImage? in CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCache: false] as CFDictionary) } }
+            let rgb = CGColorSpaceCreateDeviceRGB(), gray = CGColorSpaceCreateDeviceGray()
+            guard let l = SunArt.look(entry, place), let x = open(a), let m = open(mask),
+                  let c = CGContext(data: nil, width: x.width, height: x.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: x.colorSpace?.model == .rgb ? x.colorSpace! : rgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                  let sky = CGContext(data: nil, width: x.width, height: x.height, bitsPerComponent: 8, bytesPerRow: x.width, space: gray, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            let W = CGFloat(x.width), H = CGFloat(x.height), all = CGRect(x: 0, y: 0, width: W, height: H)
+            c.draw(x, in: all)
+            // the whole picture lies centred around the cut one
+            let k = max(W / CGFloat(m.width), H / CGFloat(m.height)), box = CGRect(x: (W - CGFloat(m.width) * k) / 2, y: (H - CGFloat(m.height) * k) / 2, width: CGFloat(m.width) * k, height: CGFloat(m.height) * k)
+            sky.draw(m, in: box)
+            guard let open = sky.makeImage() else { return false }
+            let r = CGFloat(l.r) * box.width, mid = CGPoint(x: box.minX + CGFloat(l.x) * box.width, y: H - (box.minY + CGFloat(l.y) * box.height))
+            let glow = { (alpha: Double) in
+                let at: [CGFloat] = [0, 0.15, 0.4, 0.65, 1], fall: [Double] = [1, 0.93, 0.48, 0.17, 0]
+                let colors = fall.map { CGColor(colorSpace: rgb, components: l.glow.map { CGFloat($0) } + [CGFloat($0 * alpha)])! }
+                c.setBlendMode(.screen)
+                if let g = CGGradient(colorsSpace: rgb, colors: colors as CFArray, locations: at) { c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: 5.8 * r, options: []) }
+            }
+            glow(l.strength * 0.8 * 0.22)                                   // a little of the light reaches the land too
+            c.saveGState(); c.clip(to: all, mask: open)
+            glow(l.strength * 0.8 * 0.78)
+            let hid = SunArt.hiding(l, mask)                                // rays while it slips behind a mountain or a roof
+            if hid > 0.02, let rays = SunArt.rays {
+                let to = CGRect(x: mid.x - 10 * r, y: mid.y - 10 * r, width: 20 * r, height: 20 * r)
+                c.saveGState(); c.clip(to: to, mask: rays.mask); c.setBlendMode(.screen)
+                c.setFillColor(CGColor(colorSpace: rgb, components: l.disc.map { CGFloat($0) } + [CGFloat(0.15 * hid)])!); c.fill(to); c.restoreGState()
+            }
+            c.setBlendMode(.lighten); c.setFillColor(CGColor(colorSpace: rgb, components: l.disc.map { CGFloat($0) } + [CGFloat(l.solid)])!)
+            c.fillEllipse(in: CGRect(x: mid.x - r, y: mid.y - r, width: 2 * r, height: 2 * r))
+            c.restoreGState()
             return c.makeImage().map { jpg($0, dst, 0.93) } ?? false
         }
     }
@@ -797,18 +937,25 @@ final class Engine {
             if let h = have, before[s.key] == nil, !h.path.hasPrefix(Store.dir.path) { before[s.key] = h.path }
             var px = s.convertRectToBacking(NSRect(origin: .zero, size: s.frame.size)).size
             if let h = c.size, h != 0, px.height > 0 { let k = h < 0 ? 8 : CGFloat(h) / px.height; px = CGSize(width: (px.width * k).rounded(), height: (px.height * k).rounded()) }
-            let l = hit.look, tail = "\(Int(px.width))x\(Int(px.height)).jpg", name = { (p: Int) in "\(t.id)-\(t.stamp)-\(p)-\(tail)" }
+            let shine = c.sun(on: s.key) && !t.sun.isEmpty
+            let l = hit.look, tail = "\(shine ? "sun-" : "")\(Int(px.width))x\(Int(px.height)).jpg", name = { (p: Int) in "\(t.id)-\(t.stamp)-\(p)-\(tail)" }
             let a = Fit.dir.appendingPathComponent(name(l.a)), b = Fit.dir.appendingPathComponent(name(l.b))
             let bare = l.step == 0 ? a : Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(l.a)-\(l.b)-\(l.step)of\(l.of)-\(tail)"), key = s.key
             let url = l.moon == 0 ? bare : bare.deletingPathExtension().appendingPathExtension("m\(l.moon).jpg")
             // what macOS itself gets: every fourth picture of a landscape with many, at most 1920 wide
             let near = l.step * 2 > l.of ? l.b : l.a, few = t.count > 48 ? near / 4 * 4 : near, k = min(1, 1920 / max(1, px.width))
             let small = CGSize(width: (px.width * k).rounded(), height: (px.height * k).rounded())
-            let base = Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(few)-lock-\(Int(small.width))x\(Int(small.height)).jpg")
-            shown[key] = url; parts[key] = [a, b, bare, url, base]
+            let base = Fit.dir.appendingPathComponent("\(t.id)-\(t.stamp)-\(few)-lock-\(shine ? "sun-" : "")\(Int(small.width))x\(Int(small.height)).jpg")
+            // the sun goes into the pictures one by one, before they are mixed; the plain ones are kept for the next step
+            let plain = { (u: URL) -> URL in u.appendingPathExtension("plain.jpg") }
+            let fit = { (p: Int, u: URL, size: CGSize) -> Bool in
+                if !shine || !t.shines(p) { return Fit.make(t.image(p), u, size) }
+                return FileManager.default.fileExists(atPath: u.path) || (Fit.make(t.image(p), plain(u), size) && Fit.sun(plain(u), t.entries[p], t.sun, t.mask, u))
+            }
+            shown[key] = url; parts[key] = [a, b, bare, url, base] + (shine ? [plain(a), plain(b), plain(base)] : [])
             if Veil.on[key]?.url != url || have != base {
                 work.async { [weak self] in
-                    guard Fit.make(t.image(l.a), a, px), l.step == 0 || (Fit.make(t.image(l.b), b, px) && Fit.mix(a, b, Double(l.step) / Double(l.of), bare)), l.moon == 0 || Fit.moon(bare, l.moon, t.moon, url), Fit.make(t.image(few), base, small) else { return }
+                    guard fit(l.a, a, px), l.step == 0 || (fit(l.b, b, px) && Fit.mix(a, b, Double(l.step) / Double(l.of), bare)), l.moon == 0 || Fit.moon(bare, l.moon, t.moon, url), fit(few, base, small) else { return }
                     let im = Veil.open(url)
                     DispatchQueue.main.async {
                         let ok = { [weak self] () -> NSScreen? in

@@ -479,6 +479,8 @@ class Window(Adw.ApplicationWindow):
 
         self.refresh_all()
         GLib.timeout_add_seconds(30, self.tick)
+        self._renewed = set()                                    # asked for once per run
+        GLib.timeout_add_seconds(3, self.renew_next)
         Gdk.Display.get_default().get_monitors().connect(
             "items-changed", lambda *_a: GLib.timeout_add(1500, self.on_monitors))   # let GNOME settle first
 
@@ -592,7 +594,7 @@ class Window(Adw.ApplicationWindow):
         g.add(self.loc_row)
 
         def switch(key, title, sub, tip):
-            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen", "moon", "each"))))
+            r = Adw.SwitchRow(title=title, subtitle=sub, active=bool(self.c.get(key, key in ("same", "smooth", "tray", "lockscreen", "moon", "sun", "each"))))
             r.set_tooltip_text(tip)
             r.connect("notify::active", lambda row, _p: self.set_opt(key, row.get_active()))
             g.add(r)
@@ -607,8 +609,10 @@ class Window(Adw.ApplicationWindow):
         g.add(frow)
         self.moon_row = switch("moon", _("The real moon"), _("In your landscape when it is up where you live, with tonight's shape"),
                                _("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.") + "\n" + _("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
+        self.sun_row = switch("sun", _("The sun"), _("Crosses the sky with the day, where the landscape has a travelling sun"),
+                              _("Off: those landscapes are shown without a sun."))
         switch("tray", _("Icon in the top bar"), _("Right-click it for Day, Night or Dynamic"),
-               _("A small icon to switch the wallpaper quickly. Quit there closes the icon, the wallpaper stays."))
+               _("A small icon to switch the wallpaper quickly. Quit there closes Dayscape, the wallpaper stays."))
         self.daily_row = switch("shuffle", _("New theme every day"), _("Picks one of your themes each morning"),
                                 _("Each day another of your themes – the same one all day"))
         self.each_row = switch("each", _("Different on each screen"), _("Off: the same one on all screens"),
@@ -973,6 +977,20 @@ class Window(Adw.ApplicationWindow):
         if self.gallery_pics:
             threading.Thread(target=self.load_gallery_thumbs, args=(dict(self.gallery_pics),), daemon=True).start()
 
+    def renew_next(self):
+        """Older pictures are replaced by themselves, one landscape at a time, with the bar on its card."""
+        if self.getting or Gio.NetworkMonitor.get_default().get_network_metered():
+            return False
+        for name, what in list(getattr(self, "cards_of", {}).items()):
+            t = next((t for t in core.themes() if t["name"] == name and core.is_old(t)), None)
+            if t and name not in self._renewed:
+                self._renewed.add(name)
+                child = what[1].get_ancestor(Gtk.FlowBoxChild)
+                if child:
+                    self.download(child, what)
+                    break
+        return False
+
     def new_pictures(self, t, pic, child):
         """An own landscape from an older version: a button on its card fetches the new pictures."""
         ov = Gtk.Overlay(child=pic)
@@ -1075,6 +1093,7 @@ class Window(Adw.ApplicationWindow):
 
         def done(tid, err):
             self.getting.pop(name, None)
+            GLib.timeout_add_seconds(2, self.renew_next)
             if err:
                 _n, pic, icon, bar = self.cards_of[name]
                 bar.set_visible(False)
@@ -1542,6 +1561,8 @@ class Window(Adw.ApplicationWindow):
         moon = core.moon_on(self.c, name)
         if not alone:
             item(_("Hide the moon") if moon else _("Show the moon"), lambda: self.moon_here(name, not moon))
+            shines = core.sun_on(self.c, name)
+            item(_("Hide the sun") if shines else _("Show the sun"), lambda: self.sun_here(name, not shines))
         if alone and core.desktop() != "kde":
             item(_("Choose picture…"), lambda: self.choose_own(name))
         pop.set_child(box)
@@ -1567,6 +1588,14 @@ class Window(Adw.ApplicationWindow):
         core.set_moon(self.c, name, on, [s["name"] for s in self.scr])
         self._setting = True
         self.moon_row.set_active(self.c["moon"])
+        self._setting = False
+        self.changed()
+
+    def sun_here(self, name, on):
+        """The sun on just this screen."""
+        core.set_sun(self.c, name, on, [s["name"] for s in self.scr])
+        self._setting = True
+        self.sun_row.set_active(self.c["sun"])
         self._setting = False
         self.changed()
 
@@ -1618,10 +1647,10 @@ class Window(Adw.ApplicationWindow):
         self.changed()
 
     def set_opt(self, key, val):
-        if key in ("moon", "shuffle") and getattr(self, "_setting", False):       # the switch only follows what you chose elsewhere
+        if key in ("moon", "sun", "shuffle") and getattr(self, "_setting", False):       # the switch only follows what you chose elsewhere
             return
-        if key == "moon":
-            self.c["moonless"] = []                       # the switch is for every screen
+        if key in ("moon", "sun"):
+            self.c[key + "less"] = []                     # the switch is for every screen
         if key == "same" and val and self.each_alone():
             self.join(self.scr[self.target]["name"])
         self.c[key] = val
@@ -2152,11 +2181,16 @@ def apply_style(name):
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=core.APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        quit = Gio.SimpleAction.new("quit", None)          # Quit at the icon closes the window too
+        quit.connect("activate", lambda *_: self.quit())
+        self.add_action(quit)
 
     def do_activate(self):
         apply_style(core.load().get("style", "system"))
         w = self.props.active_window or Window(self)
         w.present()
+        if core.load().get("active"):            # opened again after Quit: the icon comes back too
+            core.tray(True)
 
 
 if __name__ == "__main__":

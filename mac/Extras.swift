@@ -44,6 +44,12 @@ extension Model {
         config = c; preview = Engine.themeID(c, screen)
     }
     /// For one screen (you right-clicked it), or for all of them (the switch in Settings).
+    func showSun(_ on: Bool, on key: String? = nil) {
+        var off: [String] = []
+        if let k = key { off = mons.map { $0.key }.filter { $0 == k ? !on : !config.sun(on: $0) } }
+        let none = key == nil ? !on : off.count == mons.count
+        config.noSun = none ? true : nil; config.sunless = none || off.isEmpty ? nil : off; engine.update()
+    }
     func showMoon(_ on: Bool, on key: String? = nil) {
         var off: [String] = []
         if let k = key { off = mons.map { $0.key }.filter { $0 == k ? !on : !config.moon(on: $0) } }
@@ -315,6 +321,7 @@ struct Settings: View {
                     Line(T.r("Transitions"), T.r("How long one picture takes to fade into the next")) {
                         choice(m.config.fade ?? 3600, [(3600, T.r("Slow (1 hour)")), (1200, T.r("Medium (20 min)")), (0, T.r("Quick"))]) { m.config.fade = $0 == 3600 ? nil : $0; m.engine.update() }
                     }
+                    Line(T.r("The sun"), T.r("Crosses the sky with the day, where the landscape has a travelling sun")) { flag(m.config.noSun != true) { m.showSun($0) } }
                     Line(T.r("The real moon"), T.r("In your landscape when it is up where you live, with tonight's shape")) { flag(m.config.noMoon != true) { m.showMoon($0) } }
                         .help(T.r("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see.") + "\n" + T.r("Off: the landscapes are shown without a moon. Fjord and Winter Lake have northern lights instead."))
                     Line(T.r("New landscape every day"), T.r("Picks one of yours each morning")) { flag(m.config.shuffle == true) { m.shuffle($0) } }

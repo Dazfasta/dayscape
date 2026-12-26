@@ -278,7 +278,13 @@ class Helper(Gio.Application):
         threading.Thread(target=core.apply, args=(c,), daemon=True).start()
 
     def quit_all(self):
-        """Only the icon goes away: the wallpaper stays. Dayscape itself is turned off in the window's settings."""
+        """Window and icon close, the wallpaper stays. Dayscape itself is turned off in the window's settings."""
+        try:                                        # only if the window is running: this must not start it
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            bus.call_sync(core.APP_ID, "/" + core.APP_ID.replace(".", "/"), "org.gtk.Actions", "Activate",
+                          GLib.Variant("(sava{sv})", ("quit", [], {})), None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None)
+        except GLib.Error:
+            pass
         self.quit()
 
 

@@ -128,6 +128,155 @@ def theme(tid):
 BLOOD = (29542294, 31031573, 31285643, 31541683, 32775314, 33028983, 33285313, 33539696, 34773013, 35028172, 35283721,
          37027426, 37281304, 38515112, 38770671, 39025178, 39281000, 40514486, 40768475, 41024573, 42258152, 42511881)
 MOON = 1000
+# A landscape with "sun": [x in the middle of the day, how far to each side, horizon, highest, lift at sunrise, radius] and a
+# sunmask.png (white = open sky) gets its sun drawn there: up on the right, down on the left. Switched off like the moon:
+NOSUN = 10 ** 12                                             # added to a picture's number when its sun is hidden
+TOPS = (8, 33, 62)
+SUN = [(-3.5, (255, 120, 80), (255, 100, 80), 0, 0), (-1.5, (255, 140, 90), (255, 125, 90), .45, .7), (0, (255, 206, 132), (255, 170, 104), .7, 1),
+       (4, (255, 236, 180), (255, 200, 125), .7, 1), (12, (255, 248, 215), (255, 228, 165), .45, 1), (33, (255, 253, 240), (255, 244, 215), .28, 1)]
+
+
+def sun_at(entry):
+    """(how far through the day: -1 sunrise, 1 sunset; the sun's height) of the moment a picture shows, None at night."""
+    if entry[0] == "n":
+        return None
+    if entry[0] in "ap":
+        v = float(entry[1:])
+        h, alt = (-1 + v * .012, v) if entry[0] == "a" else (1 - v * .012, v)
+    else:
+        top, h = entry[1:].split(":")
+        h = float(h)
+        alt = TOPS[int(top)] * math.cos(h * math.pi / 2)
+    return (h, alt) if alt > SUN[0][0] and -1.1 < h < 1.1 else None
+
+
+def sun_xy(entry, place):
+    """Where the sun is at that moment, as parts of the picture's width and height; None at night."""
+    at = sun_at(entry)
+    if not at:
+        return None
+    h, alt = at
+    mid, side, horizon, high, lift, _radius = place
+    low = horizon - lift * min(1, max(0, -h))
+    return mid - side * h, low - (low - high) * (alt / 33) ** .75 if alt > 0 else low - alt * .012
+
+
+def sun_moved(a, b):
+    """Is the sun somewhere else in the next picture? A slow fade would show two suns. a, b = (theme, picture number)."""
+    if a[0] != b[0] or a[0].startswith("=") or a[1] >= NOSUN or b[1] >= NOSUN:
+        return False
+    path = os.path.join(THEMES, a[0], "theme.json")
+    try:
+        place, entries = _sun_of(path, os.path.getmtime(path))
+        p, q = sun_xy(entries[a[1] % MOON], place), sun_xy(entries[b[1] % MOON], place)
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return False
+    return bool(p and q) and math.hypot(p[0] - q[0], (p[1] - q[1]) * 9 / 16) > place[5] * .4
+
+
+@functools.lru_cache(maxsize=32)
+def _sun_of(path, _mtime):
+    with open(path, encoding="utf-8") as f:
+        j = json.load(f)
+    return j["sun"], j["entries"]
+
+
+@functools.lru_cache(maxsize=3)
+def _sky(path, _mtime, small):
+    """The mask of a landscape: white = open sky. A small one for the previews."""
+    from PIL import Image
+    with Image.open(path) as m:
+        m = m.convert("L")
+        return m.resize((1280, 720), Image.BOX) if small and m.width > 1280 else m
+
+
+@functools.lru_cache(maxsize=1)
+def _rays():
+    """Soft uneven rays out to 9 radii, in a square 20 radii wide."""
+    from PIL import Image
+    n, way = 400, [0.0] * 1440
+    for k in range(14):
+        c, half = -math.pi + 2 * math.pi * (k + .35 * math.sin(k * 2.4)) / 14, .07 + .035 * math.sin(k * 1.7 + 1)
+        for i in range(1440):
+            off = abs((i * math.pi / 720 - math.pi - c + math.pi) % (2 * math.pi) - math.pi)
+            if off < half:
+                way[i] = max(way[i], (1 - off / half) ** .8 * (.65 + .35 * math.sin(k * 3.1)))
+    out = []
+    for j in range(n):
+        for i in range(n):
+            u, v = (i + .5) / n * 20 - 10, (j + .5) / n * 20 - 10
+            d = math.hypot(u, v)
+            out.append(0 if d <= 1 or d >= 9 else round(255 * way[int((math.atan2(v, u) + math.pi) * 720 / math.pi) % 1440] * min(1, (d - 1) / .8) * (1 - d / 9) ** 2.4))
+    im = Image.new("L", (n, n))
+    im.putdata(out)
+    return im
+
+
+def _hiding(sky, x, y, radius):
+    """0 until about half the sun is covered, 1 when only an edge is left, 0 again when it is deep behind something."""
+    from PIL import Image
+    r, k = radius * sky.width, 2.5
+    part = Image.new("L", (50, 50), 255)                      # above the picture it is all sky
+    cut = sky.transform((50, 50), Image.EXTENT, (x * sky.width - k * r, y * sky.height - k * r, x * sky.width + k * r, y * sky.height + k * r), Image.NEAREST, fillcolor=255)
+    part.paste(cut)
+    v, near, wide = part.tobytes(), [], []
+    for j in range(50):
+        for i in range(50):
+            d = math.hypot(i - 24.5, j - 24.5) / 25 * k
+            if d < k:
+                wide.append(v[j * 50 + i])
+                if d < 1:
+                    near.append(v[j * 50 + i])
+    t = max(0, min(1, (1 - sum(near) / len(near) / 255 - .45) / .3))       # as in reality: from about half covered
+    return t * t * (3 - 2 * t) * min(1, sum(wide) / len(wide) / 255 / .35)
+
+
+def draw_sun(im, entry, place, mask, box):
+    """The sun of that moment, behind everything that isn't open sky; 'box' is where the whole picture is, as for the moon."""
+    from PIL import Image, ImageChops, ImageDraw
+    at = sun_at(entry)
+    if not at:
+        return
+    h, alt = at
+    radius = place[5]
+    x, y = sun_xy(entry, place)
+    k = next((i for i in range(1, len(SUN)) if alt <= SUN[i][0]), len(SUN) - 1)
+    a, b = SUN[k - 1], SUN[k]
+    f = max(0, min(1, (alt - a[0]) / (b[0] - a[0])))
+    mix = lambda p, q: p + (q - p) * f
+    disc, glow = (tuple(round(mix(p, q)) for p, q in zip(a[n], b[n])) for n in (1, 2))
+    strength, see = mix(a[3], b[3]), mix(a[4], b[4])
+    r = radius * box[2]
+    cx, cy = box[0] + x * box[2], box[1] + y * box[3]
+    m = _sky(mask, os.path.getmtime(mask), box[2] <= 1400)
+    hiding = _hiding(m, x, y, radius) * see                   # rays while it slips behind a mountain or a roof
+    far = 10 if hiding > .02 else 6
+    x0, y0, x1, y1 = max(0, int(cx - far * r)), max(0, int(cy - far * r)), min(im.width, int(cx + far * r) + 1), min(im.height, int(cy + far * r) + 1)
+    if x1 <= x0 or y1 <= y0:
+        return
+    size = (x1 - x0, y1 - y0)
+    k = m.width / box[2], m.height / box[3]
+    sky = m.resize(size, Image.BICUBIC, box=(max(0, (x0 - box[0]) * k[0]), max(0, (y0 - box[1]) * k[1]),
+                                             min(m.width, (x1 - box[0]) * k[0]), min(m.height, (y1 - box[1]) * k[1])))
+    pic = im.crop((x0, y0, x1, y1))
+    halo = Image.new("L", (128, 128))                         # the light around it, 6 radii out
+    fade = lambda d: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (d - .6) / 5.2)))
+    halo.putdata([round(255 * strength * .8 * (1 - fade(math.hypot(i - 63.5, j - 63.5) * 6 / 64)) ** 2) for j in range(128) for i in range(128)])
+    halo = halo.resize((round(12 * r), round(12 * r)), Image.BILINEAR)
+    spread = Image.new("L", size)
+    spread.paste(halo, (round(cx - 6 * r) - x0, round(cy - 6 * r) - y0))
+    spread = ImageChops.multiply(spread, sky.point([round(255 * (.22 + .78 * v / 255)) for v in range(256)]))
+    pic = ImageChops.screen(pic, Image.composite(Image.new("RGB", size, glow), Image.new("RGB", size), spread))
+    if far == 10:
+        wide = Image.new("L", size)
+        wide.paste(_rays().resize((round(20 * r), round(20 * r)), Image.BICUBIC).point([round(v * .15 * hiding) for v in range(256)]), (round(cx - 10 * r) - x0, round(cy - 10 * r) - y0))
+        pic = ImageChops.screen(pic, Image.composite(Image.new("RGB", size, disc), Image.new("RGB", size), ImageChops.multiply(wide, sky)))
+    s = 4
+    round_ = Image.new("L", (size[0] * s, size[1] * s))
+    ImageDraw.Draw(round_).ellipse(((cx - r - x0) * s, (cy - r - y0) * s, (cx + r - x0) * s, (cy + r - y0) * s), fill=round(255 * see))
+    shape = ImageChops.multiply(round_.resize(size, Image.BOX), sky)
+    pic.paste(ImageChops.lighter(Image.new("RGB", size, disc), pic), (0, 0), shape)
+    im.paste(pic, (x0, y0))
 PASS = 1200                                      # seconds
 
 
@@ -183,7 +332,7 @@ def draw_moon(im, i, place, box):
     wanders, then x, y, half width of each glint) is when
     the whole picture fills 'box' (x, y, w, h)."""
     from PIL import Image, ImageChops, ImageDraw
-    n = i // MOON
+    n = i % NOSUN // MOON
     if not n:
         return
     n, q = divmod(n, 5)
@@ -581,27 +730,27 @@ def import_single(path, name=None):
 # Dayscape's own landscapes – drawn for every time of day, 8K. The pictures are fetched when you pick one.
 ORIGINALS_URL = "https://github.com/Dazfasta/dayscape/releases/download/"
 ORIGINAL_PICTURES = 95
-EDITIONS = {"Petra": (4, "v0.1.11"), "Angkor Wat": (4, "v0.1.11")}      # new pictures since: a higher number, and the release they are in
+EDITIONS = {}      # new pictures since: a higher number, and the release they are in
 
 
 def edition(name):
     """(number, release) of a landscape's newest pictures: those with a lower number are offered them."""
-    return EDITIONS.get(name, (3, "v0.1.9"))
+    return EDITIONS.get(name, (5, "v0.1.19"))
 
 
 ORIGINALS = {   # name: (MB, key)
-    "Petra": (375, "petra"),
-    "Angkor Wat": (350, "angkor-wat"),
-    "Maja": (415, "maja"),
-    "Victoria Falls": (472, "victoria-falls"),
-    "Everbay": (315, "everbay"),
-    "Great Wall": (389, "great-wall"),
-    "Fuji": (585, "fuji"),
-    "Oasis": (509, "oasis"),
-    "Fjord": (403, "fjord"),
-    "Canyon": (430, "canyon"),
-    "Winter Lake": (515, "winter-lake"),
-    "Pyramids": (378, "pyramids"),
+    "Petra": (409, "petra"),
+    "Angkor Wat": (380, "angkor-wat"),
+    "Maja": (448, "maja"),
+    "Victoria Falls": (524, "victoria-falls"),
+    "Everbay": (355, "everbay"),
+    "Great Wall": (436, "great-wall"),
+    "Fuji": (645, "fuji"),
+    "Oasis": (558, "oasis"),
+    "Fjord": (435, "fjord"),
+    "Canyon": (466, "canyon"),
+    "Winter Lake": (558, "winter-lake"),
+    "Pyramids": (404, "pyramids"),
 }
 THUMBS = {n: tuple(f"https://raw.githubusercontent.com/Dazfasta/dayscape/{edition(n)[1]}/themes/{k}-{p}.jpg" for p in ("day", "night"))
           for n, (_mb, k) in ORIGINALS.items()}   # small previews, shown before anything big is downloaded
@@ -669,6 +818,37 @@ def gallery_thumb(name):
 
 
 def _from_dayscape(name, progress):
+    """One download of a landscape at a time: the window and the daily run never fetch the same one twice."""
+    import fcntl
+    os.makedirs(THEMES, exist_ok=True)
+    had = original_dir(name)
+    with open(os.path.join(THEMES, f".lock-{ORIGINALS[name][1]}"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        now = next((t for t in themes() if t["name"] == name and t.get("source") == "originals"), None)
+        if had and now and not is_old(now):                  # renewed while we waited
+            return os.path.basename(now["dir"])
+        return _fetch_dayscape(name, progress)
+
+
+def renew_old():
+    """Own landscapes with older pictures get the new ones by themselves. Returns how many did."""
+    try:
+        from gi.repository import Gio
+        if Gio.NetworkMonitor.get_default().get_network_metered():
+            return 0                                          # hundreds of MB: not on a connection you pay by the byte
+    except (ImportError, ValueError):
+        pass
+    n = 0
+    for t in [t for t in themes() if is_old(t)]:
+        try:
+            gallery_get(t["name"])
+            n += 1
+        except Exception as e:                                # the old pictures stay, tried again next time
+            print(f"Dayscape: new pictures for {t['name']} not fetched yet: {e}", file=sys.stderr)
+    return n
+
+
+def _fetch_dayscape(name, progress):
     """One of Dayscape's own landscapes: a zip with 8K pictures and the moments they belong to.
     Also how an older copy gets its new pictures: the same folder, swapped in one go."""
     import urllib.request, zipfile
@@ -700,9 +880,12 @@ def _from_dayscape(name, progress):
                     shutil.copyfileobj(r, w)
                 if progress:
                     progress(0.9 + 0.1 * (i + 1) / count)
+        if "sun" in meta:
+            with zipfile.ZipFile(z) as f, f.open("sunmask.png") as r, open(os.path.join(pics, "sunmask.png"), "wb") as w:
+                shutil.copyfileobj(r, w)
         os.remove(z)
         _finish(pics, name, meta["kind"], meta["entries"], count, "originals",
-                more={k: meta[k] for k in ("moon", "water", "arc", "edition") if k in meta})
+                more={k: meta[k] for k in ("moon", "water", "arc", "sun", "edition") if k in meta})
         dest = os.path.join(THEMES, "dayscape-" + key)
         old = original_dir(name)
         if old:
@@ -1147,6 +1330,17 @@ def moon_on(c, name):
     return bool(c.get("moon", True)) and name not in (c.get("moonless") or [])
 
 
+def sun_on(c, name):
+    """Does this screen show the sun? Chosen like the moon."""
+    return bool(c.get("sun", True)) and name not in (c.get("sunless") or [])
+
+
+def set_sun(c, name, on, names):
+    off = {n for n in names if not sun_on(c, n)} - {name} | (set() if on else {name})
+    c["sun"] = bool(set(names) - off)
+    c["sunless"] = sorted(off) if c["sun"] else []
+
+
 def set_moon(c, name, on, names):
     """Show or hide the moon on one of the screens 'names', the others stay as they are."""
     off = {n for n in names if not moon_on(c, n)} - {name} | (set() if on else {name})
@@ -1187,7 +1381,8 @@ def timeline(c, scr, day0):
         # one and the same night on both sides of midnight: before noon the end is yesterday's, after noon the start is tomorrow's
         sky = when + timedelta(days=1 if late and m < 600 else -1 if not late and m >= 1320 else 0)
         extra = moon_code(sky, loc["lat"], loc["lon"]) if any(share) else 0
-        key = tuple((t["id"], (h[1] if moon_on(c, s["name"]) else h[1] % MOON) if h else pick(t, when, loc, times) + (MOON * moon_share(extra, *m) if m else 0))
+        key = tuple((t["id"], (h[1] % NOSUN if moon_on(c, s["name"]) else h[1] % MOON) if h else pick(t, when, loc, times) + (MOON * moon_share(extra, *m) if m else 0)
+                    + (NOSUN if t.get("sun") and not sun_on(c, s["name"]) else 0))
                     for s, t, h, m in zip(scr, ts, held, share))
         if not segs or segs[-1][1] != key:
             segs.append((m * 60, key))
@@ -1243,7 +1438,7 @@ def moon_moved(a, b):
 def fade_len(ka, kb, la, lb, smooth=True):
     """Seconds the fade between two frames takes; they are shown for la and lb seconds."""
     changed = [a[0] for a, b in zip(ka, kb) if tuple(a) != tuple(b)]
-    if any(moon_moved(a[1], b[1]) for a, b in zip(ka, kb)):
+    if any(moon_moved(a[1], b[1]) or sun_moved(a, b) for a, b in zip(ka, kb)):
         return min(QUICK, la / 2, lb / 2)
     if changed and all(is_light(t) for t in changed):        # the light wanders all day: always on its way to the next
         cap = (SMOOTH if smooth else QUICK) if isinstance(smooth, bool) else smooth
@@ -1379,7 +1574,11 @@ def render(key, scr, small=False, size=None, scale=1.0):
             cache[(src, w, h)] = im.convert("RGB")
         src = (src, w, h)
         pic = ImageOps.fit(cache[src], (w, h), Image.LANCZOS)
-        if i >= MOON and t.get("moon"):
+        if t.get("sun") and i < NOSUN:
+            W0, H0 = cache[src].size
+            k = max(w / W0, h / H0)
+            draw_sun(pic, t["entries"][i % MOON], t["sun"], os.path.join(t["dir"], "sunmask.png"), ((w - W0 * k) / 2, (h - H0 * k) / 2, W0 * k, H0 * k))
+        if i % NOSUN >= MOON and t.get("moon"):
             W0, H0 = cache[src].size
             k = max(w / W0, h / H0)
             draw_moon(pic, i, t["moon"] + (t.get("arc") or [-.075, .075]) + sum(t.get("water") or [], []), ((w - W0 * k) / 2, (h - H0 * k) / 2, W0 * k, H0 * k))
@@ -1481,7 +1680,7 @@ def _gs(*a):
 def changed_since(c):
     """The pictures took a few seconds: has something else been chosen, or Dayscape turned off, in the meantime?"""
     new = load()
-    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "each", "alone", "own", "moon", "moonless"))
+    return bool(c.get("active")) and any(new.get(k) != c.get(k) for k in ("active", "theme", "screens", "same", "mode", "at", "locks", "shuffle", "each", "alone", "own", "moon", "moonless", "sun", "sunless"))
 
 
 def show_now(c):
@@ -1850,3 +2049,7 @@ if __name__ == "__main__":
         c = load()
         if c.get("active") and c.get("theme"):
             print(f"Dayscape: {apply(c)} pictures today")
+        if renew_old():
+            c = load()
+            if c.get("active") and c.get("theme"):
+                apply(c)

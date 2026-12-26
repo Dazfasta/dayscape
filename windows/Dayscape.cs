@@ -95,12 +95,34 @@ namespace Dayscape
 
         /// <summary>Where the moon is in a landscape of ours: x, y, radius (parts of the width, height, width). Null = none here.</summary>
         public double[] Moon;
-        /// <summary>The small picture; the moon that belongs in it is written after a * (Pics.Cover draws it).</summary>
-        public string SmallAt(int i) { return Small(i) + (i < 1000 || Moon == null ? "" : "*" + i + "*" + string.Join("*", Moon.Select(x => x.ToString(CultureInfo.InvariantCulture)))); }
-        public string Img(int i) { return Path.Combine(Dir, "img-" + i % 1000 + ".jpg"); }
+        /// <summary>[x in the middle of the day, how far to each side, horizon, highest, lift at sunrise, radius] of a travelling sun,
+        /// drawn where sunmask.png is white. Null = none here. NoSun added to a picture's number leaves it out.</summary>
+        public double[] Shine;
+        public const int NoSun = 500;      // in the picture's last three digits: the moon's code above them reaches the top of an int
+        public int Frame(int i) { return Shine != null ? i % NoSun : i % 1000; }
+        public string Mask { get { return Path.Combine(Dir, "sunmask.png"); } }
+        public bool Shines(int i) { double h, alt; return Shine != null && i % 1000 < NoSun && Light != null && i % 1000 < Light.Count && SunArt.At(Light[i % 1000], out h, out alt); }
+        /// <summary>Is the sun somewhere else in the next picture? A slow fade would show two suns.</summary>
+        public bool SunMoved(int a, int b)
+        {
+            if (!Shines(a) || !Shines(b)) return false;
+            double x, y, u, v;
+            SunArt.Spot(Light[a % 1000], Shine, out x, out y); SunArt.Spot(Light[b % 1000], Shine, out u, out v);
+            return Math.Sqrt(Math.Pow(x - u, 2) + Math.Pow((y - v) * 9 / 16, 2)) > Shine[5] * .4;
+        }
+        public bool Mooned(int i) { return Moon != null && i >= 1000; }
+        /// <summary>The small picture; the sun and moon that belong in it are written after a * (Pics.Cover draws them).</summary>
+        public string SmallAt(int i)
+        {
+            bool shine = Shines(i), moon = Mooned(i);
+            if (!shine && !moon) return Small(i);
+            Func<double[], string> csv = v => string.Join(",", v.Select(x => x.ToString(CultureInfo.InvariantCulture)));
+            return Small(i) + "*" + i + "*" + (moon ? csv(Moon) : "") + "*" + (shine ? csv(Shine) : "") + "*" + (shine ? Light[i % 1000] : "");
+        }
+        public string Img(int i) { return Path.Combine(Dir, "img-" + Frame(i) + ".jpg"); }
         public string Small(int i)
         {
-            string s = Path.Combine(Dir, "small-" + i % 1000 + ".jpg");
+            string s = Path.Combine(Dir, "small-" + Frame(i) + ".jpg");
             return File.Exists(s) ? s : Img(i);
         }
 
@@ -178,6 +200,7 @@ namespace Dayscape
                 if (d.ContainsKey("moon")) { t.Moon = ((object[])d["moon"]).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(); if (t.Moon.Length != 3) t.Moon = null; }
                 if (t.Moon != null) t.Moon = t.Moon.Concat(d.ContainsKey("arc") ? ((object[])d["arc"]).Take(2).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)) : new[] { -.075, .075 }).ToArray();     // how far left and right it wanders through the night
                 if (t.Moon != null && d.ContainsKey("water")) t.Moon = t.Moon.Concat(((object[])d["water"]).SelectMany(q => ((object[])q).Take(3)).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture))).ToArray();     // … and its glints
+                if (d.ContainsKey("sun") && File.Exists(t.Mask)) { t.Shine = ((object[])d["sun"]).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(); if (t.Shine.Length != 6) t.Shine = null; }
                 if (d.ContainsKey("edition")) t.Edition = Convert.ToInt32(d["edition"]);
                 if (d.ContainsKey("source")) t.Source = Convert.ToString(d["source"]);
                 if (d.ContainsKey("file") && d["file"] != null) t.FileName = Path.GetFileName(Convert.ToString(d["file"]));
@@ -449,7 +472,7 @@ namespace Dayscape
         /// <summary>How long one picture takes to fade into the next – just a moment when the light changes side.</summary>
         double Fade(int prev, int i, int cap)
         {
-            if (Moon.Moved(Segs[prev].Pic / 1000, Segs[i].Pic / 1000)) cap = Math.Min(cap, 3);
+            if (Moon.Moved(Segs[prev].Pic / 1000, Segs[i].Pic / 1000) || theme.SunMoved(Segs[prev].Pic, Segs[i].Pic)) cap = Math.Min(cap, 3);
             if (theme.IsLight && cap >= 3600) return Math.Min(Len(prev), Len(i));       // the light wanders all day: always on its way to the next
             if (!theme.IsLight && cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
             return Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
@@ -776,6 +799,140 @@ namespace Dayscape
         {
             var u = Rt("Windows.System.UserProfile.LockScreen", "Windows.System.UserProfile").GetProperty("OriginalImageFile").GetValue(null, null) as Uri;
             return u != null && u.IsFile ? u.LocalPath : "";
+        }
+    }
+
+    // ---------------------------------------------------------------- the sun that crosses the sky
+    static class SunArt
+    {
+        static readonly double[] Tops = { 8, 33, 62 };
+        // height, disc, glow, strength of the glow, how solid the disc is
+        static readonly double[][] Table =
+        {
+            new[] { -3.5, 255, 120, 80, 255, 100, 80, 0, 0 }, new[] { -1.5, 255, 140, 90, 255, 125, 90, .45, .7 }, new[] { 0.0, 255, 206, 132, 255, 170, 104, .7, 1 },
+            new[] { 4.0, 255, 236, 180, 255, 200, 125, .7, 1 }, new[] { 12.0, 255, 248, 215, 255, 228, 165, .45, 1 }, new[] { 33.0, 255, 253, 240, 255, 244, 215, .28, 1 }
+        };
+
+        /// <summary>How far through the day (-1 sunrise, 1 sunset) and how high the sun is when a picture is from; false at night.</summary>
+        public static bool At(string entry, out double h, out double alt)
+        {
+            h = 0; alt = -90;
+            if (entry.Length < 2 || entry[0] == 'n') return false;
+            if (entry[0] == 'a' || entry[0] == 'p')
+            {
+                double v = double.Parse(entry.Substring(1), CultureInfo.InvariantCulture);
+                h = entry[0] == 'a' ? -1 + v * .012 : 1 - v * .012; alt = v;
+            }
+            else
+            {
+                var p = entry.Substring(1).Split(':');
+                h = double.Parse(p[1], CultureInfo.InvariantCulture); alt = Tops[int.Parse(p[0])] * Math.Cos(h * Math.PI / 2);
+            }
+            return alt > Table[0][0] && h > -1.1 && h < 1.1;
+        }
+
+        static double Smooth(double a, double b, double x) { double t = Math.Max(0, Math.Min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+        public static void Spot(string entry, double[] place, out double x, out double y)
+        {
+            double h, alt; At(entry, out h, out alt);
+            double low = place[2] - place[4] * Math.Min(1, Math.Max(0, -h));
+            x = place[0] - place[1] * h; y = alt > 0 ? low - (low - place[3]) * Math.Pow(alt / 33, .75) : low - alt * .012;
+        }
+
+        /// <summary>How bright the soft, uneven rays are in each direction, in quarters of a degree.</summary>
+        static double[] Rays()
+        {
+            if (rays != null) return rays;
+            var way = new double[1440];
+            for (int k = 0; k < 14; k++)
+            {
+                double c = -Math.PI + 2 * Math.PI * (k + .35 * Math.Sin(k * 2.4)) / 14, half = .07 + .035 * Math.Sin(k * 1.7 + 1);
+                for (int i = 0; i < 1440; i++)
+                {
+                    double off = Math.Abs(((i * Math.PI / 720 - c) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+                    if (off < half) way[i] = Math.Max(way[i], Math.Pow(1 - off / half, .8) * (.65 + .35 * Math.Sin(k * 3.1)));
+                }
+            }
+            return rays = way;
+        }
+        static double[] rays;
+        static readonly Dictionary<string, double> hid = new Dictionary<string, double>();
+
+        /// <summary>0 until about half the sun is covered, 1 when only an edge is left, 0 again when it is deep behind something.</summary>
+        static double Hiding(string mask, double x, double y, double radius)
+        {
+            string key = mask + "|" + File.GetLastWriteTimeUtc(mask).Ticks + "|" + x + "|" + y;
+            lock (hid) { double known; if (hid.TryGetValue(key, out known)) return known; }
+            double near = 0, wide = 0; int n = 0, w = 0;
+            using (var part = new Bitmap(50, 50, PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(part))
+                using (var m = Image.FromFile(mask))
+                {
+                    g.Clear(Color.White);                       // above the picture it is all sky
+                    double k = 25 / (2.5 * radius * m.Width);
+                    g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(m, new RectangleF((float)(25 - x * m.Width * k), (float)(25 - y * m.Height * k), (float)(m.Width * k), (float)(m.Height * k)));
+                }
+                for (int j = 0; j < 50; j++) for (int i = 0; i < 50; i++)
+                {
+                    double d = Math.Sqrt((i - 24.5) * (i - 24.5) + (j - 24.5) * (j - 24.5)) / 10; if (d >= 2.5) continue;
+                    double open = part.GetPixel(i, j).B / 255.0; wide += open; w++; if (d < 1) { near += open; n++; }
+                }
+            }
+            double all = Smooth(.45, .75, 1 - near / n) * Math.Min(1, wide / w / .35);
+            lock (hid) { if (hid.Count > 2000) hid.Clear(); hid[key] = all; }
+            return all;
+        }
+
+        /// <summary>'box' is where the whole picture is, as for the moon.</summary>
+        public static void Draw(Bitmap bm, string entry, double[] place, string mask, RectangleF box)
+        {
+            double h, alt; if (!At(entry, out h, out alt) || !File.Exists(mask)) return;
+            double x, y; Spot(entry, place, out x, out y);
+            int k = 1; while (k < Table.Length - 1 && alt > Table[k][0]) k++;
+            double f = Math.Max(0, Math.Min(1, (alt - Table[k - 1][0]) / (Table[k][0] - Table[k - 1][0])));
+            var v = Table[k - 1].Select((a, i) => a + (Table[k][i] - a) * f).ToArray();
+            double r = place[5] * box.Width, cx = box.X + x * box.Width, cy = box.Y + y * box.Height;
+            double hiding = Hiding(mask, x, y, place[5]) * v[8], far = hiding > .02 ? 10 : 6;     // rays while it slips behind a mountain or a roof
+            var way = far == 10 ? Rays() : null;
+            var area = Rectangle.Intersect(new Rectangle(0, 0, bm.Width, bm.Height), new Rectangle((int)(cx - far * r), (int)(cy - far * r), (int)(2 * far * r) + 2, (int)(2 * far * r) + 2));
+            if (area.Width < 1 || area.Height < 1) return;
+            using (var sky = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(sky))
+                using (var m = Image.FromFile(mask))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(m, new RectangleF(box.X - area.X, box.Y - area.Y, box.Width, box.Height));
+                }
+                var all = new Rectangle(0, 0, area.Width, area.Height);
+                var from = sky.LockBits(all, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                var to = bm.LockBits(area, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                var s = new byte[area.Width * 4]; var p = new byte[area.Width * 4];
+                for (int j = 0; j < area.Height; j++)
+                {
+                    Marshal.Copy(IntPtr.Add(from.Scan0, j * from.Stride), s, 0, s.Length);
+                    Marshal.Copy(IntPtr.Add(to.Scan0, j * to.Stride), p, 0, p.Length);
+                    for (int i = 0; i < area.Width; i++)
+                    {
+                        double dist = Math.Sqrt(Math.Pow(area.X + i + .5 - cx, 2) + Math.Pow(area.Y + j + .5 - cy, 2)), open = s[i * 4] / 255.0;
+                        double halo = v[7] * .8 * Math.Pow(1 - Smooth(.6, 5.8, dist / r), 2) * (.22 + .78 * open);
+                        double solid = (1 - Smooth(r - .9, r + .9, dist)) * v[8] * open, ray = 0, d = dist / r;
+                        if (way != null && d > 1 && d < 9)
+                            ray = .15 * hiding * open * way[(int)((Math.Atan2(area.Y + j + .5 - cy, area.X + i + .5 - cx) + Math.PI) * 720 / Math.PI) % 1440] * Math.Min(1, (d - 1) / .8) * Math.Pow(1 - d / 9, 2.4);
+                        for (int c = 0; c < 3; c++)                          // blue first in memory
+                        {
+                            double pix = p[i * 4 + c]; pix = 255 - (255 - pix) * (1 - halo * v[6 - c] / 255) * (1 - ray * v[3 - c] / 255);
+                            pix = pix * (1 - solid) + Math.Max(v[3 - c], pix) * solid;
+                            p[i * 4 + c] = (byte)Math.Max(0, Math.Min(255, pix + .5));
+                        }
+                    }
+                    Marshal.Copy(p, 0, IntPtr.Add(to.Scan0, j * to.Stride), p.Length);
+                }
+                sky.UnlockBits(from); bm.UnlockBits(to);
+            }
         }
     }
 
@@ -1112,16 +1269,18 @@ namespace Dayscape
         /// <summary>A picture file cut and scaled to exactly this size, in the format the screen draws fastest.</summary>
         public static Bitmap Cover(string path, int w, int h)
         {
-            var part = path.Split('*');                             // a landscape with the moon in it: picture*number*x*y*radius
+            var part = path.Split('*');                             // a landscape with sun or moon in it: picture*number*moon*sun*moment
             using (var ms = new MemoryStream(File.ReadAllBytes(part[0])))
             using (var im = Image.FromStream(ms, false, false))
             {
                 var bm = Cover(im, w, h);
                 if (part.Length >= 5)
                 {
-                    double s = Math.Max(bm.Width / (double)im.Width, bm.Height / (double)im.Height);
-                    var box = new RectangleF((float)(bm.Width - im.Width * s) / 2, (float)(bm.Height - im.Height * s) / 2, (float)(im.Width * s), (float)(im.Height * s));
-                    using (var g = Graphics.FromImage(bm)) Moon.Draw(bm, g, int.Parse(part[1]), part.Skip(2).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray(), box, new RectangleF(0, 0, bm.Width, bm.Height));
+                    double k = Math.Max(bm.Width / (double)im.Width, bm.Height / (double)im.Height);
+                    var box = new RectangleF((float)(bm.Width - im.Width * k) / 2, (float)(bm.Height - im.Height * k) / 2, (float)(im.Width * k), (float)(im.Height * k));
+                    Func<string, double[]> nums = v => v.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+                    if (part[3] != "") SunArt.Draw(bm, part[4], nums(part[3]), Path.Combine(Path.GetDirectoryName(part[0]), "sunmask.png"), box);
+                    if (part[2] != "") using (var g = Graphics.FromImage(bm)) Moon.Draw(bm, g, int.Parse(part[1]), nums(part[2]), box, new RectangleF(0, 0, bm.Width, bm.Height));
                 }
                 return bm;
             }
@@ -1165,27 +1324,26 @@ namespace Dayscape
         public class Item { public string Name; public int MB; public string Day, Night, Res, Own; }
         // Dayscape's own landscapes: 95 pictures each in 8K, in a zip that belongs to the release
         const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/", Raw = "https://raw.githubusercontent.com/Dazfasta/dayscape/";
-        static bool Newer(string name) { return name == "Petra" || name == "Angkor Wat"; }                 // new pictures since 0.1.9
-        public static int Edition(string name) { return Newer(name) ? 4 : 3; }                             // a higher number: those with older pictures are offered the new ones
-        static string From(string name) { return Newer(name) ? "v0.1.11/" : "v0.1.9/"; }                   // the release they are in
+        public static int Edition(string name) { return 5; }                             // a higher number: those with older pictures are offered the new ones
+        static string From(string name) { return "v0.1.19/"; }                   // the release they are in
         static Item Mine(string name, int mb, string key)
         {
             return new Item { Name = name, MB = mb, Res = "8K", Own = key, Day = Raw + From(name) + "themes/" + key + "-day.jpg", Night = Raw + From(name) + "themes/" + key + "-night.jpg" };
         }
         public static readonly Item[] All =
         {
-            Mine("Petra", 375, "petra"),
-            Mine("Angkor Wat", 350, "angkor-wat"),
-            Mine("Maja", 415, "maja"),
-            Mine("Victoria Falls", 472, "victoria-falls"),
-            Mine("Everbay", 315, "everbay"),
-            Mine("Great Wall", 389, "great-wall"),
-            Mine("Fuji", 585, "fuji"),
-            Mine("Oasis", 509, "oasis"),
-            Mine("Fjord", 403, "fjord"),
-            Mine("Canyon", 430, "canyon"),
-            Mine("Winter Lake", 515, "winter-lake"),
-            Mine("Pyramids", 378, "pyramids"),
+            Mine("Petra", 409, "petra"),
+            Mine("Angkor Wat", 380, "angkor-wat"),
+            Mine("Maja", 448, "maja"),
+            Mine("Victoria Falls", 524, "victoria-falls"),
+            Mine("Everbay", 355, "everbay"),
+            Mine("Great Wall", 436, "great-wall"),
+            Mine("Fuji", 645, "fuji"),
+            Mine("Oasis", 558, "oasis"),
+            Mine("Fjord", 435, "fjord"),
+            Mine("Canyon", 466, "canyon"),
+            Mine("Winter Lake", 558, "winter-lake"),
+            Mine("Pyramids", 404, "pyramids"),
         };
 
         static readonly string[] Mac = { "Tahoe", "Sequoia", "Sonoma", "Ventura", "Monterey", "Big Sur", "Catalina", "Mojave" };
@@ -1240,6 +1398,16 @@ namespace Dayscape
         /// <summary>Downloads the pictures (progress 0–1 as it goes) and makes a theme of them.</summary>
         public static Theme Get(Item it, Action<double> progress)
         {
+            lock (it)                                          // the window and the background never fetch the same one twice
+            {
+                var all = Store.AllThemes();
+                var done = all.FirstOrDefault(x => x.Name == it.Name && x.Category == "Dayscape Originals" && !x.IsOld);
+                return done ?? Fetch(it, progress);
+            }
+        }
+
+        static Theme Fetch(Item it, Action<double> progress)
+        {
             Directory.CreateDirectory(Store.Themes);
             string tmp = Path.Combine(Store.Themes, ".get-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tmp);
@@ -1261,7 +1429,7 @@ namespace Dayscape
                 }
                 using (var z = ZipFile.OpenRead(zip))
                     foreach (var en in z.Entries)              // only the files a theme is made of
-                        if (Regex.IsMatch(en.FullName, @"^(theme\.json|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
+                        if (Regex.IsMatch(en.FullName, @"^(theme\.json|sunmask\.png|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
                 File.Delete(zip);
                 if (Theme.Load(tmp) == null) throw new InvalidDataException(T.R("Couldn't read the pictures"));
                 // an older copy gets its new pictures in the same folder, so it stays where it is used
@@ -1456,7 +1624,7 @@ namespace Dayscape
             string name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : fallback;
             string dest = Store.Slug(name);
             Directory.CreateDirectory(dest);
-            var want = z.Entries.Where(e => e.Name != "" && Regex.IsMatch(e.Name, @"^(img|small)-\d+\.jpg$|^theme\.json$", RegexOptions.IgnoreCase)).ToList();
+            var want = z.Entries.Where(e => e.Name != "" && Regex.IsMatch(e.Name, @"^(img|small)-\d+\.jpg$|^theme\.json$|^sunmask\.png$", RegexOptions.IgnoreCase)).ToList();
             for (int i = 0; i < want.Count; i++)
             {
                 want[i].ExtractToFile(Path.Combine(dest, want[i].Name.ToLowerInvariant()), true);
@@ -1751,8 +1919,27 @@ namespace Dayscape
             if (showWindow || !On) ShowWindow();
             try { File.Delete(Application.ExecutablePath + ".old"); } catch { }   // left from the last update
             updTimer.Interval = 90 * 1000;                     // first look a minute after start, then every 6 h (asks GitHub at most once a day)
-            updTimer.Tick += (s, e) => { updTimer.Interval = 6 * 3600 * 1000; CheckUpdate(false); };
+            updTimer.Tick += (s, e) => { updTimer.Interval = 6 * 3600 * 1000; CheckUpdate(false); tried.Clear(); Renew(); };
             updTimer.Start();
+        }
+
+        // ---------- older pictures are replaced by themselves, one landscape at a time ----------
+        readonly HashSet<string> tried = new HashSet<string>();
+        bool renewing;
+        public void Renew()
+        {
+            if (renewing) return;
+            var old = Store.AllThemes().FirstOrDefault(t => t.IsOld && !tried.Contains(t.Name));
+            var it = old == null ? null : Gallery.All.FirstOrDefault(x => x.Name == old.Name);
+            if (it == null) return;
+            tried.Add(old.Name);
+            if (win != null && !win.IsDisposed) { win.Download(it, false); return; }      // the window shows how far it is
+            renewing = true;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { Gallery.Get(it, f => { }); } catch { }      // the old pictures stay, tried again next time
+                ui.Post(__ => { renewing = false; shownKey = null; if (On) Refresh(); Trim(); Renew(); }, null);
+            });
         }
 
         // ---------- updates ----------
@@ -1912,14 +2099,14 @@ namespace Dayscape
             if (scroll >= 0) win.BeginInvoke((Action)(() => win.OpenSettings(scroll)));
         }
 
-        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" || k == "each" || k == "lockscreen" ? "True" : "False") == "True"; }
+        public bool Opt(string k) { return Store.Str(C, k, k == "tray" || k == "moon" || k == "sun" || k == "each" || k == "lockscreen" ? "True" : "False") == "True"; }
 
         /// <summary>A setting was changed: save it and let it show at once.</summary>
         public void SetOpt(string k, object v)
         {
             C[k] = v is bool ? ((bool)v ? "True" : "False") : v;
             if (k == "tray") tray.Visible = Opt("tray");
-            if (k == "moon") C["moonless"] = new object[0];          // the switch is for every screen
+            if (k == "moon" || k == "sun") C[k + "less"] = new object[0];          // the switch is for every screen
             if (k == "accent") Accent(On && Opt(k));
             if (k == "lockscreen" && !Opt(k)) GiveBackLock();
             if (k == "shuffle" && Opt(k) && Store.Str(C, "mode", "dynamic").StartsWith("pic:")) C["mode"] = "dynamic";
@@ -2213,6 +2400,21 @@ namespace Dayscape
             Store.Save(C); shownKey = null; Refresh();
         }
 
+        // ---------- the sun, per screen: chosen like the moon ----------
+        List<string> Sunless() { object o; return C.TryGetValue("sunless", out o) && o is object[] ? ((object[])o).Select(x => Convert.ToString(x)).ToList() : new List<string>(); }
+        public bool SunOn(string id) { return Opt("sun") && (id == null || !Sunless().Contains(id)); }
+        public void SetSun(string id, bool on)
+        {
+            var all = Wall.Screens().Select(x => x.Key).ToList();
+            var off = all.Where(x => x == id ? !on : !SunOn(x)).ToList();
+            bool any = off.Count < all.Count;
+            C["sun"] = any ? "True" : "False"; C["sunless"] = any ? off.Cast<object>().ToArray() : new object[0];
+            Store.Save(C);
+            shownKey = null;
+            Refresh();
+            if (win != null) win.Sync();
+        }
+
         // ---------- the moon, per screen ----------
         List<string> Moonless() { object o; return C.TryGetValue("moonless", out o) && o is object[] ? ((object[])o).Select(x => Convert.ToString(x)).ToList() : new List<string>(); }
 
@@ -2378,15 +2580,15 @@ namespace Dayscape
             string mode;
             var there = Wall.Screens(); var shares = new Dictionary<string, int[]>();
             if (there.Count > 1) shares = Moon.Shares(there.Where(x => !alone.Contains(x.Key) && MoonOn(x.Key)).Select(x => { string how; var th = ThemeOn(x.Key, out how); return Tuple.Create(x.Key, x.Value, th.Moon != null && th.IsLight && (how == "dynamic" || Fixed(th, how) >= 1000) ? th.Id : null); }).Where(x => x.Item3 != null));
-            if (!Differ && Moonless().Count == 0 && shares.Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null) });
+            if (!Differ && Moonless().Count == 0 && Sunless().Count == 0 && shares.Count == 0) jobs.Add(new Job { T = ThemeOn(null, out mode), Mode = mode, Moon = MoonOn(null), Sun = SunOn(null) });
             else
                 foreach (var sc in there.OrderBy(x => x.Value.X == 0 && x.Value.Y == 0 ? 0 : 1))       // the main one first: the lock screen follows it
                 {
                     if (alone.Contains(sc.Key)) continue;
                     var th = ThemeOn(sc.Key, out mode);
                     int[] part; shares.TryGetValue(sc.Key, out part);
-                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode && x.Moon == MoonOn(sc.Key) && x.Part == null && part == null);
-                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, Moon = MoonOn(sc.Key), Part = part, On = new List<string>() });
+                    var same = jobs.FirstOrDefault(x => x.T.Id == th.Id && x.Mode == mode && x.Moon == MoonOn(sc.Key) && x.Sun == SunOn(sc.Key) && x.Part == null && part == null);
+                    if (same == null) jobs.Add(same = new Job { T = th, Mode = mode, Moon = MoonOn(sc.Key), Sun = SunOn(sc.Key), Part = part, On = new List<string>() });
                     same.On.Add(sc.Key);
                 }
             double wait = 86400 - sec + 5;                            // midnight: a new day, new times
@@ -2398,6 +2600,7 @@ namespace Dayscape
                 wait = Math.Min(wait, Moment(x, p, sec));
                 if (!x.Moon) { x.A %= 1000; if (x.B >= 0) x.B %= 1000; if (x.B == x.A) x.B = -1; }
                 else if (x.Part != null) { x.A = Moon.Share(x.A, x.Part); if (x.B >= 0) x.B = Moon.Share(x.B, x.Part); if (x.B == x.A) x.B = -1; }
+                if (x.T.Shine != null && !x.Sun) { x.A += Theme.NoSun; if (x.B >= 0) x.B += Theme.NoSun; }
             }
             hurry = false;
             if (jobs.Count > 0) Show(jobs);
@@ -2410,7 +2613,7 @@ namespace Dayscape
         bool hurry;                               // you just chose something: one whole picture at once, the exact mix a few seconds later
 
         /// <summary>One wallpaper to make, and the screens it is for (null = all).</summary>
-        class Job { public Theme T; public string Mode; public bool Moon; public int[] Part; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
+        class Job { public Theme T; public string Mode; public bool Moon, Sun; public int[] Part; public int A, B = -1; public double F; public List<string> On; public string Path, Pa, Pb; }
 
         /// <summary>Works out the picture for right now. Returns the seconds until the next change.</summary>
         double Moment(Job x, Plan p, double sec)
@@ -2514,15 +2717,17 @@ namespace Dayscape
         static string Fit(Theme t, int i, string q)
         {
             string src = t.Img(i);
-            if (i >= 1000 && t.Moon != null)                          // the same with tonight's moon in it
+            bool shine = t.Shines(i), moon = t.Mooned(i);
+            if (shine || moon)                                        // the same with the sun or tonight's moon in it
             {
-                string plain = Fit(t, i % 1000, q), sky = Path.Combine(Store.Cache, "fit-" + (plain + "|" + i + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + "m.jpg");
+                string plain = Fit(t, i % 1000 + (t.Shine != null ? Theme.NoSun : 0), q), sky = Path.Combine(Store.Cache, "fit-" + (plain + "|" + i + "|" + File.GetLastWriteTimeUtc(src).Ticks).GetHashCode().ToString("x8") + "m.jpg");
                 if (File.Exists(sky)) return sky;
                 using (var bm = Pics.Open(plain))
                 {
                     var sc = Screen.AllScreens.Select(s => s.Bounds).OrderBy(r => r.Width * r.Height).Last();
                     float vw = Math.Min(bm.Width, bm.Height * sc.Width / (float)sc.Height), vh = Math.Min(bm.Height, bm.Width * sc.Height / (float)sc.Width);    // the part the screen shows
-                    using (var g = Graphics.FromImage(bm)) Moon.Draw(bm, g, i, t.Moon, new RectangleF(0, 0, bm.Width, bm.Height), new RectangleF((bm.Width - vw) / 2, (bm.Height - vh) / 2, vw, vh));
+                    if (shine) SunArt.Draw(bm, t.Light[i % 1000], t.Shine, t.Mask, new RectangleF(0, 0, bm.Width, bm.Height));
+                    if (moon) using (var g = Graphics.FromImage(bm)) Moon.Draw(bm, g, i, t.Moon, new RectangleF(0, 0, bm.Width, bm.Height), new RectangleF((bm.Width - vw) / 2, (bm.Height - vh) / 2, vw, vh));
                     Pics.SaveJpg(bm, sky + ".part", 96);
                 }
                 File.Move(sky + ".part", sky);
@@ -3451,8 +3656,9 @@ namespace Dayscape
             });
             if (!one) cm.Items.Add(new ToolStripSeparator());
             if (!one || m.Alone) cm.Items.Add(T.R(m.Alone ? "Follow the sun again" : "Leave this screen alone"), null, (s, a) => { en.LeaveAlone(m.Id, !m.Alone); Sync(); });
-            bool moon = en.MoonOn(m.Id);
+            bool moon = en.MoonOn(m.Id), shines = en.SunOn(m.Id);
             if (!m.Alone) cm.Items.Add(T.R(moon ? "Hide the moon" : "Show the moon"), null, (s, a) => en.SetMoon(m.Id, !moon));
+            if (!m.Alone) cm.Items.Add(T.R(shines ? "Hide the sun" : "Show the sun"), null, (s, a) => en.SetSun(m.Id, !shines));
             FMenu.Style(cm);
             cm.Closed += (s, a) => BeginInvoke((Action)cm.Dispose);
             cm.Show(preview, at);
@@ -3542,7 +3748,8 @@ namespace Dayscape
                 m.Own = null;
                 string mode = "dynamic"; var t = on == null || on == m.Id || !en.On ? selected : en.ThemeOn(m.Id, out mode) ?? selected;
                 int[] part; shares.TryGetValue(m.Id, out part);
-                Func<int, int> sky = i => en.MoonOn(m.Id) ? Moon.Share(i, part) : i % 1000;            // without the moon: the plain pictures
+                var shown = on == null || on == m.Id || !en.On ? selected : t;
+                Func<int, int> sky = i => (en.MoonOn(m.Id) ? Moon.Share(i, part) : i % 1000) + (shown.Shine != null && !en.SunOn(m.Id) ? Theme.NoSun : 0);      // sun and moon as this screen has them
                 if (on == null || on == m.Id || !en.On) { Put(m, selected.SmallAt(sky(a)), b >= 0 ? selected.SmallAt(sky(b)) : null, f); continue; }
                 int a2, b2 = -1; double f2 = 0, x, y;
                 if (mode != "dynamic" && playing == null) a2 = Engine.Fixed(t, mode);
@@ -3700,9 +3907,9 @@ namespace Dayscape
         }
 
         /// <summary>Fetch a theme. Several can come in at once: the one you clicked last is shown when it's here.</summary>
-        void Download(Gallery.Item it)
+        public void Download(Gallery.Item it, bool picked = true)
         {
-            wanted = it.Name;
+            if (picked) wanted = it.Name;
             if (coming.ContainsKey(it.Name)) return;
             coming[it.Name] = 0; ShowComing(it.Name);
             var ui = SynchronizationContext.Current;
@@ -3719,7 +3926,7 @@ namespace Dayscape
                     if (err != null)
                     {
                         ShowComing(it.Name);
-                        MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        if (picked) MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                     others.Clear();
@@ -3734,6 +3941,7 @@ namespace Dayscape
                     ClearSmalls(); stripKey = null;
                     FillCards(); Select(Store.AllThemes().FirstOrDefault(x => x.Id == show) ?? t);
                     Sync();
+                    en.Renew();
                 }, null);
             });
         }
@@ -3994,6 +4202,7 @@ namespace Dayscape
             Choice(T.R("Transitions"), T.R("How long one picture takes to fade into the next"), T.R("How long the pictures blend into each other"),
                    new[] { T.R("Slow (1 hour)"), T.R("Medium (20 min)"), T.R("Quick") }, Array.IndexOf(fades, Store.Str(en.C, "fade", "slow")), i => en.SetOpt("fade", fades[i]));
             Switch("moon", T.R("The real moon"), T.R("In your landscape when it is up where you live, with tonight's shape"), T.R("Bigger when it is close to the Earth, and red on nights with a total eclipse you can see."));
+            Switch("sun", T.R("The sun"), T.R("Crosses the sky with the day, where the landscape has a travelling sun"), T.R("Off: those landscapes are shown without a sun."));
             Switch("tray", T.R("Icon by the clock"), T.R("Right-click it for Day, Night or Dynamic"));
             var auto = new FToggle { Checked = Store.Autostart };
             string atext = T.R("Dayscape starts quietly when you log in, so your wallpaper keeps following the sun");

@@ -122,6 +122,16 @@ func proof() {
     let end = Date().addingTimeInterval(10); while g.wait(timeout: .now()) != .success, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     ok("uppdatering: svar \(got.1), nyare \(got.0 ?? "ingen")", got.1)
 }
+/// The sun drawn into the pictures listed in FOLDER/list.txt ("name entry"), with FOLDER/sun.txt and sunmask.png.  --sun FOLDER
+func sunproof() {
+    let d = URL(fileURLWithPath: CommandLine.arguments[2])
+    let place = ((try? String(contentsOf: d.appendingPathComponent("sun.txt"))) ?? "").split(separator: ",").compactMap { Double($0) }
+    for l in ((try? String(contentsOf: d.appendingPathComponent("list.txt"))) ?? "").split(separator: "\n") {
+        let p = l.split(separator: " ").map(String.init)
+        print(p[0], Fit.sun(d.appendingPathComponent("\(p[0]).jpg"), p[1], place, d.appendingPathComponent("sunmask.png"), d.appendingPathComponent("\(p[0])-ut.jpg")))
+    }
+}
+
 /// The moon: the same numbers as on Linux, pictures of it, and no hops through the night.  --moon FOLDER
 func moonproof() {
     let day0 = Calendar.current.startOfDay(for: Date()), lat = 59.33, lon = 18.07, out = URL(fileURLWithPath: CommandLine.arguments[2])
@@ -262,5 +272,39 @@ func loginproof() {
     LoginPicture.check(wrong, t); LoginPicture.check(wrong, t.addingTimeInterval(300)); ok(n == 1, "fel bild: hjälper en gång")
     LoginPicture.check(wrong, t.addingTimeInterval(2000)); ok(n == 2, "igen efter en halvtimme")
     LoginPicture.folder = "/nowhere"; LoginPicture.check(wrong, t.addingTimeInterval(9000)); ok(n == 2, "ingen fil: inget görs")
+}
+/// While the line is dragged the desktop shows the preview: a window of its own over each screen, gone again afterwards.  --live
+func liveproof() {
+    setlinebuf(stdout); let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+    typealias F = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    let f = unsafeBitCast(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage"), to: F.self), m = Model(), ok = { (b: Bool, t: String) in print(b ? "OK   " : "FEL  ", t) }
+    m.config.on = true; m.config.same = true; m.config.alone = []; m.config.held = nil; m.config.theme = m.themes.first { !$0.moon.isEmpty }?.id; m.preview = m.config.theme; m.at = 12 * 3600; m.ready()
+    let level = Int(CGWindowLevelForKey(.desktopWindow)) + 1, mine = { NSApp.windows.filter { $0.level.rawValue == level && $0.isVisible } }
+    // only the window's own content is read, never anything else on the screen
+    func look(_ w: NSWindow) -> (Double, [Double]) {
+        guard let i = f(.null, 8, UInt32(w.windowNumber), 1)?.takeRetainedValue() else { return (-1, []) }
+        let r = NSBitmapImageRep(cgImage: i); var v: [Double] = []
+        for y in 0..<9 { for x in 0..<16 { let c = r.colorAt(x: r.pixelsWide * (2 * x + 1) / 32, y: r.pixelsHigh * (2 * y + 1) / 18)!.usingColorSpace(.deviceRGB)!; v.append(Double(c.redComponent + c.greenComponent + c.blueComponent) / 3) } }
+        return (v.reduce(0, +) / Double(v.count), v)
+    }
+    var day: (Double, [Double]) = (0, []), t0 = Date()
+    func after(_ s: Double, _ go: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: go) }
+    after(2) {
+        m.held = true; Live.follow(m)
+        after(1.5) {
+            let w = mine(); ok(w.count == NSScreen.screens.count, "en ruta per skärm: \(w.count) av \(NSScreen.screens.count)")
+            guard let one = w.first else { exit(1) }
+            ok(w.allSatisfy { $0.ignoresMouseEvents && $0.alphaValue > 0.99 }, "klick går igenom, helt synlig"); day = look(one); ok(day.0 > 0.02, "dagbilden syns: \(String(format: "%.2f", day.0))")
+            m.at = 23 * 3600; Live.follow(m)
+            after(1.2) {
+                let n = look(one); let diff = zip(day.1, n.1).map { abs($0 - $1) }.reduce(0, +) / Double(max(1, day.1.count)); ok(diff > 0.03 && n.0 < day.0, "följer reglaget till natt: \(String(format: "%.2f", n.0)), skillnad \(String(format: "%.2f", diff))")
+                ok(mine().count == w.count, "samma rutor, inga nya")
+                m.held = false; t0 = Date(); Live.leave(m)
+                after(1) { m.held = true; Live.follow(m); after(0.6) { ok(mine().count == w.count, "drar igen mitt i uttoningen: rutan finns kvar"); m.held = false; t0 = Date(); Live.leave(m)
+                    Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in let d = Date().timeIntervalSince(t0); if mine().isEmpty || d > 16 { ok(mine().isEmpty, "borta efter \(String(format: "%.1f", d)) s"); exit(0) } } } }
+            }
+        }
+    }
+    app.run()
 }
 #endif

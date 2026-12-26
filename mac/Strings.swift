@@ -208,6 +208,24 @@ let TEXTS = #"""
 "Показать луну",
 "Visa månen"
 ],
+"Hide the sun": [
+"Sonne ausblenden",
+"Ocultar el sol",
+"Masquer le soleil",
+"Ukryj słońce",
+"Ocultar o sol",
+"Скрыть солнце",
+"Dölj solen"
+],
+"Show the sun": [
+"Sonne anzeigen",
+"Mostrar el sol",
+"Afficher le soleil",
+"Pokaż słońce",
+"Mostrar o sol",
+"Показать солнце",
+"Visa solen"
+],
 "Click to choose a landscape just for this screen · Right-click for more": [
 "Klicken, um nur für diesen Bildschirm eine Landschaft zu wählen · Rechtsklick für mehr",
 "Haz clic para elegir un paisaje solo para esta pantalla · Clic derecho para más",
@@ -837,6 +855,24 @@ let TEXTS = #"""
 "Rápido",
 "Быстро",
 "Snabb"
+],
+"The sun": [
+"Die Sonne",
+"El sol",
+"Le soleil",
+"Słońce",
+"O sol",
+"Солнце",
+"Solen"
+],
+"Crosses the sky with the day, where the landscape has a travelling sun": [
+"Zieht im Lauf des Tages über den Himmel, in Landschaften mit wandernder Sonne",
+"Cruza el cielo durante el día, en los paisajes con sol en movimiento",
+"Traverse le ciel au fil du jour, dans les paysages au soleil mobile",
+"Wędruje po niebie w ciągu dnia, w krajobrazach z ruchomym słońcem",
+"Atravessa o céu ao longo do dia, nas paisagens com sol em movimento",
+"Движется по небу в течение дня в пейзажах с движущимся солнцем",
+"Går över himlen under dagen, i landskap som har en vandrande sol"
 ],
 "The real moon": [
 "Der echte Mond",

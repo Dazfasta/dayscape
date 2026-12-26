@@ -2,6 +2,15 @@
 
 ## 0.1.19
 
+- Mac: the preview no longer lags a step behind the line
+- Linux: Quit at the top-bar icon now closes the window too
+- Linux: opening Dayscape after Quit brings the icon back
+- Six landscapes – Pyramids, Fuji, Canyon, Angkor Wat, Victoria Falls and Maja – have a sun that rises on the right and sets on the left
+- Light and shadows in all twelve now follow the sun: from the right in the morning, from the left in the evening
+- The nights are a little bluer
+- The sun can be switched off, like the moon – in Settings or per screen with a right-click
+- The sun goes behind mountains, roofs and trees, with soft rays as it slips away
+- Landscapes with older pictures now get the new ones by themselves – no button to press
 - **Your desktop follows the slider.** While you drag, the wallpaper itself changes with your hand, not only the preview. When you let go it stays right
   there, at once. Windows already did this; now Linux (GNOME) and Mac do too
 - **Scrolling never moves the slider.** The wheel scrolls the page, also when the pointer happens to be over the slider
