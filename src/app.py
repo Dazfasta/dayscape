@@ -384,6 +384,13 @@ class Filling(Gtk.Overlay):
         box.append(self.what)
         self.add_overlay(box)
 
+    def quiet(self):
+        """The landscape is in use already and the rest is on its way: only a line at the bottom."""
+        self.shade.set_visible(False)
+        self.pct.set_visible(False)
+        self.what.get_parent().set_valign(Gtk.Align.END)
+        self.what.set_margin_bottom(6)
+
     def show(self, f, what):
         self.shade.f = min(1.0, max(0.0, f))
         self.shade.queue_draw()
@@ -1015,12 +1022,14 @@ class Window(Adw.ApplicationWindow):
         ov = Gtk.Overlay(child=pic)
         box = Gtk.Box(spacing=6)
         box.append(Gtk.Image(icon_name="folder-download-symbolic"))
-        box.append(Gtk.Label(label=_("New pictures")))
+        box.append(Gtk.Label(label=_("Get the rest") if t.get("starter") else _("New pictures")))
         mb = core.ORIGINALS[t["name"]][0]
         b = Gtk.Button(child=box, css_classes=["osd", "pill", "ds-new"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
-                       tooltip_text=_("The light now moves in small steps, like the real sun, and the shadows glide along.") + "\n"
+                       tooltip_text=("" if t.get("starter") else _("The light now moves in small steps, like the real sun, and the shadows glide along.") + "\n")
                        + _("{} pictures · {}").format(core.ORIGINAL_PICTURES, f"8K · {mb} MB") + "\n" + _("Click to download"))
         bar = Filling()
+        if t.get("starter"):
+            bar.quiet()
         ov.add_overlay(b)
         ov.add_overlay(bar)
         child.update = (t["name"], pic, b, bar)
@@ -1090,6 +1099,7 @@ class Window(Adw.ApplicationWindow):
         if name in self.getting:
             return
         self.getting[name] = (0.0, _("Connecting…"))
+        before = next((t["entries"] for t in core.themes() if t["name"] == name and t.get("starter")), [])
         self.on_its_way(child, what or child.gallery)
 
         def work():
@@ -1101,7 +1111,7 @@ class Window(Adw.ApplicationWindow):
                     if now != last[0]:
                         last[0] = now
                         GLib.idle_add(show, f, now[1])
-                tid = core.gallery_get(name, step, picked)
+                tid = core.gallery_get(name, step, picked, lambda tid: GLib.idle_add(started, tid))
                 GLib.idle_add(done, tid, None)
             except Exception as e:
                 net = isinstance(e, OSError) and e.errno not in (28, 122, 30, 13)      # not the disk
@@ -1113,6 +1123,26 @@ class Window(Adw.ApplicationWindow):
                 self.cards_of[name][3].show(f, text)
             return False
 
+        early = []                                       # the pictures it started with, once it is in use
+
+        def use(tid):
+            if self.wanted != name:                      # you have picked something else since
+                pass
+            elif core.together(self.c, self.scr):
+                self.c["theme"] = tid
+            else:
+                self.c["screens"][self.scr[self.target]["name"]] = tid
+
+        def started(tid):
+            """The first pictures are here: up on the screen with it, the rest comes after."""
+            early.append(core.theme(tid)["entries"])
+            use(tid)
+            core.save(self.c)
+            self.refresh_all()
+            if self.c.get("active"):
+                self.changed()
+            return False
+
         def done(tid, err):
             self.getting.pop(name, None)
             GLib.timeout_add_seconds(2, self.renew_next)
@@ -1120,19 +1150,14 @@ class Window(Adw.ApplicationWindow):
                 _n, pic, icon, bar = self.cards_of[name]
                 bar.set_visible(False)
                 icon.set_visible(True)
-                if not what:
+                if not what and not early:
                     pic.add_css_class("ds-dim")
                 self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=8))
                 return
-            if what:                                     # new pictures for one you have: it stays where it is used
-                locks = self.c.get("locks") or {}
-                self.c["locks"] = {k: v for k, v in locks.items() if v[0] != tid}
-            elif self.wanted != name:                    # you have picked something else since
-                pass
-            elif core.together(self.c, self.scr):
-                self.c["theme"] = tid
+            if what or early:                            # new pictures for one you have: it stays where it is used
+                core.relock(self.c, tid, early[0] if early else before, core.theme(tid)["entries"])
             else:
-                self.c["screens"][self.scr[self.target]["name"]] = tid
+                use(tid)
             core.save(self.c)
             self.refresh_all()
             if self.c.get("active"):
@@ -2207,9 +2232,16 @@ class App(Adw.Application):
         quit.connect("activate", lambda *_: self.quit())
         self.add_action(quit)
 
+    def do_shutdown(self):
+        w = self.props.active_window or getattr(self, "win", None)
+        if w and w.getting:                      # closed in the middle of a download: it carries on without the window
+            subprocess.Popen([sys.executable, "-I", core.__file__, "--rest"], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        Adw.Application.do_shutdown(self)
+
     def do_activate(self):
         apply_style(core.load().get("style", "system"))
-        w = self.props.active_window or Window(self)
+        w = self.win = self.props.active_window or Window(self)
         w.present()
         if core.load().get("active"):            # opened again after Quit: the icon comes back too
             core.tray(True)

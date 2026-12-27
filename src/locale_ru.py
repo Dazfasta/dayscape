@@ -251,4 +251,5 @@ T = {
     "no answer from the internet. Click it again to carry on where it stopped": "нет ответа из интернета. Нажмите ещё раз, чтобы продолжить",
     "On screens up to 4K both look the same. Landscapes you already have stay as they are.": "На экранах до 4K разницы не видно. Пейзажи, которые у вас уже есть, останутся как есть.",
     "Waiting for the one you picked…": "Ждёт выбранный вами…",
+    "Get the rest": "Скачать остальное",
 }

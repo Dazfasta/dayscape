@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.20.0")]
-[assembly: AssemblyFileVersion("0.1.20.0")]
+[assembly: AssemblyVersion("0.1.21.0")]
+[assembly: AssemblyFileVersion("0.1.21.0")]
 
 namespace Dayscape
 {
@@ -90,8 +90,10 @@ namespace Dayscape
         /// <summary>One of Dayscape's own landscapes with older pictures: new ones are waiting.</summary>
         public bool IsOld { get { return Category == "Dayscape Originals" && Edition < Gallery.Edition(Name); } }
         public int Edition = 1;
+        /// <summary>Only the first few pictures of a landscape: it is in use while the rest comes in.</summary>
+        public bool Starter;
         /// <summary>The name to show: a landscape that still has its older pictures says so.</summary>
-        public string Title { get { return IsOld ? Name + " (old)" : Name; } }
+        public string Title { get { return IsOld && !Starter ? Name + " (old)" : Name; } }
 
         /// <summary>Where the moon is in a landscape of ours: x, y, radius (parts of the width, height, width). Null = none here.</summary>
         public double[] Moon;
@@ -202,6 +204,7 @@ namespace Dayscape
                 if (t.Moon != null && d.ContainsKey("water")) t.Moon = t.Moon.Concat(((object[])d["water"]).SelectMany(q => ((object[])q).Take(3)).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture))).ToArray();     // … and its glints
                 if (d.ContainsKey("sun") && File.Exists(t.Mask)) { t.Shine = ((object[])d["sun"]).Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(); if (t.Shine.Length != 6) t.Shine = null; }
                 if (d.ContainsKey("edition")) t.Edition = Convert.ToInt32(d["edition"]);
+                t.Starter = d.ContainsKey("starter") && Convert.ToBoolean(d["starter"]);
                 if (d.ContainsKey("source")) t.Source = Convert.ToString(d["source"]);
                 if (d.ContainsKey("file") && d["file"] != null) t.FileName = Path.GetFileName(Convert.ToString(d["file"]));
                 if (t.Kind == "phases")
@@ -239,6 +242,28 @@ namespace Dayscape
             list.Add(new[] { noon[0], noon[1] != 180 ? 360 - noon[1] : 179, noon[2] });      // midday belongs to both halves
             fit = list; fitKey = key;
             return list;
+        }
+
+        /// <summary>The pictures a landscape starts with: the one for right now, and the rest of the day around it. In order.</summary>
+        public static List<int> Six(List<string> entries, DateTime now, double lat, double lon)
+        {
+            var t = new Theme { Kind = "light", Light = entries };
+            var ms = t.Moments(now.Date, lat, lon).Select(x => x.Value).ToList();
+            Func<int, double> val = i => N(entries[i].Substring(entries[i].IndexOf(':') + 1).TrimStart('n', 'a', 'p'));
+            var six = new List<int>();
+            foreach (var w in new[] { "n.5", "a0", "d-.5", "d0", "d.5", "p0" })
+            {
+                double x = N(w.Substring(1));
+                var kind = ms.Where(i => entries[i][0] == w[0]).OrderBy(i => Math.Abs(val(i) - x)).ToList();
+                if (kind.Count > 0) six.Add(kind[0]);
+            }
+            int at = t.Pick(now, lat, lon, 0, 0);
+            if (!six.Contains(at))                                   // in place of the nearest one of its kind: night stays night
+            {
+                var near = six.Where(i => entries[i][0] == entries[at][0]).OrderBy(i => Math.Abs(val(i) - val(at))).ToList();
+                if (near.Count > 0) six[six.IndexOf(near[0])] = at;
+            }
+            return six.Distinct().OrderBy(x => x).ToList();
         }
 
         static double N(string s) { return double.Parse(s, CultureInfo.InvariantCulture); }
@@ -303,6 +328,7 @@ namespace Dayscape
         public List<KeyValuePair<double, int>> KeyPictures(DateTime day0, double lat, double lon)
         {
             var ms = Moments(day0, lat, lon);
+            if (Starter) return ms;
             var days = ms.Where(x => Light[x.Value][0] == 'd').ToList();
             var list = new List<KeyValuePair<double, int>>();
             foreach (string w in new[] { "n1", "a-5", "a0", "p0", "p-4.5", "n0" }) list.AddRange(ms.Where(x => Light[x.Value] == w));
@@ -366,7 +392,7 @@ namespace Dayscape
             if (IsLight)
             {
                 var all = Enumerable.Range(0, Light.Count).ToList();
-                day = all.Where(i => Light[i].StartsWith("d1:")).OrderBy(i => Math.Abs(N(Light[i].Substring(3)))).First();
+                day = all.Where(i => Light[i].StartsWith(Starter ? "d" : "d1:")).OrderBy(i => Math.Abs(N(Light[i].Substring(3)))).First();
                 night = all.Where(i => Light[i][0] == 'n').OrderBy(i => Math.Abs(N(Light[i].Substring(1)) - .5)).First();
             }
             else if (Kind == "solar")
@@ -473,8 +499,9 @@ namespace Dayscape
         double Fade(int prev, int i, int cap)
         {
             if (Moon.Moved(Segs[prev].Pic / 1000, Segs[i].Pic / 1000) || theme.SunMoved(Segs[prev].Pic, Segs[i].Pic)) cap = Math.Min(cap, 3);
-            if (theme.IsLight && cap >= 3600) return Math.Min(Len(prev), Len(i));       // the light wanders all day: always on its way to the next
-            if (!theme.IsLight && cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
+            bool few = theme.Starter;                                 // its pictures are hours apart: no slow fades between them
+            if (theme.IsLight && !few && cap >= 3600) return Math.Min(Len(prev), Len(i));       // the light wanders all day: always on its way to the next
+            if ((!theme.IsLight || few) && cap > 3 && !theme.SameLight(Segs[prev].Pic, Segs[i].Pic)) cap = 3;
             return Math.Min(cap, Math.Min(Len(prev) / 2.0, Len(i) / 2.0));
         }
 
@@ -1396,18 +1423,20 @@ namespace Dayscape
         }
 
         /// <summary>Downloads the pictures (tells how far it is as it goes) and makes a theme of them.</summary>
-        public static Theme Get(Item it, Step progress, bool picked = true)
+        public static Theme Get(Item it, Step progress, bool picked = true, Action<Theme> ready = null)
         {
             // the window and the background never fetch the same one twice: whoever comes second shows how far the first one is
             while (!Monitor.TryEnter(it, 400)) { var f = it.Now; if (f != null) progress(f.Part, f.Got, f.Size, f.What); }
+            bool waiting = picked;
             if (picked) Interlocked.Increment(ref first);      // somebody waits for it: the ones that renew themselves pause
             try
             {
                 var all = Store.AllThemes();
                 var done = all.FirstOrDefault(x => x.Name == it.Name && x.Category == "Dayscape Originals" && !x.IsOld);
-                return done ?? Fetch(it, (p, got, size, what) => { it.Now = new At { Part = p, Got = got, Size = size, What = what }; progress(p, got, size, what); }, picked);
+                return done ?? Fetch(it, (p, got, size, what) => { it.Now = new At { Part = p, Got = got, Size = size, What = what }; progress(p, got, size, what); }, () => !waiting && Volatile.Read(ref first) > 0,
+                                     !picked || ready == null ? (Action<Theme>)null : t => { waiting = false; Interlocked.Decrement(ref first); ready(t); });      // it can be used: the rest lets others go first
             }
-            finally { if (picked) Interlocked.Decrement(ref first); it.Now = null; Monitor.Exit(it); }
+            finally { if (waiting) Interlocked.Decrement(ref first); it.Now = null; Monitor.Exit(it); }
         }
         /// <summary>part of it all, bytes here, bytes in all, what it is doing: connect, load, retry or unpack</summary>
         public delegate void Step(double part, long got, long size, string what);
@@ -1423,13 +1452,82 @@ namespace Dayscape
         }
 
         static int first;
-        static Theme Fetch(Item it, Step progress, bool picked)
+        /// <summary>A picture in it may just be open, in the window or in a virus scanner: tries for a few seconds.</summary>
+        static void Move(string from, string to)
+        {
+            for (int n = 0; ; n++) try { Directory.Move(from, to); return; } catch (IOException) { if (n > 30) throw; Thread.Sleep(200); } catch (UnauthorizedAccessException) { if (n > 30) throw; Thread.Sleep(200); }
+        }
+
+        /// <summary>Where everything lies in a zip: name -> from, to. Only the end of the file has to be here.</summary>
+        static Dictionary<string, long[]> Map(string zip)
+        {
+            var map = new Dictionary<string, long[]>();
+            using (var f = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var r = new BinaryReader(f))
+            {
+                int tail = (int)Math.Min(f.Length, 66000); f.Position = f.Length - tail; var b = r.ReadBytes(tail);
+                int e = tail - 22; while (e >= 0 && BitConverter.ToUInt32(b, e) != 0x06054b50) e--;
+                if (e < 0) throw new InvalidDataException();
+                int count = BitConverter.ToUInt16(b, e + 10); long dir = BitConverter.ToUInt32(b, e + 16);
+                f.Position = dir; var at = new List<KeyValuePair<long, string>>();
+                for (int i = 0; i < count; i++)
+                {
+                    var h = r.ReadBytes(46); if (h.Length < 46 || BitConverter.ToUInt32(h, 0) != 0x02014b50) throw new InvalidDataException();
+                    string name = Encoding.UTF8.GetString(r.ReadBytes(BitConverter.ToUInt16(h, 28)));
+                    r.ReadBytes(BitConverter.ToUInt16(h, 30) + BitConverter.ToUInt16(h, 32));
+                    at.Add(new KeyValuePair<long, string>(BitConverter.ToUInt32(h, 42), name));
+                }
+                at = at.OrderBy(x => x.Key).ToList();
+                for (int i = 0; i < at.Count; i++) map[at[i].Value] = new[] { at[i].Key, i + 1 < at.Count ? at[i + 1].Key : dir };
+            }
+            return map;
+        }
+
+        /// <summary>Makes a small theme of the first pictures while the rest of the zip is still on its way.</summary>
+        static void Start(Item it, string zip, Action<IEnumerable<long[]>> need, long size, Action<Theme> ready)
+        {
+            need(new[] { new[] { 0L, 1L }, new[] { size - (1 << 20), size } });      // what it is, and where everything lies in the zip
+            string tmp = Path.Combine(Store.Themes, ".get-" + Guid.NewGuid().ToString("N").Substring(0, 8)), home;
+            Dictionary<string, object> d; List<int> six; Dictionary<string, long[]> map;
+            var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            try
+            {
+                Directory.CreateDirectory(tmp);
+                map = Map(zip);
+                using (var f = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var z = new ZipArchive(f, ZipArchiveMode.Read))
+                {
+                    using (var r = new StreamReader(z.GetEntry("theme.json").Open(), Encoding.UTF8)) d = (Dictionary<string, object>)js.DeserializeObject(r.ReadToEnd());
+                    if (Convert.ToString(d["kind"]) != "light") return;
+                    var all = ((object[])d["entries"]).Select(x => Convert.ToString(x)).ToList();
+                    var c = Store.Load(); six = Theme.Six(all, DateTime.Now, Store.Num(c, "lat", 51.5), Store.Num(c, "lon", 0));
+                    var files = six.SelectMany((i, k) => new[] { new[] { "img-" + i + ".jpg", "img-" + k + ".jpg" }, new[] { "small-" + i + ".jpg", "small-" + k + ".jpg" } }).ToList();
+                    if (d.ContainsKey("sun")) files.Add(new[] { "sunmask.png", "sunmask.png" });
+                    need(files.Select(x => map[x[0]]).ToList());
+                    foreach (var x in files) z.GetEntry(x[0]).ExtractToFile(Path.Combine(tmp, x[1]));
+                    d["entries"] = six.Select(i => all[i]).ToArray(); d["count"] = six.Count; d["edition"] = 0; d["starter"] = true;
+                }
+                File.WriteAllText(Path.Combine(tmp, "theme.json"), js.Serialize(d), new UTF8Encoding(false));
+                if (Theme.Load(tmp) == null) return;
+                home = Store.Slug("dayscape-" + it.Own);
+                Move(tmp, home);
+            }
+            catch (InvalidDataException) { return; }                 // then all of it at once, as before
+            catch (KeyNotFoundException) { return; }
+            finally { Import.TryDelete(tmp); }
+            var mine = Theme.Load(home);
+            Import.MakeSmall(mine);
+            ready(mine);
+        }
+
+        static Theme Fetch(Item it, Step progress, Func<bool> hold, Action<Theme> ready)
         {
             Directory.CreateDirectory(Store.Themes);
             foreach (var old in Directory.GetFiles(Store.Themes, ".part-*"))      // half a download nobody came back to
                 try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-14)) File.Delete(old); } catch { }
             string zip = Path.Combine(Store.Themes, ".part-" + it.Own);
-            var get = new Puller(Rel + From(it.Name) + "theme-" + it.Own + ".zip", zip, (got, size, what) => progress(size > 0 ? 0.97 * got / size : 0, got, size, what)) { Hold = () => !picked && Volatile.Read(ref first) > 0 };
+            var get = new Puller(Rel + From(it.Name) + "theme-" + it.Own + ".zip", zip, (got, size, what) => progress(size > 0 ? 0.97 * got / size : 0, got, size, what)) { Hold = hold };
+            if (ready != null && !Store.AllThemes().Any(x => x.Name == it.Name && x.Category == "Dayscape Originals")) get.Lead = (need, size) => Start(it, zip, need, size, ready);
             long room = -1; try { room = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Store.Themes))).AvailableFreeSpace; } catch { }
             if (room >= 0 && room + Puller.SoFar(zip) < (2L * it.MB + 100) * 1000000) throw new InvalidDataException(T.R("There isn't enough space on the disk"));     // the zip and the pictures, for a moment both
             get.Run();
@@ -1451,14 +1549,14 @@ namespace Dayscape
                     }
                 }
                 catch (InvalidDataException) { Puller.Forget(zip); throw new InvalidDataException(T.R("The download was damaged. Try again")); }     // next time from the start
-                Puller.Forget(zip);
                 if (Theme.Load(tmp) == null) throw new InvalidDataException(T.R("Couldn't read the pictures"));
                 // an older copy gets its new pictures in the same folder, so it stays where it is used
                 var had = Store.AllThemes().FirstOrDefault(x => x.Name == it.Name && x.IsOld);
                 string home = had != null ? had.Dir : Store.Slug("dayscape-" + it.Own), away = tmp + "-old";
-                if (had != null) Directory.Move(home, away);
-                try { Directory.Move(tmp, home); }
+                if (had != null) Move(home, away);
+                try { Move(tmp, home); }
                 catch { if (had != null) Directory.Move(away, home); throw; }
+                Puller.Forget(zip);
                 Import.TryDelete(away);
                 var mine = Theme.Load(home);
                 Import.MakeSmall(mine);
@@ -1472,12 +1570,15 @@ namespace Dayscape
     /// <summary>Big downloads: several pieces at a time, carries on where it stopped (also after a restart), and never hangs in silence.</summary>
     class Puller
     {
-        const int Piece = 4 << 20, AtOnce = 5;
+        const int Piece = 1 << 20, AtOnce = 5;
         const int Quiet = 20000;                                   // ms without a single byte: that connection is dead, start a new one
         const int GiveUp = 180000;                                 // ms without anything at all: say so
         readonly string url, path; readonly Action<long, long, string> step;
         volatile string direct;                                    // where GitHub sent us: saves asking again for every piece
         long size, movedAt; string tag = ""; int[] got; bool[] taken; Exception err; volatile bool stop, trouble, held;
+        /// <summary>Called first, with a way to get just these bytes [from, to] into the file, and the size of it all.</summary>
+        public Action<Action<IEnumerable<long[]>>, long> Lead;
+        HashSet<int> only;                                         // what is wanted before the rest
         public Func<bool> Hold = () => false;                      // somebody waits for another download: let that one go first
         readonly object gate = new object(); FileStream file;
         readonly Stopwatch clock = Stopwatch.StartNew();
@@ -1546,26 +1647,40 @@ namespace Dayscape
             using (file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read, 1))
             {
                 if (file.Length != size) file.SetLength(size);
-                var team = Enumerable.Range(0, Math.Min(AtOnce, taken.Count(x => !x))).Select(_ => new Thread(Work) { IsBackground = true }).ToList();
                 try
                 {
-                    foreach (var t in team) t.Start();
-                    for (int k = 0; team.Any(t => t.IsAlive); k++)
-                    {
-                        Thread.Sleep(200);
-                        held = Hold();
-                        step(Here(), size, held ? "wait" : trouble && clock.ElapsedMilliseconds - Interlocked.Read(ref movedAt) > 3000 ? "retry" : "load");
-                        if (k % 5 == 4) Keep();
-                    }
+                    if (Lead != null) Lead(spans => { only = new HashSet<int>(spans.SelectMany(x => { int a = (int)(Math.Max(0, x[0]) / Piece), b = (int)((Math.Min(x[1], size) - 1) / Piece); return Enumerable.Range(a, b - a + 1); })); Go(); }, size);
+                    only = null;
+                    Go();
                 }
-                finally { stop = true; foreach (var t in team) if (t.IsAlive) t.Join(Quiet + 5000); Keep(); }
+                finally { Keep(); }
             }
-            if (err != null) throw err;
             step(size, size, "load");
         }
 
+        void Go()
+        {
+            var mine = only != null ? only.OrderBy(x => x).ToList() : Enumerable.Range(0, got.Length).ToList();
+            long all = mine.Sum(i => (long)Length(i));
+            var team = Enumerable.Range(0, Math.Min(AtOnce, mine.Count(i => !taken[i]))).Select(_ => new Thread(Work) { IsBackground = true }).ToList();
+            try
+            {
+                foreach (var t in team) t.Start();
+                for (int k = 0; team.Any(t => t.IsAlive); k++)
+                {
+                    Thread.Sleep(200);
+                    held = Hold();
+                    step(mine.Sum(i => (long)got[i]), all, held ? "wait" : trouble && clock.ElapsedMilliseconds - Interlocked.Read(ref movedAt) > 3000 ? "retry" : "load");
+                    if (k % 5 == 4) Keep();
+                }
+            }
+            catch { stop = true; throw; }
+            finally { foreach (var t in team) if (t.IsAlive) t.Join(Quiet + 5000); }
+            if (err != null) throw err;
+        }
+
+        bool Free(int i) { return !taken[i] && (only == null || only.Contains(i)); }
         int Length(int i) { return (int)Math.Min(Piece, size - (long)i * Piece); }
-        long Here() { long n = 0; foreach (var x in got) n += x; return n; }
 
         /// <summary>What is here so far: written next to the file, so a restart carries on from it.</summary>
         void Keep()
@@ -1586,9 +1701,9 @@ namespace Dayscape
             a = b = 0;
             for (int i = 0; i < taken.Length;)
             {
-                if (taken[i]) { i++; continue; }
+                if (!Free(i)) { i++; continue; }
                 int j = i + 1;
-                while (j < taken.Length && !taken[j] && got[j] == 0) j++;
+                while (j < taken.Length && Free(j) && got[j] == 0) j++;
                 if (j - i > b - a) { a = i; b = j; }
                 i = j;
             }
@@ -2165,8 +2280,9 @@ namespace Dayscape
             renewing = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                try { Gallery.Get(it, (p, got, size, what) => { }, false); } catch { }      // the old pictures stay, tried again next time
-                ui.Post(__ => { renewing = false; shownKey = null; if (On) Refresh(); Trim(); Renew(); }, null);
+                Theme t = null;
+                try { t = Gallery.Get(it, (p, got, size, what) => { }, false); } catch { }      // the old pictures stay, tried again next time
+                ui.Post(__ => { if (t != null && old.Starter) Renumber(t.Id, old.Light, t.Light); renewing = false; shownKey = null; if (On) Refresh(); Trim(); Renew(); }, null);
             });
         }
 
@@ -2624,6 +2740,30 @@ namespace Dayscape
             Own()[id] = Convert.ToString(v).Split('|')[0];
             Store.Save(C); shownKey = null; Refresh();
         }
+
+        /// <summary>A landscape got more pictures, so they have new numbers: what was stopped at one stays at the same light.</summary>
+        public void Renumber(string themeId, List<string> was, List<string> now)
+        {
+            Func<string, string> move = how =>
+            {
+                if (!how.StartsWith("pic:")) return how;
+                var part = how.Substring(4).Split('@'); long n;
+                if (!long.TryParse(part[0], out n)) return "dynamic";
+                int i = (int)(n % 1000), k = i < was.Count ? now.IndexOf(was[i]) : -1;
+                return k < 0 ? "dynamic" : "pic:" + (n - i + k) + (part.Length > 1 ? "@" + part[1] : "");
+            };
+            var cur = CurrentTheme();
+            if (cur != null && cur.Id == themeId) C["mode"] = move(Store.Str(C, "mode", "dynamic"));
+            var own = Own();
+            foreach (var x in own.ToList())
+            {
+                var part = Convert.ToString(x.Value).Split('|');
+                if (part[0] == themeId && part.Length > 1) { string how = move(part[1]); own[x.Key] = how == "dynamic" ? themeId : themeId + "|" + how; }
+            }
+            Store.Save(C); shownKey = null;
+        }
+        /// <summary>New pictures came in without the window: on the screen with them.</summary>
+        public void Renewed() { shownKey = null; if (On) Refresh(); Trim(); Renew(); }
 
         /// <summary>A theme is about to be removed: no screen may keep pointing at it.</summary>
         public void Forget(string themeId)
@@ -3423,7 +3563,15 @@ namespace Dayscape
                     using (var fi = Fluent.Icons(9.5f)) TextRenderer.DrawText(g, Fluent.Check, fi, Rectangle.Round(new RectangleF(c.X + 1, c.Y + 1, c.Width, c.Height)), Fluent.AccentText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
             }
-            if (Coming >= 0)                       // the picture lights up from left to right until it is all there
+            if (Coming >= 0 && Theme != null && Theme.Starter)      // in use already and the rest is on its way: only a line at the bottom
+                using (var small = Fluent.Strong(9f))
+                {
+                    var tf = TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+                    var low = new Rectangle(r.X + 6, r.Y, r.Width - 12, r.Height - 7);
+                    TextRenderer.DrawText(g, Doing, small, new Rectangle(low.X + 1, low.Y + 1, low.Width, low.Height), Color.Black, tf);
+                    TextRenderer.DrawText(g, Doing, small, low, Color.White, tf);
+                }
+            else if (Coming >= 0)                  // the picture lights up from left to right until it is all there
             {
                 float x = r.X + r.Width * Coming / 100f;
                 using (var path = Fluent.Round(r, 5))
@@ -3451,7 +3599,7 @@ namespace Dayscape
                 using (var f = Fluent.UI(9f))
                 using (var fi = Fluent.Icons(9f))
                 {
-                    string txt = T.R("New pictures");
+                    string txt = T.R(Theme != null && Theme.Starter ? "Get the rest" : "New pictures");
                     int tw = TextRenderer.MeasureText(g, txt, f, Size.Empty, TextFormatFlags.NoPadding).Width;
                     Pill = new Rectangle(r.X + (r.Width - tw - 44) / 2, r.Y + (r.Height - 28) / 2, tw + 44, 28);
                     Fluent.Fill(g, Pill, 14, Color.FromArgb(190, 0, 0, 0), Color.FromArgb(60, 255, 255, 255));
@@ -3790,7 +3938,7 @@ namespace Dayscape
                 FMenu.Style(cm);
                 card.ContextMenuStrip = cm;
                 tip.SetToolTip(card, T.R("Click to preview, double-click to use")
-                               + (card.Fresh != null ? "\n" + T.R("New pictures") + " (" + card.Fresh.MB + " MB): " + T.R("the light now moves in small steps, like the real sun") : ""));
+                               + (card.Fresh != null ? "\n" + (t.Starter ? T.R("Get the rest") + " (" + card.Fresh.MB + " MB)" : T.R("New pictures") + " (" + card.Fresh.MB + " MB): " + T.R("the light now moves in small steps, like the real sun")) : ""));
                 Put(t.Group, card);
             }
             foreach (var it in Gallery.All)
@@ -4154,16 +4302,27 @@ namespace Dayscape
             if (picked) wanted = it.Name;
             if (coming.ContainsKey(it.Name)) return;
             coming[it.Name] = 0; doing[it.Name] = T.R("Connecting…"); ShowComing(it.Name);
+            var few = Store.AllThemes().FirstOrDefault(x => x.Name == it.Name && x.Starter);
+            var was = few == null ? null : few.Light;                  // the pictures it started with
+            Action<Theme> here = t =>
+            {
+                string show = wanted == it.Name || selected == null ? t.Id : selected.Id;       // picked something else since? stay there
+                ClearSmalls(); stripKey = null;
+                FillCards(); Select(Store.AllThemes().FirstOrDefault(x => x.Id == show) ?? t);
+                Sync();
+            };
             var ui = SynchronizationContext.Current;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Theme t = null; Exception err = null; string last = null;
-                try { t = Gallery.Get(it, (f, got, size, what) => { int pc = (int)(f * 100); string words = Gallery.Words(got, size, what); if (pc + words != last) { last = pc + words; ui.Post(__ => { if (!IsDisposed && coming.ContainsKey(it.Name)) { coming[it.Name] = pc; doing[it.Name] = words; ShowComing(it.Name); } }, null); } }, picked); }
+                try { t = Gallery.Get(it, (f, got, size, what) => { int pc = (int)(f * 100); string words = Gallery.Words(got, size, what); if (pc + words != last) { last = pc + words; ui.Post(__ => { if (!IsDisposed && coming.ContainsKey(it.Name)) { coming[it.Name] = pc; doing[it.Name] = words; ShowComing(it.Name); } }, null); } }, picked,
+                                         first => { was = first.Light; ui.Post(__ => { if (!IsDisposed) here(first); }, null); }); }
                 catch (Exception ex) { err = ex; }
                 ui.Post(__ =>
                 {
                     Engine.Trim();
-                    if (IsDisposed) return;
+                    if (err == null && was != null) en.Renumber(t.Id, was, t.Light);
+                    if (IsDisposed) { if (err == null) en.Renewed(); return; }
                     coming.Remove(it.Name); doing.Remove(it.Name);
                     if (err != null)
                     {
@@ -4176,13 +4335,10 @@ namespace Dayscape
                     if (en.Own().Values.Any(v => Convert.ToString(v).Split('|')[0] == t.Id)) en.Refresh();
                     if (cur != null && cur.Id == t.Id)        // new pictures for the theme in use
                     {
-                        if (Store.Str(en.C, "mode", "dynamic").StartsWith("pic:")) { en.C["mode"] = "dynamic"; Store.Save(en.C); }      // the numbers are new
+                        if (was == null && Store.Str(en.C, "mode", "dynamic").StartsWith("pic:")) { en.C["mode"] = "dynamic"; Store.Save(en.C); }      // the numbers are new
                         en.Refresh();
                     }
-                    string show = wanted == it.Name || selected == null ? t.Id : selected.Id;       // picked something else since? stay there
-                    ClearSmalls(); stripKey = null;
-                    FillCards(); Select(Store.AllThemes().FirstOrDefault(x => x.Id == show) ?? t);
-                    Sync();
+                    here(t);
                     en.Renew();
                 }, null);
             });

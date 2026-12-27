@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.21
+
+- **A new landscape is on your screen within seconds.** The first six 8K pictures come first (about 36 MB instead of the whole download): the one for right now, and the rest of the day around it
+- The other pictures come in the background and take over by themselves, also if you close the window. The card shows how far it is
+- A picture you stopped at stays the same when the rest is here
+
 ## 0.1.20
 
 - **Downloads no longer look stuck at 0 %.** The card says what is happening: connecting, how many MB are here, or that the connection is gone

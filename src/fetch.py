@@ -2,7 +2,7 @@
 """Big downloads: several pieces at a time, carries on where it stopped (also after a restart), and never hangs in silence."""
 import errno, json, os, threading, time, urllib.error, urllib.request
 
-PIECE = 4 << 20          # bytes in one piece
+PIECE = 1 << 20          # bytes in one piece
 AT_ONCE = 5              # pieces at a time
 QUIET = 20               # seconds without a single byte: that connection is dead, start a new one
 GIVE_UP = 180            # seconds without anything at all, from anyone: say so
@@ -32,7 +32,8 @@ def forget(path):
 
 
 class Fetch:
-    def __init__(self, url, path, agent, step=None, hold=None):
+    def __init__(self, url, path, agent, step=None, hold=None, lead=None):
+        self.lead, self.only = lead, None         # what is wanted before the rest, see need()
         self.url, self.path, self.agent, self.step = url, path, agent, step or (lambda *_a: None)
         self.hold, self.held = hold or (lambda: False), False      # somebody waits for another download: let that one go first
         self.lock, self.stop, self.err = threading.Lock(), threading.Event(), None
@@ -96,28 +97,48 @@ class Fetch:
                 f.truncate(size)
         self.f = os.open(self.path, os.O_WRONLY)
         self.taken = [self.got[i] == self.length(i) for i in range(count)]
-        team = [threading.Thread(target=self.work, daemon=True) for _ in range(min(AT_ONCE, self.taken.count(False)))]
+        try:
+            if self.lead:
+                self.lead(self.need, size)
+                self.only = None
+            self.go()
+        finally:
+            self.keep()
+            os.close(self.f)
+        self.step(size, size, "load")
+
+    def need(self, spans):
+        """Fetches these stretches [(from, to)] before anything else, and comes back when they are here."""
+        self.only = {i for a, b in spans for i in range(max(0, a) // PIECE, (min(b, self.size) - 1) // PIECE + 1)}
+        self.go()
+
+    def go(self):
+        mine = sorted(self.only) if self.only is not None else range(len(self.got))
+        size = sum(self.length(i) for i in mine)
+        team = [threading.Thread(target=self.work, daemon=True) for _ in range(min(AT_ONCE, sum(not self.taken[i] for i in mine)))]
         try:
             for t in team:
                 t.start()
-            kept = 0
+            kept = time.monotonic()
             while any(t.is_alive() for t in team):
                 time.sleep(0.2)
                 self.held = self.hold()
-                self.step(sum(self.got), size, "wait" if self.held else "retry" if self.trouble and time.monotonic() - self.moved > 3 else "load")
+                self.step(sum(self.got[i] for i in mine), size, "wait" if self.held else "retry" if self.trouble and time.monotonic() - self.moved > 3 else "load")
                 if time.monotonic() - kept > 1:
                     kept = time.monotonic()
                     self.keep()
-        finally:
+        except BaseException:
             self.stop.set()
+            raise
+        finally:
             for t in team:
                 if t.ident:
                     t.join(QUIET + 5)
-            self.keep()
-            os.close(self.f)
         if self.err:
             raise self.err
-        self.step(size, size, "load")
+
+    def free(self, i):
+        return not self.taken[i] and (self.only is None or i in self.only)
 
     def length(self, i):
         return min(PIECE, self.size - i * PIECE)
@@ -136,11 +157,11 @@ class Fetch:
         """The longest stretch nobody is fetching: from its start, or from its middle if somebody is on their way into it."""
         best, i, n = None, 0, len(self.taken)
         while i < n:
-            if self.taken[i]:
+            if not self.free(i):
                 i += 1
                 continue
             j = i + 1
-            while j < n and not self.taken[j] and not self.got[j]:
+            while j < n and self.free(j) and not self.got[j]:
                 j += 1
             if not best or j - i > best[1] - best[0]:
                 best = (i, j)
@@ -222,6 +243,7 @@ class Fetch:
                 self.step(0, 0, "retry")
 
 
-def fetch(url, path, agent, step=None, hold=None):
-    """step(bytes here, bytes in all, "connect" | "load" | "retry" | "wait"); hold() = pause for now?"""
-    Fetch(url, path, agent, step, hold).run()
+def fetch(url, path, agent, step=None, hold=None, lead=None):
+    """step(bytes here, bytes in all, "connect" | "load" | "retry" | "wait"); hold() = pause for now?
+    lead(need, size): called first; need([(from, to)]) fetches just those bytes into the file."""
+    Fetch(url, path, agent, step, hold, lead).run()

@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.20"
+VERSION = "0.1.21"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -773,7 +773,7 @@ def day_night(t):
     if t["kind"] == "own":
         return 0, 0
     if t["kind"] == "light":
-        return (min((i for i, p in enumerate(e) if p[:3] == "d1:"), key=lambda i: abs(float(e[i][3:]))),
+        return (min((i for i, p in enumerate(e) if p[:3] == "d1:" or t.get("starter") and p[0] == "d"), key=lambda i: abs(float(e[i][3:]))),
                 min((i for i, p in enumerate(e) if p[0] == "n"), key=lambda i: abs(float(e[i][1:]) - .5)))
     if t["kind"] == "solar":
         return max(e, key=lambda x: x[0])[2], min(e, key=lambda x: x[0])[2]
@@ -837,7 +837,7 @@ def _first_waits():
         return True
 
 
-def _from_dayscape(name, progress, picked):
+def _from_dayscape(name, progress, picked, ready):
     """One download of a landscape at a time: the window and the daily run never fetch the same one twice.
     Whoever comes second shows how far the first one is."""
     import fcntl
@@ -855,13 +855,20 @@ def _from_dayscape(name, progress, picked):
         if now and not is_old(now):                          # came while we waited
             return os.path.basename(now["dir"])
         if not picked:
-            return _fetch_dayscape(name, progress, _first_waits)
+            return _fetch_dayscape(name, progress, _first_waits, None)
         with open(os.path.join(THEMES, ".first"), "w") as first:
             try:
                 fcntl.flock(first, fcntl.LOCK_SH | fcntl.LOCK_NB)      # several can be waited for at once
             except OSError:
                 pass
-            return _fetch_dayscape(name, progress, None)
+
+            def started(tid):                                       # it can be used: the rest lets others go first
+                fcntl.flock(first, fcntl.LOCK_UN)
+                started.done = True
+                if ready:
+                    ready(tid)
+            started.done = False
+            return _fetch_dayscape(name, progress, lambda: started.done and _first_waits(), started)
 
 
 def renew_old():
@@ -882,7 +889,77 @@ def renew_old():
     return n
 
 
-def _fetch_dayscape(name, progress, hold):
+STARTER = 6      # pictures that come first, so that a landscape can be used within seconds
+
+
+def _six(entries, loc, when):
+    """The pictures a landscape starts with: the one for right now, and the rest of the day around it. In order."""
+    day0 = when.replace(hour=0, minute=0, second=0, microsecond=0)
+    ms = [i for _t, i in moments(tuple(entries), day0, loc["lat"], loc["lon"])]
+
+    def near(kind, x):
+        return min((i for i in ms if entries[i][0] == kind), key=lambda i: abs(float(entries[i].split(":")[-1].lstrip("nap")) - x), default=None)
+    out = [near("n", .5), near("a", 0), near("d", -.5), near("d", 0), near("d", .5), near("p", 0)]
+    now = _pick_light({"entries": entries}, when, loc)
+    if now not in out:                                           # in place of the nearest one of its kind: night stays night
+        val = lambda i: float(entries[i].split(":")[-1].lstrip("nap"))
+        k = min((k for k, i in enumerate(out) if i is not None and entries[i][0] == entries[now][0]), key=lambda k: abs(val(out[k]) - val(now)), default=None)
+        if k is not None:
+            out[k] = now
+    return sorted({i for i in out if i is not None})
+
+
+def _start_with(name, part, ready):
+    """Makes a small theme of the first pictures while the rest of the zip is still on its way."""
+    def lead(need, size):
+        import zipfile
+        need([(0, 1), (size - (1 << 20), size)])                 # what it is, and where everything lies in the zip
+        tmp = tempfile.mkdtemp(prefix=".get-", dir=THEMES)
+        try:
+            with zipfile.ZipFile(part) as f:
+                at = sorted([x.header_offset for x in f.infolist()] + [f.start_dir])
+                meta = json.loads(f.read("theme.json"))
+                if meta["kind"] != "light":
+                    return
+                six = _six(meta["entries"], load()["location"], sun.now())
+                files = [(f"img-{i}.jpg", image({"dir": tmp}, k)) for k, i in enumerate(six)]
+                files += [(f"small-{i}.jpg", image({"dir": tmp}, k, True)) for k, i in enumerate(six)]
+                if "sun" in meta:
+                    files.append(("sunmask.png", os.path.join(tmp, "sunmask.png")))
+                spans = [f.getinfo(n).header_offset for n, _to in files]
+                need([(a, at[bisect.bisect(at, a)]) for a in spans])
+                for n, to in files:
+                    with f.open(n) as r, open(to, "wb") as w:
+                        shutil.copyfileobj(r, w, 1 << 20)
+            _finish(tmp, name, meta["kind"], [meta["entries"][i] for i in six], len(six), "originals",
+                    more={**{k: meta[k] for k in ("moon", "water", "arc", "sun") if k in meta}, "edition": 0, "starter": True})
+            dest = os.path.join(THEMES, "dayscape-" + ORIGINALS[name][1])
+            if os.path.exists(dest):
+                dest = os.path.join(THEMES, _slug(os.path.basename(dest)))
+            os.replace(tmp, dest)
+        except (zipfile.BadZipFile, KeyError, ValueError, zlib.error):      # then all of it at once, as before
+            return
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        ready(os.path.basename(dest))
+    return lead
+
+
+def relock(c, tid, was, now):
+    """A landscape got more pictures, so they have new numbers: a screen that was stopped at one stays at the same light.
+    was, now = the entries before and after. Those that are gone follow the sun again."""
+    out = {}
+    for k, v in (c.get("locks") or {}).items():
+        if v[0] == tid:
+            i = v[1] % MOON
+            if i >= len(was) or was[i] not in now:
+                continue
+            v = [tid, v[1] - i + now.index(was[i]), *v[2:]]
+        out[k] = v
+    c["locks"] = out
+
+
+def _fetch_dayscape(name, progress, hold, ready):
     """One of Dayscape's own landscapes: a zip with 8K pictures and the moments they belong to.
     Also how an older copy gets its new pictures: the same folder, swapped in one go."""
     import fetch, zipfile
@@ -899,7 +976,8 @@ def _fetch_dayscape(name, progress, hold):
     here = (fetch.so_far(z) or (0, 0))[0]
     if shutil.disk_usage(THEMES).free < (2 * mb + 100) * 1e6 - here:         # the zip and the pictures, for a moment both
         raise ValueError(_("There isn't enough space on the disk"))
-    fetch.fetch(f"{ORIGINALS_URL}{edition(name)[1]}/theme-{key}.zip", z, f"Dayscape/{VERSION}", functools.partial(_tell, progress), hold)
+    fetch.fetch(f"{ORIGINALS_URL}{edition(name)[1]}/theme-{key}.zip", z, f"Dayscape/{VERSION}", functools.partial(_tell, progress), hold,
+                None if original_dir(name) or not ready else _start_with(name, z, ready))
     tmp = tempfile.mkdtemp(prefix=".get-", dir=THEMES)          # same disk, so the move at the end is instant
     try:
         pics = os.path.join(tmp, "theme")
@@ -924,14 +1002,15 @@ def _fetch_dayscape(name, progress, hold):
         old = original_dir(name)
         if old:
             dest = old
+            before = theme(os.path.basename(old))
             os.replace(old, os.path.join(tmp, "old"))
         elif os.path.exists(dest):
             dest = os.path.join(THEMES, _slug("dayscape-" + key))
         os.replace(pics, dest)
         tid = os.path.basename(dest)
-        if old:                                                  # a picture you had locked has a new number: let it follow the sun
+        if old:                                                  # the pictures have new numbers
             c = load()
-            c["locks"] = {k: v for k, v in (c.get("locks") or {}).items() if v[0] != tid}
+            relock(c, tid, before["entries"] if before.get("starter") else [], meta["entries"])
             save(c)
         return tid
     except (zipfile.BadZipFile, KeyError, zlib.error):           # damaged on the way: next time from the start
@@ -953,14 +1032,15 @@ def is_old(t):
 
 def title(t):
     """The name to show: a landscape that still has its older pictures says so."""
-    return t["name"] + (" (old)" if is_old(t) else "")
+    return t["name"] + (" (old)" if is_old(t) and not t.get("starter") else "")
 
 
-def gallery_get(name, progress=None, picked=True):
+def gallery_get(name, progress=None, picked=True, ready=None):
     """Download one of the landscapes in the list and add it.
     progress(part of it all, bytes here, bytes in all, "connect" | "load" | "retry" | "wait" | "unpack")
-    picked = somebody clicked it: goes before the ones that renew themselves."""
-    return _from_dayscape(name, progress, picked)
+    picked = somebody clicked it: goes before the ones that renew themselves.
+    ready(theme id): the first few pictures are here and it can be used; the rest comes after."""
+    return _from_dayscape(name, progress, picked, ready)
 
 
 def import_any(path):
@@ -1102,6 +1182,8 @@ def _pick_light(t, when, loc):
 def key_pictures(t, day0, loc, n=9):
     """A light theme has too many pictures to line up: these few tell the whole day. -> [(second it's on, picture)]"""
     ms = moments(tuple(t["entries"]), day0, loc["lat"], loc["lon"])
+    if t.get("starter"):
+        return ms
     e = t["entries"]
     want = ["n1", "a-5", "a0", -0.6, 0.0, 0.5, "p0", "p-4.5", "n0"][:n]
     out = []
@@ -1117,7 +1199,8 @@ def key_pictures(t, day0, loc, n=9):
 
 @functools.lru_cache(maxsize=64)
 def _is_light(tid, _stamp):
-    return (theme(tid) or {}).get("kind") == "light"
+    t = theme(tid) or {}
+    return t.get("kind") == "light" and not t.get("starter")      # its few pictures are hours apart: no slow fades between them
 
 
 def is_light(tid):
@@ -2083,6 +2166,12 @@ if __name__ == "__main__":
     import sys
     if "--uninstall" in sys.argv:
         sys.exit(0 if uninstall() else 1)
+    if "--rest" in sys.argv:                     # the window was closed while a landscape was coming in
+        if renew_old():
+            c = load()
+            if c.get("active") and c.get("theme"):
+                apply(c)
+        sys.exit(0)
     if "--update" in sys.argv:
         wait_for_game()
         c = load()

@@ -251,4 +251,5 @@ T = {
     "no answer from the internet. Click it again to carry on where it stopped": "no hay respuesta de internet. Haz clic otra vez para seguir donde se quedó",
     "On screens up to 4K both look the same. Landscapes you already have stay as they are.": "En pantallas de hasta 4K se ven igual. Los paisajes que ya tienes se quedan como están.",
     "Waiting for the one you picked…": "Esperando a la que elegiste…",
+    "Get the rest": "Obtener el resto",
 }

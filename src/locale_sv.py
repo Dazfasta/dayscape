@@ -276,4 +276,5 @@ T = {
     "no answer from the internet. Click it again to carry on where it stopped": "inget svar från internet. Klicka igen så fortsätter det där det stannade",
     "On screens up to 4K both look the same. Landscapes you already have stay as they are.": "På skärmar upp till 4K ser båda likadana ut. Landskap du redan har blir kvar som de är.",
     "Waiting for the one you picked…": "Väntar på den du valde…",
+    "Get the rest": "Hämta resten",
 }
