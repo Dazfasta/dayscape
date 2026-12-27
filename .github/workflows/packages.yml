@@ -62,7 +62,7 @@ jobs:
         run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" windows/Dayscape.exe --clobber
   macos:
     # Dayscape.app for both Intel and Apple silicon
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
