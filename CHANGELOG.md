@@ -4,7 +4,7 @@
 
 - **Windows: the window looks right when Windows enlarges things (125 %, 150 %, 175 % …).** The text grew but nothing around it did, so symbols were cut off and lines sat on top of each other. Now everything grows together, in every window
 - Windows: a bigger preview on small screens
-- Settings are behind a gear at the top right again. The tabs on Linux and the side panel on Windows are gone, so the wallpapers get all of the window
+- Windows: settings are behind a gear at the top right again. The side panel is gone, so the wallpapers get all of the window
 
 ## 0.1.21
 

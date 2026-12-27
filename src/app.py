@@ -443,33 +443,28 @@ class Window(Adw.ApplicationWindow):
 
         hb = Adw.HeaderBar()
         self.wtitle = Adw.WindowTitle(title="Dayscape")
-        hb.set_title_widget(self.wtitle)
-        d = None
+        self.switcher = Adw.ViewSwitcher(policy=Adw.ViewSwitcherPolicy.WIDE)
+        top = Gtk.Box(spacing=6)
+        top.append(self.switcher)
         if updater.DONATE_URL:
             heart = Gtk.Box(spacing=6)
             heart.append(Gtk.Image(icon_name="emote-love-symbolic"))
             heart.append(Gtk.Label(label=_("Donate")))
             d = Gtk.Button(child=heart, css_classes=["flat", "ds-donate"], valign=Gtk.Align.CENTER, action_name="win.donate",
                            tooltip_text=_("Dayscape is free – a small gift keeps it going"))
+            top.append(d)
+        hb.set_title_widget(top)
         add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a wallpaper file or your own photos"))
         m = Gio.Menu()
         m.append(_("Wallpaper file (.heic, .ddw)…"), "win.add-file")
         m.append(_("Your own photos…"), "win.add-photos")
         m.append(_("One photo, made dynamic…"), "win.add-one")
         add.set_menu_model(m)
-        self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Wallpapers"), visible=False)
-        self.back.connect("clicked", lambda *_a: self.gear.set_active(False))
-        hb.pack_start(self.back)
         hb.pack_start(add)
-        if d:
-            hb.pack_start(d)
         menu = Gio.Menu()
         menu.append(_("Feedback"), "win.report")
         menu.append(_("About Dayscape"), "win.about")
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Tell us what you think, or read about Dayscape")))
-        self.gear = Gtk.ToggleButton(icon_name="emblem-system-symbolic", tooltip_text=_("Settings") + "\n" + _("Your city, the moon, transitions, lock screen, language and more"))
-        self.gear.connect("toggled", self.on_gear)
-        hb.pack_end(self.gear)
         self.use = Gtk.Button(label=_("Use as wallpaper"), css_classes=["suggested-action"],
                               tooltip_text=_("Make this your wallpaper. It keeps following the sun, even after a restart."))
         self.use.connect("clicked", lambda *_a: self.activate_dayscape())
@@ -500,6 +495,12 @@ class Window(Adw.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         tv.set_content(self.stack)
         self.stack.add_named(self.build_main(), "main")
+        self.switcher.set_stack(self.view)
+        tabs, tips = self.switcher.get_first_child(), [_("Your landscapes, and how your day looks"), _("Your city, the moon, transitions, lock screen, language and more")]
+        for tip in tips:
+            if tabs:
+                tabs.set_tooltip_text(tip)
+                tabs = tabs.get_next_sibling()
         self.stack.add_named(self.build_empty(), "empty")
 
         self.refresh_all()
@@ -731,17 +732,13 @@ class Window(Adw.ApplicationWindow):
         settings_page = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=760, child=sbox),
                                            hscrollbar_policy=Gtk.PolicyType.NEVER)
 
-        self.view = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.view.add_named(themes_page, "themes")
-        self.view.add_named(settings_page, "settings")
-        return self.view
-
-    def on_gear(self, b):
-        """The gear opens the settings, and closes them again."""
-        on = b.get_active()
-        self.view.set_visible_child_name("settings" if on else "themes")
-        self.wtitle.set_title(_("Settings") if on else "Dayscape")
-        self.back.set_visible(on)
+        view = Adw.ViewStack()
+        view.add_titled_with_icon(themes_page, "themes", _("Wallpapers"), "image-x-generic-symbolic")
+        view.add_titled_with_icon(settings_page, "settings", _("Settings"), "emblem-system-symbolic")
+        self.view = view
+        if hasattr(self, "switcher"):
+            self.switcher.set_stack(view)
+        return view
 
     def on_uninstall(self):
         d = Adw.AlertDialog(heading=_("Uninstall Dayscape…").rstrip("…") + "?",
@@ -791,15 +788,14 @@ class Window(Adw.ApplicationWindow):
             self.empty.set_description(_("Dynamic wallpapers change with the sun – bright at noon, warm at sunset, "
                                          "dark at night. Bring one from a Mac, a theme file, or your own photos."))
             self.stack.set_visible_child_name("empty")
-            self.gear.set_active(False)
-            self.gear.set_visible(False)
+            self.switcher.set_visible(False)
             self.use.set_visible(False)
             return
         if ts and not core.theme(self.c.get("theme") or ""):
             self.c["theme"] = ts[0]["id"]
             core.save(self.c)
         self.stack.set_visible_child_name("main")
-        self.gear.set_visible(True)
+        self.switcher.set_visible(True)
         self.fill_cards(ts)
         self.refresh_state()
 
