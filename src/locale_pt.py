@@ -242,4 +242,13 @@ T = {
     "Removes Dayscape, its themes and settings, and gives you your old wallpaper back": "Remove o Dayscape, seus temas e ajustes, e devolve seu papel de parede antigo",
     "Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched.": "O Dayscape desaparece com todos os temas e ajustes, e seu papel de parede antigo volta. Suas próprias fotos não são alteradas.",
     "Couldn't remove Dayscape. Nothing was changed.": "Não foi possível remover o Dayscape. Nada foi alterado.",
+    "There isn't enough space on the disk": "Não há espaço suficiente no disco",
+    "The download was damaged. Try again": "O download estava danificado. Tente de novo",
+    "No connection, trying again…": "Sem conexão, tentando de novo…",
+    "Unpacking…": "Descompactando…",
+    "Connecting…": "Conectando…",
+    "{} of {} MB": "{} de {} MB",
+    "no answer from the internet. Click it again to carry on where it stopped": "sem resposta da internet. Clique de novo para continuar de onde parou",
+    "On screens up to 4K both look the same. Landscapes you already have stay as they are.": "Em telas de até 4K os dois ficam iguais. As paisagens que você já tem continuam como estão.",
+    "Waiting for the one you picked…": "Esperando a que você escolheu…",
 }

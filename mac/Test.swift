@@ -2,6 +2,26 @@
 #if TEST
 import SwiftUI
 import AppKit
+/// Fetches a landscape for real: stopped on the way, carried on, made to wait, and then all of it.  --pull (with DAYSCAPE_HOME elsewhere)
+func pullproof() {
+    setlinebuf(stdout)
+    let l = Landscape.all.first { $0.key == "everbay" }!, part = Store.themes.appendingPathComponent(".part-" + l.key), begun = Date()
+    func check(_ ok: Bool, _ what: String) { print(ok ? "OK  " : "FEL ", what, String(format: "%.1f s", Date().timeIntervalSince(begun))); if !ok { exit(1) } }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 600) { print("FEL  too slow"); exit(1) }
+    var one: Fetch?, two: Fetch?, stopping = false
+    one = Fetch(l, progress: { p, _ in DispatchQueue.main.async { if p > 0.2, !stopping { stopping = true; one?.cancel() } } }, done: { e in
+        let had = Puller.soFar(part); check(e == "" && had > 50_000_000, "stopped with \(had / 1_000_000) MB kept")
+        let again = Date(); var first = -1.0, waited = false
+        two = Fetch(l, hold: { let t = Date().timeIntervalSince(again); return t > 1.5 && t < 5 }, progress: { p, words in DispatchQueue.main.async {
+            if p > 0, first < 0 { first = p }; if words == T.r("Waiting for the one you picked…") { waited = true } } }, done: { e in
+            check(e == nil, "all of it here \(e ?? "")"); check(first > 0.15, "carried on from \(Int(first * 100)) %")
+            print(waited ? "OK   waited for the other one" : "--   was done before it had to wait")
+            let t = Theme.load(Store.themes.appendingPathComponent(l.id)); check(t?.entries.count == 95 && t?.edition == Landscape.edition(l.name), "95 pictures")
+            check(!FileManager.default.fileExists(atPath: part.path), "nothing left behind"); _ = two; exit(0)
+        })
+    })
+    RunLoop.main.run()
+}
 func memory() -> Int { var i = task_vm_info_data_t(); var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4)
     _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint) / 1_000_000 }
 func selftest() {
@@ -10,7 +30,7 @@ func selftest() {
     let big = CommandLine.arguments.contains("small") ? NSSize(width: 560, height: 700) : NSSize(width: 820, height: 860)
     let shots: [(String, (Model) -> Void)] = [
         ("tom", { $0.themes = [] }),
-        ("laddar", { $0.themes = []; $0.getting = ["dayscape-fjord": 0.42, "dayscape-fuji": 0.1] }),
+        ("laddar", { $0.themes = []; $0.getting = ["dayscape-fjord": 0.42, "dayscape-fuji": 0.1]; $0.doing = ["dayscape-fjord": "183 of 435 MB", "dayscape-fuji": "No connection, trying again…"] }),
         ("val", { m in m.preview = m.themes.first?.id; m.config.theme = m.preview; m.config.on = true; m.at = 14.6 * 3600 }),
         ("skarmar", { m in let k = { (n: String, x: Double, y: Double, w: Double, h: Double, b: Bool) in Mon(key: n, name: n, frame: CGRect(x: x, y: y, width: w, height: h), builtin: b) }
             m.mons = [k("Built-in Display", 0, 0, 1470, 956, true), k("Studio Display", 1470, 0, 2560, 1440, false)]; m.config.on = true; m.config.theme = m.themes.first?.id; m.preview = m.config.theme

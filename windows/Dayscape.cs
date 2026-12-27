@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.19.0")]
-[assembly: AssemblyFileVersion("0.1.19.0")]
+[assembly: AssemblyVersion("0.1.20.0")]
+[assembly: AssemblyFileVersion("0.1.20.0")]
 
 namespace Dayscape
 {
@@ -1321,7 +1321,7 @@ namespace Dayscape
     // ---------------------------------------------------------------- gallery: Dayscape's own landscapes, fetched when picked
     static class Gallery
     {
-        public class Item { public string Name; public int MB; public string Day, Night, Res, Own; }
+        public class Item { public string Name; public int MB; public string Day, Night, Res, Own; public volatile At Now; }
         // Dayscape's own landscapes: 95 pictures each in 8K, in a zip that belongs to the release
         const string Rel = "https://github.com/Dazfasta/dayscape/releases/download/", Raw = "https://raw.githubusercontent.com/Dazfasta/dayscape/";
         public static int Edition(string name) { return 5; }                             // a higher number: those with older pictures are offered the new ones
@@ -1395,42 +1395,63 @@ namespace Dayscape
             return out_;
         }
 
-        /// <summary>Downloads the pictures (progress 0–1 as it goes) and makes a theme of them.</summary>
-        public static Theme Get(Item it, Action<double> progress)
+        /// <summary>Downloads the pictures (tells how far it is as it goes) and makes a theme of them.</summary>
+        public static Theme Get(Item it, Step progress, bool picked = true)
         {
-            lock (it)                                          // the window and the background never fetch the same one twice
+            // the window and the background never fetch the same one twice: whoever comes second shows how far the first one is
+            while (!Monitor.TryEnter(it, 400)) { var f = it.Now; if (f != null) progress(f.Part, f.Got, f.Size, f.What); }
+            if (picked) Interlocked.Increment(ref first);      // somebody waits for it: the ones that renew themselves pause
+            try
             {
                 var all = Store.AllThemes();
                 var done = all.FirstOrDefault(x => x.Name == it.Name && x.Category == "Dayscape Originals" && !x.IsOld);
-                return done ?? Fetch(it, progress);
+                return done ?? Fetch(it, (p, got, size, what) => { it.Now = new At { Part = p, Got = got, Size = size, What = what }; progress(p, got, size, what); }, picked);
             }
+            finally { if (picked) Interlocked.Decrement(ref first); it.Now = null; Monitor.Exit(it); }
+        }
+        /// <summary>part of it all, bytes here, bytes in all, what it is doing: connect, load, retry or unpack</summary>
+        public delegate void Step(double part, long got, long size, string what);
+        public class At { public double Part; public long Got, Size; public string What; }
+        /// <summary>What a download is doing right now, in words.</summary>
+        public static string Words(long got, long size, string what)
+        {
+            if (what == "retry") return T.R("No connection, trying again…");
+            if (what == "wait") return T.R("Waiting for the one you picked…");
+            if (what == "unpack") return T.R("Unpacking…");
+            if (size <= 0) return T.R("Connecting…");
+            return string.Format(T.R("{0} of {1} MB"), Math.Round(got / 1e6), Math.Round(size / 1e6));
         }
 
-        static Theme Fetch(Item it, Action<double> progress)
+        static int first;
+        static Theme Fetch(Item it, Step progress, bool picked)
         {
             Directory.CreateDirectory(Store.Themes);
+            foreach (var old in Directory.GetFiles(Store.Themes, ".part-*"))      // half a download nobody came back to
+                try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-14)) File.Delete(old); } catch { }
+            string zip = Path.Combine(Store.Themes, ".part-" + it.Own);
+            var get = new Puller(Rel + From(it.Name) + "theme-" + it.Own + ".zip", zip, (got, size, what) => progress(size > 0 ? 0.97 * got / size : 0, got, size, what)) { Hold = () => !picked && Volatile.Read(ref first) > 0 };
+            long room = -1; try { room = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Store.Themes))).AvailableFreeSpace; } catch { }
+            if (room >= 0 && room + Puller.SoFar(zip) < (2L * it.MB + 100) * 1000000) throw new InvalidDataException(T.R("There isn't enough space on the disk"));     // the zip and the pictures, for a moment both
+            get.Run();
             string tmp = Path.Combine(Store.Themes, ".get-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tmp);
             try
             {
-                string zip = Path.Combine(tmp, "t.zip");
-                using (var w = Engine.Web())
-                using (var src = w.OpenRead(Rel + From(it.Name) + "theme-" + it.Own + ".zip"))
-                using (var dst = File.Create(zip))
+                progress(0.97, 0, 0, "unpack");
+                try
                 {
-                    long total = 0; long.TryParse(w.ResponseHeaders[HttpResponseHeader.ContentLength] ?? "0", out total);
-                    if (total <= 0) total = (long)it.MB * 1000000;
-                    var buf = new byte[1 << 16]; long got = 0; int r;
-                    while ((r = src.Read(buf, 0, buf.Length)) > 0)
+                    using (var z = ZipFile.OpenRead(zip))
                     {
-                        dst.Write(buf, 0, r); got += r;
-                        progress(0.9 * Math.Min(1.0, got / (double)total));
+                        int n = 0;
+                        foreach (var en in z.Entries)              // only the files a theme is made of
+                        {
+                            if (Regex.IsMatch(en.FullName, @"^(theme\.json|sunmask\.png|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
+                            progress(0.97 + 0.03 * ++n / z.Entries.Count, 0, 0, "unpack");
+                        }
                     }
                 }
-                using (var z = ZipFile.OpenRead(zip))
-                    foreach (var en in z.Entries)              // only the files a theme is made of
-                        if (Regex.IsMatch(en.FullName, @"^(theme\.json|sunmask\.png|(img|small)-\d+\.jpg)$")) en.ExtractToFile(Path.Combine(tmp, en.FullName));
-                File.Delete(zip);
+                catch (InvalidDataException) { Puller.Forget(zip); throw new InvalidDataException(T.R("The download was damaged. Try again")); }     // next time from the start
+                Puller.Forget(zip);
                 if (Theme.Load(tmp) == null) throw new InvalidDataException(T.R("Couldn't read the pictures"));
                 // an older copy gets its new pictures in the same folder, so it stays where it is used
                 var had = Store.AllThemes().FirstOrDefault(x => x.Name == it.Name && x.IsOld);
@@ -1441,10 +1462,217 @@ namespace Dayscape
                 Import.TryDelete(away);
                 var mine = Theme.Load(home);
                 Import.MakeSmall(mine);
-                progress(1);
+                progress(1, 0, 0, "unpack");
                 return mine;
             }
             finally { Import.TryDelete(tmp); }
+        }
+    }
+
+    /// <summary>Big downloads: several pieces at a time, carries on where it stopped (also after a restart), and never hangs in silence.</summary>
+    class Puller
+    {
+        const int Piece = 4 << 20, AtOnce = 5;
+        const int Quiet = 20000;                                   // ms without a single byte: that connection is dead, start a new one
+        const int GiveUp = 180000;                                 // ms without anything at all: say so
+        readonly string url, path; readonly Action<long, long, string> step;
+        volatile string direct;                                    // where GitHub sent us: saves asking again for every piece
+        long size, movedAt; string tag = ""; int[] got; bool[] taken; Exception err; volatile bool stop, trouble, held;
+        public Func<bool> Hold = () => false;                      // somebody waits for another download: let that one go first
+        readonly object gate = new object(); FileStream file;
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        public Puller(string url, string path, Action<long, long, string> step) { this.url = url; this.path = path; this.step = step; }
+
+        static string Note(string path) { return path + ".txt"; }
+        /// <summary>The bytes already here of a download that was stopped.</summary>
+        public static long SoFar(string path)
+        {
+            try { return File.ReadAllLines(Note(path)).Skip(3).Sum(x => long.Parse(x, CultureInfo.InvariantCulture)); } catch { return 0; }
+        }
+        public static void Forget(string path) { foreach (var f in new[] { path, Note(path), Note(path) + ".new" }) try { File.Delete(f); } catch { } }
+
+        HttpWebResponse Ask(long from, long to) { HttpWebRequest q; return Ask(from, to, out q); }
+        HttpWebResponse Ask(long from, long to, out HttpWebRequest q)
+        {
+            Engine.Net();
+            q = (HttpWebRequest)WebRequest.Create(direct ?? url);
+            q.UserAgent = "Dayscape/" + Engine.MyVer; q.Timeout = q.ReadWriteTimeout = Quiet;
+            if (to >= 0) q.AddRange(from, to);
+            try { return (HttpWebResponse)q.GetResponse(); }
+            catch { direct = null; throw; }                        // that address only lives for a while
+        }
+
+        /// <summary>Something went wrong: is it worth another try? Waits a little if so.</summary>
+        void Again(Exception e, int n)
+        {
+            var w = e as WebException; var a = w == null ? null : w.Response as HttpWebResponse;
+            if (a != null)
+            {
+                int c = (int)a.StatusCode; a.Close();
+                if (c >= 400 && c < 500 && c != 401 && c != 403 && c != 408 && c != 416 && c != 429) throw new WebException(e.Message, e);
+            }
+            else if (!(e is WebException) && !(e is Cut)) throw new IOException(e.Message, e);      // the disk, not the net
+            trouble = true;
+            if (clock.ElapsedMilliseconds - Interlocked.Read(ref movedAt) > GiveUp) throw new WebException(e.Message, e);
+            for (int ms = (int)Math.Min(10000, 500 * Math.Pow(2, Math.Min(n, 5))); ms > 0 && !stop; ms -= 100) Thread.Sleep(100);
+        }
+        class Cut : Exception { public Cut(string m) : base(m) { } }
+
+        public void Run()
+        {
+            step(0, 0, "connect");
+            for (int n = 0; ; n++)                                 // how big is it, and can it be had in pieces?
+                try
+                {
+                    using (var r = Ask(0, 0))
+                    {
+                        tag = r.Headers["ETag"] ?? r.Headers["Last-Modified"] ?? "";
+                        if (r.StatusCode == HttpStatusCode.PartialContent) { size = long.Parse(r.Headers["Content-Range"].Split('/')[1], CultureInfo.InvariantCulture); direct = r.ResponseUri.ToString(); }
+                    }
+                    break;
+                }
+                catch (Exception e) { Again(e, n); step(0, 0, "retry"); }
+            if (size == 0) { Whole(); return; }
+            int count = (int)((size + Piece - 1) / Piece);
+            got = new int[count];
+            try
+            {
+                var l = File.ReadAllLines(Note(path));
+                if (l.Length == count + 3 && l[0] == url && l[1] == size.ToString(CultureInfo.InvariantCulture) && l[2] == tag && new FileInfo(path).Length == size)
+                    got = l.Skip(3).Select(x => int.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            }
+            catch { }
+            taken = Enumerable.Range(0, count).Select(i => got[i] == Length(i)).ToArray();
+            using (file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read, 1))
+            {
+                if (file.Length != size) file.SetLength(size);
+                var team = Enumerable.Range(0, Math.Min(AtOnce, taken.Count(x => !x))).Select(_ => new Thread(Work) { IsBackground = true }).ToList();
+                try
+                {
+                    foreach (var t in team) t.Start();
+                    for (int k = 0; team.Any(t => t.IsAlive); k++)
+                    {
+                        Thread.Sleep(200);
+                        held = Hold();
+                        step(Here(), size, held ? "wait" : trouble && clock.ElapsedMilliseconds - Interlocked.Read(ref movedAt) > 3000 ? "retry" : "load");
+                        if (k % 5 == 4) Keep();
+                    }
+                }
+                finally { stop = true; foreach (var t in team) if (t.IsAlive) t.Join(Quiet + 5000); Keep(); }
+            }
+            if (err != null) throw err;
+            step(size, size, "load");
+        }
+
+        int Length(int i) { return (int)Math.Min(Piece, size - (long)i * Piece); }
+        long Here() { long n = 0; foreach (var x in got) n += x; return n; }
+
+        /// <summary>What is here so far: written next to the file, so a restart carries on from it.</summary>
+        void Keep()
+        {
+            try
+            {
+                var now = (int[])got.Clone();
+                lock (gate) file.Flush();
+                File.WriteAllLines(Note(path) + ".new", new[] { url, size.ToString(CultureInfo.InvariantCulture), tag }.Concat(now.Select(x => x.ToString(CultureInfo.InvariantCulture))));
+                File.Delete(Note(path)); File.Move(Note(path) + ".new", Note(path));
+            }
+            catch { }
+        }
+
+        /// <summary>The longest stretch nobody is fetching: from its start, or from its middle if somebody is on their way into it.</summary>
+        bool Pick(out int a, out int b)
+        {
+            a = b = 0;
+            for (int i = 0; i < taken.Length;)
+            {
+                if (taken[i]) { i++; continue; }
+                int j = i + 1;
+                while (j < taken.Length && !taken[j] && got[j] == 0) j++;
+                if (j - i > b - a) { a = i; b = j; }
+                i = j;
+            }
+            if (b == a) return false;
+            if (a > 0 && taken[a - 1] && got[a - 1] < Length(a - 1)) a += (b - a) / 2;
+            taken[a] = true;
+            return true;
+        }
+
+        void Work()
+        {
+            try
+            {
+                while (!stop)
+                {
+                    int a, b;
+                    lock (gate) if (!Pick(out a, out b)) return;
+                    Stretch(a, b);
+                }
+            }
+            catch (Exception e) { lock (gate) if (err == null) err = e; stop = true; }
+        }
+
+        /// <summary>Pieces i … last - 1 over one connection, until somebody else has taken the next one.</summary>
+        void Stretch(int i, int last)
+        {
+            var buf = new byte[1 << 16];
+            for (int n = 0; !stop;)
+            {
+                if (held) { Interlocked.Exchange(ref movedAt, clock.ElapsedMilliseconds); Thread.Sleep(300); continue; }
+                long at = (long)i * Piece + got[i], end = (long)(last - 1) * Piece + Length(last - 1);
+                HttpWebRequest q = null;
+                try
+                {
+                    using (var r = Ask(at, end - 1, out q))
+                    {
+                        if (r.StatusCode != HttpStatusCode.PartialContent || !(r.Headers["Content-Range"] ?? "").StartsWith("bytes " + at + "-")) throw new Cut("not the piece we asked for");
+                        direct = r.ResponseUri.ToString();
+                        var s = r.GetResponseStream();
+                        while (!stop && !held)
+                        {
+                            int k;
+                            try { k = s.Read(buf, 0, Math.Min(buf.Length, Length(i) - got[i])); } catch (IOException e) { throw new Cut(e.Message); }
+                            if (k <= 0) throw new Cut("cut off");
+                            lock (gate) { file.Position = (long)i * Piece + got[i]; file.Write(buf, 0, k); got[i] += k; }
+                            Interlocked.Exchange(ref movedAt, clock.ElapsedMilliseconds); trouble = false; n = 0;
+                            if (got[i] < Length(i)) continue;
+                            lock (gate)
+                            {
+                                if (i + 1 < last && !taken[i + 1]) { taken[++i] = true; continue; }
+                            }
+                            q.Abort();                             // or closing would first read all the rest
+                            return;
+                        }
+                        q.Abort();                                 // stopped, or on hold: asks again from here
+                    }
+                }
+                catch (Exception e) { if (q != null) q.Abort(); if (stop) return; Again(e, n++); }
+            }
+        }
+
+        /// <summary>A server (or something in between) that only gives all of it at once.</summary>
+        void Whole()
+        {
+            for (int n = 0; ; n++)
+                try
+                {
+                    using (var r = Ask(0, -1))
+                    using (var s = r.GetResponseStream())
+                    using (var f = File.Create(path))
+                    {
+                        long all = r.ContentLength, here = 0; int k; var buf = new byte[1 << 16];
+                        while (true)
+                        {
+                            try { k = s.Read(buf, 0, buf.Length); } catch (IOException e) { throw new Cut(e.Message); }
+                            if (k <= 0) break;
+                            f.Write(buf, 0, k); here += k; Interlocked.Exchange(ref movedAt, clock.ElapsedMilliseconds);
+                            step(here, Math.Max(all, 0), "load");
+                        }
+                        if (here < all) throw new Cut("cut off");
+                    }
+                    return;
+                }
+                catch (Exception e) { if (n > 5) throw; Again(e, n); step(0, 0, "retry"); }
         }
     }
 
@@ -1937,7 +2165,7 @@ namespace Dayscape
             renewing = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                try { Gallery.Get(it, f => { }); } catch { }      // the old pictures stay, tried again next time
+                try { Gallery.Get(it, (p, got, size, what) => { }, false); } catch { }      // the old pictures stay, tried again next time
                 ui.Post(__ => { renewing = false; shownKey = null; if (On) Refresh(); Trim(); Renew(); }, null);
             });
         }
@@ -1959,10 +2187,15 @@ namespace Dayscape
             return Version.TryParse(a, out x) && Version.TryParse(b, out y) && x > y;
         }
 
-        public static WebClient Web()
+        public static void Net()
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2 on older Windows 10
-            ServicePointManager.DefaultConnectionLimit = 8;                            // Windows' own limit is two downloads at a time
+            if (ServicePointManager.DefaultConnectionLimit < 24) ServicePointManager.DefaultConnectionLimit = 24;      // Windows' own limit is two downloads at a time
+        }
+
+        public static WebClient Web()
+        {
+            Net();
             var w = new WebClient();
             w.Headers[HttpRequestHeader.UserAgent] = "Dayscape/" + MyVer;
             return w;
@@ -3135,6 +3368,7 @@ namespace Dayscape
         public Image Pic;
         public bool Selected, InUse, IsAdd;
         public int Coming = -1;                    // percent, while its pictures are being downloaded
+        public string Doing = "";                  // … and in words: "45 of 409 MB"
         public Gallery.Item Fresh;                 // you have it, but new pictures are waiting
         public Rectangle Pill { get; private set; }                     // …and this is the button that fetches them
         bool hover;
@@ -3203,8 +3437,14 @@ namespace Dayscape
                     g.FillRectangle(line, x - 1, r.Y, 2, r.Height);
                     g.Restore(was);
                     var tf = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
-                    TextRenderer.DrawText(g, Coming + " %", f, new Rectangle(r.X + 1, r.Y + 2, r.Width, r.Height), Color.Black, tf);
-                    TextRenderer.DrawText(g, Coming + " %", f, r, Color.White, tf);
+                    var up = new Rectangle(r.X, r.Y - 9, r.Width, r.Height); var low = new Rectangle(r.X + 6, r.Y + 15, r.Width - 12, r.Height);
+                    TextRenderer.DrawText(g, Coming + " %", f, new Rectangle(up.X + 1, up.Y + 2, up.Width, up.Height), Color.Black, tf);
+                    TextRenderer.DrawText(g, Coming + " %", f, up, Color.White, tf);
+                    using (var small = Fluent.Strong(9f))
+                    {
+                        TextRenderer.DrawText(g, Doing, small, new Rectangle(low.X + 1, low.Y + 1, low.Width, low.Height), Color.Black, tf | TextFormatFlags.EndEllipsis);
+                        TextRenderer.DrawText(g, Doing, small, low, Color.White, tf | TextFormatFlags.EndEllipsis);
+                    }
                 }
             }
             if (Fresh != null && Coming < 0)
@@ -3540,7 +3780,7 @@ namespace Dayscape
                 var th = t; var ca = card;
                 Load(card, () => Pics.Card(th));
                 if (t.IsOld) card.Fresh = Gallery.All.FirstOrDefault(x => x.Name == th.Name);
-                if (card.Fresh != null && coming.ContainsKey(card.Fresh.Name)) card.Coming = coming[card.Fresh.Name];
+                if (card.Fresh != null && coming.ContainsKey(card.Fresh.Name)) { card.Coming = coming[card.Fresh.Name]; card.Doing = doing[card.Fresh.Name]; }
                 Func<bool> pill = () => ca.Fresh != null && ca.Pill.Contains(ca.PointToClient(Cursor.Position));
                 card.Click += (s, a) => { if (pill()) Download(ca.Fresh); else Select(th); };
                 card.DoubleClick += (s, a) => { if (pill()) return; Select(th); UseSelected(); };
@@ -3896,14 +4136,16 @@ namespace Dayscape
         }
 
         /// <summary>Fetch a gallery theme with a progress bar, then show it.</summary>
+        readonly Dictionary<string, string> doing = new Dictionary<string, string>();   // … and in words
         readonly Dictionary<string, int> coming = new Dictionary<string, int>();     // downloads under way: name -> percent
         string wanted;                                                               // the one to show when it's here
 
         void ShowComing(string name)
         {
             int pc; if (!coming.TryGetValue(name, out pc)) pc = -1;
+            string words; if (!doing.TryGetValue(name, out words)) words = "";
             foreach (var c in cards.Controls.OfType<Card>())
-                if ((c.Item != null && c.Item.Name == name) || (c.Fresh != null && c.Fresh.Name == name)) { c.Coming = pc; c.Invalidate(); }
+                if ((c.Item != null && c.Item.Name == name) || (c.Fresh != null && c.Fresh.Name == name)) { c.Coming = pc; c.Doing = words; c.Invalidate(); }
         }
 
         /// <summary>Fetch a theme. Several can come in at once: the one you clicked last is shown when it's here.</summary>
@@ -3911,22 +4153,22 @@ namespace Dayscape
         {
             if (picked) wanted = it.Name;
             if (coming.ContainsKey(it.Name)) return;
-            coming[it.Name] = 0; ShowComing(it.Name);
+            coming[it.Name] = 0; doing[it.Name] = T.R("Connecting…"); ShowComing(it.Name);
             var ui = SynchronizationContext.Current;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                Theme t = null; Exception err = null; int last = -1;
-                try { t = Gallery.Get(it, f => { int pc = (int)(f * 100); if (pc != last) { last = pc; ui.Post(__ => { if (!IsDisposed && coming.ContainsKey(it.Name)) { coming[it.Name] = pc; ShowComing(it.Name); } }, null); } }); }
+                Theme t = null; Exception err = null; string last = null;
+                try { t = Gallery.Get(it, (f, got, size, what) => { int pc = (int)(f * 100); string words = Gallery.Words(got, size, what); if (pc + words != last) { last = pc + words; ui.Post(__ => { if (!IsDisposed && coming.ContainsKey(it.Name)) { coming[it.Name] = pc; doing[it.Name] = words; ShowComing(it.Name); } }, null); } }, picked); }
                 catch (Exception ex) { err = ex; }
                 ui.Post(__ =>
                 {
                     Engine.Trim();
                     if (IsDisposed) return;
-                    coming.Remove(it.Name);
+                    coming.Remove(it.Name); doing.Remove(it.Name);
                     if (err != null)
                     {
                         ShowComing(it.Name);
-                        if (picked) MessageBox.Show(this, T.R("Couldn't download – check your internet connection") + "\n\n" + err.Message, "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        if (picked) MessageBox.Show(this, (err is InvalidDataException || err is IOException ? err.Message : T.R("Couldn't download – check your internet connection") + "\n" + T.R("Click it again to carry on where it stopped") + "\n\n" + err.Message), "Dayscape", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                     others.Clear();

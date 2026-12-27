@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.20
+
+- **Downloads no longer look stuck at 0 %.** The card says what is happening: connecting, how many MB are here, or that the connection is gone
+- **A download carries on where it stopped**, also after a restart. Before, a short break in the connection meant starting over
+- **The landscape you click comes first.** Landscapes that renew themselves in the background pause until yours is here
+- Several connections at once, which helps where each one is slow
+- Clicking a landscape that is already being fetched in the background shows how far it is, instead of waiting at 0 %
+- Dayscape says so before it starts if there isn't enough space on the disk
+- The pictures are the same as before, in 8K
+
 ## 0.1.19
 
 - Mac: the preview no longer lags a step behind the line

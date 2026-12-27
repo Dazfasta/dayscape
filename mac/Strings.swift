@@ -1,6 +1,15 @@
 // Made by strings.py – do not edit by hand. Order: de, es, fr, pl, pt, ru, sv
 let TEXTS = #"""
 {
+"There isn't enough space on the disk": [
+"Auf der Festplatte ist nicht genug Platz",
+"No hay espacio suficiente en el disco",
+"Il n'y a pas assez de place sur le disque",
+"Na dysku jest za mało miejsca",
+"Não há espaço suficiente no disco",
+"На диске не хватает места",
+"Det finns inte plats på disken"
+],
 "Couldn't save the pictures. Is there enough space on the disk?": [
 "Die Bilder konnten nicht gespeichert werden. Ist genug Platz auf der Festplatte?",
 "No se pudieron guardar las imágenes. ¿Hay espacio en el disco?",
@@ -18,6 +27,60 @@ let TEXTS = #"""
 "Não foi possível baixar. Verifique a conexão e tente de novo.",
 "Не удалось скачать. Проверьте интернет и попробуйте ещё раз.",
 "Kunde inte hämta. Kontrollera internet och försök igen."
+],
+"Unpacking…": [
+"Wird entpackt…",
+"Descomprimiendo…",
+"Décompression…",
+"Rozpakowywanie…",
+"Descompactando…",
+"Распаковка…",
+"Packar upp…"
+],
+"No connection, trying again…": [
+"Keine Verbindung, neuer Versuch…",
+"Sin conexión, reintentando…",
+"Pas de connexion, nouvel essai…",
+"Brak połączenia, ponawiam…",
+"Sem conexão, tentando de novo…",
+"Нет связи, пробуем снова…",
+"Ingen anslutning, försöker igen…"
+],
+"Waiting for the one you picked…": [
+"Wartet auf die von dir gewählte…",
+"Esperando a la que elegiste…",
+"Attend celui que vous avez choisi…",
+"Czeka na wybrany przez Ciebie…",
+"Esperando a que você escolheu…",
+"Ждёт выбранный вами…",
+"Väntar på den du valde…"
+],
+"{} of {} MB": [
+"{} von {} MB",
+"{} de {} MB",
+"{} sur {} Mo",
+"{} z {} MB",
+"{} de {} MB",
+"{} из {} МБ",
+"{} av {} MB"
+],
+"Connecting…": [
+"Verbinden…",
+"Conectando…",
+"Connexion…",
+"Łączenie…",
+"Conectando…",
+"Подключение…",
+"Ansluter…"
+],
+"The download was damaged. Try again": [
+"Der Download war beschädigt. Versuche es noch einmal",
+"La descarga estaba dañada. Inténtalo de nuevo",
+"Le téléchargement était endommagé. Réessayez",
+"Pobrany plik był uszkodzony. Spróbuj ponownie",
+"O download estava danificado. Tente de novo",
+"Загрузка повреждена. Попробуйте ещё раз",
+"Hämtningen blev skadad. Försök igen"
 ],
 "Pick a landscape first.": [
 "Wähle zuerst eine Landschaft.",

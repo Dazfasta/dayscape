@@ -267,4 +267,13 @@ T = {
     "Removes Dayscape, its themes and settings, and gives you your old wallpaper back": "Tar bort Dayscape, dess teman och inställningar och ger dig din gamla bakgrund",
     "Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched.": "Dayscape försvinner med alla teman och inställningar, och din gamla bakgrund kommer tillbaka. Dina egna foton rörs inte.",
     "Couldn't remove Dayscape. Nothing was changed.": "Kunde inte ta bort Dayscape. Inget ändrades.",
+    "There isn't enough space on the disk": "Det finns inte plats på disken",
+    "The download was damaged. Try again": "Hämtningen blev skadad. Försök igen",
+    "No connection, trying again…": "Ingen anslutning, försöker igen…",
+    "Unpacking…": "Packar upp…",
+    "Connecting…": "Ansluter…",
+    "{} of {} MB": "{} av {} MB",
+    "no answer from the internet. Click it again to carry on where it stopped": "inget svar från internet. Klicka igen så fortsätter det där det stannade",
+    "On screens up to 4K both look the same. Landscapes you already have stay as they are.": "På skärmar upp till 4K ser båda likadana ut. Landskap du redan har blir kvar som de är.",
+    "Waiting for the one you picked…": "Väntar på den du valde…",
 }

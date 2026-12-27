@@ -4,11 +4,19 @@ import AppKit
 import CoreLocation
 import ServiceManagement
 
+/// How many somebody is waiting for. Asked from the downloads' own queues.
+final class Waited {
+    private var n = 0; private let lock = NSLock()
+    func add(_ k: Int) { lock.lock(); n += k; lock.unlock() }
+    var any: Bool { lock.lock(); defer { lock.unlock() }; return n > 0 }
+}
+
 final class Model: ObservableObject {
     var gone = false                      // being removed: nothing is written any more
     @Published var config = Store.load() { didSet { if !gone { Store.save(config) } } }
     @Published var themes = Store.allThemes()
     @Published var getting: [String: Double] = [:]        // landscape -> how far the download is
+    @Published var doing: [String: String] = [:]          // … and in words: "45 of 409 MB"
     @Published var message = ""
     @Published var screen = ""                            // the screen you are choosing for
     @Published var preview: String?                       // the landscape shown large
@@ -25,6 +33,7 @@ final class Model: ObservableObject {
     @Published var asked = ""                             // what "Check for updates" answered
     private var reel: Timer?, playFrom = 0.0, playStart = Date(), days: [String: [(at: Double, pic: Int)]] = [:]
     private var fetches: [String: Fetch] = [:], wanted: String?
+    private let first = Waited()                          // landscapes somebody clicked: they go before the ones that renew themselves
     lazy var engine = Engine(config: { [unowned self] in self.config }, theme: { [unowned self] id in self.themes.first { $0.id == id } },
                              remember: { [unowned self] b in self.config.before = b })
     var changed: () -> Void = {}
@@ -156,16 +165,19 @@ final class Model: ObservableObject {
     // older pictures are replaced by themselves, one landscape at a time
     func renew() {
         guard fetches.isEmpty, let l = Landscape.all.first(where: { l in !renewed.contains(l.id) && themes.contains { $0.id == l.id && $0.ours && $0.edition < Landscape.edition($0.name) } }) else { return }
-        renewed.insert(l.id); get(l)
+        renewed.insert(l.id); get(l, picked: false)
     }
     func renewAgain() { renewed = []; renew() }
-    func get(_ l: Landscape) {
+    func get(_ l: Landscape, picked: Bool = true) {
         guard fetches[l.id] == nil else { return }
         let had = themes.contains { $0.id == l.id }        // new pictures for one you have: it stays where it is used
-        getting[l.id] = 0; message = ""; if !had { wanted = l.id }
-        fetches[l.id] = Fetch(l, progress: { [weak self] p in self?.getting[l.id] = p }, done: { [weak self] err in
+        getting[l.id] = 0; doing[l.id] = T.r("Connecting…"); message = ""; if picked { first.add(1) }; if !had { wanted = l.id }
+        fetches[l.id] = Fetch(l, hold: { [first] in !picked && first.any }, progress: { p, words in DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.getting[l.id] != nil else { return }
+            if self.getting[l.id] != p { self.getting[l.id] = p }; if self.doing[l.id] != words { self.doing[l.id] = words } } }, done: { [weak self] err in
             guard let self = self else { return }
-            self.fetches[l.id] = nil; self.getting[l.id] = nil
+            if picked { self.first.add(-1) }
+            self.fetches[l.id] = nil; self.getting[l.id] = nil; self.doing[l.id] = nil
             defer { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.renew() } }
             if let e = err { self.message = e; return }
             self.reload()
@@ -419,7 +431,10 @@ struct Card: View {
                         Color.black.opacity(0.66).frame(width: g.size.width * (1 - p)).offset(x: g.size.width * p)
                         Color.white.opacity(0.9).frame(width: 2).offset(x: g.size.width * p - 1)
                     }.animation(.linear(duration: 0.25), value: p)
-                    Text("\(Int(p * 100)) %").font(.title.bold()).monospacedDigit().foregroundColor(.white).shadow(color: .black.opacity(0.7), radius: 5)
+                    VStack(spacing: 2) {
+                        Text("\(Int(p * 100)) %").font(.title.bold())
+                        Text(m.doing[id] ?? "").font(.caption.weight(.semibold)).lineLimit(1).padding(.horizontal, 8)
+                    }.monospacedDigit().foregroundColor(.white).shadow(color: .black.opacity(0.7), radius: 5)
                 } else { picture }
             }
             .aspectRatio(16 / 9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -858,6 +873,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--lights") { lights(); return }
         if a.contains("--split") { split(); return }
         if a.contains("--gone") { gone(); return }
+        if a.contains("--pull") { pullproof(); return }
         if a.contains("--login") { loginproof(); return }
         if a.contains("--live") { liveproof(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }

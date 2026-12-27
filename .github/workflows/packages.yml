@@ -71,6 +71,8 @@ jobs:
         run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "$X"; sudo xcode-select -s "$X"      # the glass buttons need the newest one
           cd mac
+          ./build.sh test      # first: does it fetch a landscape, also after being stopped on the way?
+          DAYSCAPE_HOME="$RUNNER_TEMP/dayscape" build/Dayscape.app/Contents/MacOS/Dayscape --pull
           ./build.sh
           ditto -c -k --norsrc --noextattr --keepParent build/Dayscape.app ../Dayscape-macOS.zip      # for the update inside the app
           mv build/Dayscape.dmg ../Dayscape.dmg

@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import Darwin.membership
 
-let VERSION = "0.1.19"
+let VERSION = "0.1.20"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
@@ -632,29 +632,44 @@ enum Store {
 }
 
 // MARK: - fetching a landscape
-final class Fetch: NSObject, URLSessionDownloadDelegate {
-    private let item: Landscape, progress: (Double) -> Void, done: (String?) -> Void
-    private var session: URLSession!, finished = false
-    init(_ item: Landscape, progress: @escaping (Double) -> Void, done: @escaping (String?) -> Void) {
+final class Fetch {
+    private let item: Landscape, progress: (Double, String) -> Void, done: (String?) -> Void
+    private var pull: Puller!, finished = false
+    /// hold: somebody waits for another download, so pause this one for now
+    init(_ item: Landscape, hold: @escaping () -> Bool = { false }, progress: @escaping (Double, String) -> Void, done: @escaping (String?) -> Void) {
         self.item = item; self.progress = progress; self.done = done
-        super.init()
-        session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
-        session.downloadTask(with: item.zip).resume()
+        let fm = FileManager.default, part = Store.themes.appendingPathComponent(".part-" + item.key)
+        try? fm.createDirectory(at: Store.themes, withIntermediateDirectories: true)
+        for f in (try? fm.contentsOfDirectory(at: Store.themes, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] where f.lastPathComponent.hasPrefix(".part-") {      // half a download nobody came back to
+            if let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, d.timeIntervalSinceNow < -14 * 86400 { try? fm.removeItem(at: f) }
+        }
+        let room = (try? Store.themes.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? 0
+        if room > 0, room + Puller.soFar(part) < Int64(2 * item.mb + 100) * 1_000_000 { DispatchQueue.main.async { done(T.r("There isn't enough space on the disk")) }; return }      // the zip and the pictures, for a moment both
+        pull = Puller(item.zip, part, hold: hold, step: { got, size, what in progress(size > 0 ? 0.97 * Double(got) / Double(size) : 0, Fetch.words(got, size, what)) },
+                      done: { [self] e in
+                          if let e = e { return end(e == .stopped ? "" : e == .disk ? T.r("Couldn't save the pictures. Is there enough space on the disk?") : T.r("Couldn't download. Check your internet connection and try again.")) }
+                          progress(0.97, T.r("Unpacking…"))
+                          DispatchQueue.global(qos: .userInitiated).async { self.unpack(part) }
+                      })
+        pull.start()
     }
-    func cancel() { session.invalidateAndCancel() }
+    func cancel() { pull?.cancel() }
+    /// What a download is doing right now, in words.
+    static func words(_ got: Int64, _ size: Int64, _ what: String) -> String {
+        switch what {
+        case "retry": return T.r("No connection, trying again…")
+        case "wait": return T.r("Waiting for the one you picked…")
+        default: return size > 0 ? T.r("{} of {} MB", "\(Int((Double(got) / 1e6).rounded()))", "\(Int((Double(size) / 1e6).rounded()))") : T.r("Connecting…")
+        }
+    }
     private func end(_ error: String?) {
-        if finished { return }; finished = true
-        session.finishTasksAndInvalidate(); DispatchQueue.main.async { self.done(error) }
+        if finished { return }; finished = true; pull = nil
+        DispatchQueue.main.async { self.done(error) }
     }
-    func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten got: Int64, totalBytesExpectedToWrite all: Int64) {
-        let f = Double(got) / Double(all > 0 ? all : Int64(item.mb) * 1_000_000)
-        DispatchQueue.main.async { self.progress(min(0.92, 0.92 * f)) }
-    }
-    func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo zip: URL) {
+    private func unpack(_ zip: URL) {
         let fm = FileManager.default, tmp = Store.themes.appendingPathComponent(".get-" + UUID().uuidString)
         defer { try? fm.removeItem(at: tmp) }
         do {
-            guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else { throw CocoaError(.fileReadUnknown) }
             try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
             p.arguments = ["-qq", "-o", "-j", zip.path, "theme.json", "img-*.jpg", "small-*.jpg", "-d", tmp.path]   // only a theme's own files
@@ -664,14 +679,163 @@ final class Fetch: NSObject, URLSessionDownloadDelegate {
                 q.arguments = ["-qq", "-o", "-j", zip.path, "sunmask.png", "-d", tmp.path]; q.standardError = FileHandle.nullDevice
                 try q.run(); q.waitUntilExit()
             }
-            guard p.terminationStatus == 0, Theme.load(tmp) != nil else { throw CocoaError(.fileReadCorruptFile) }
+            guard p.terminationStatus == 0, Theme.load(tmp) != nil else { Puller.forget(zip); return end(T.r("The download was damaged. Try again")) }      // next time from the start
+            Puller.forget(zip)
             let home = Store.themes.appendingPathComponent(item.id)
             if fm.fileExists(atPath: home.path) { _ = try fm.replaceItemAt(home, withItemAt: tmp) } else { try fm.moveItem(at: tmp, to: home) }
             end(nil)
         } catch { end(T.r("Couldn't save the pictures. Is there enough space on the disk?")) }
     }
-    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let e = error { end((e as? URLError)?.code == .cancelled ? "" : T.r("Couldn't download. Check your internet connection and try again.")) }
+}
+
+/// Big downloads: several pieces at a time, carries on where it stopped (also after a restart), and never hangs in silence.
+/// Everything happens on one queue, so nothing here needs a lock.
+final class Puller: NSObject, URLSessionDataDelegate {
+    enum Trouble { case stopped, disk, net }
+    private static let piece = 4 << 20, lanes = 5
+    private static let quiet = 20.0                       // seconds without a single byte: that connection is dead, start a new one
+    private static let giveUp = 180.0                     // seconds without anything at all: say so
+    private final class Lane { var session: URLSession!, task: URLSessionDataTask?, i = 0, last = 0, tries = 0, resting = true }
+    private let url: URL, path: URL, hold: () -> Bool, step: (Int64, Int64, String) -> Void, done: (Trouble?) -> Void
+    private let q = DispatchQueue(label: "dayscape.pull"), ops = OperationQueue()
+    private var all: [Lane] = [], got: [Int] = [], taken: [Bool] = [], size = Int64(0), tag = "", file: Int32 = -1, whole = false
+    private var direct: URL?, moved = Date(), trouble = false, held = false, over = false, clock: DispatchSourceTimer?, beat = 0
+
+    init(_ url: URL, _ path: URL, hold: @escaping () -> Bool, step: @escaping (Int64, Int64, String) -> Void, done: @escaping (Trouble?) -> Void) {
+        self.url = url; self.path = path; self.hold = hold; self.step = step; self.done = done
+        super.init(); ops.underlyingQueue = q; ops.maxConcurrentOperationCount = 1
+    }
+    private static func note(_ p: URL) -> URL { p.appendingPathExtension("txt") }
+    static func forget(_ p: URL) { for f in [p, note(p)] { try? FileManager.default.removeItem(at: f) } }
+    /// The bytes already here of a download that was stopped.
+    static func soFar(_ p: URL) -> Int64 { (try? String(contentsOf: note(p), encoding: .utf8))?.split(separator: "\n", omittingEmptySubsequences: false).dropFirst(3).reduce(0) { $0 + (Int64($1) ?? 0) } ?? 0 }
+
+    func start() { q.async { self.step(0, 0, "connect"); self.look(0) } }
+    func cancel() { q.async { self.end(.stopped) } }
+    private func end(_ e: Trouble?) {
+        if over { return }; over = true
+        clock?.cancel(); all.forEach { $0.session.invalidateAndCancel() }
+        if file >= 0 { keep(); close(file); file = -1 }
+        done(e)
+    }
+    private func lane() -> Lane {
+        let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = Self.quiet; c.urlCache = nil
+        let l = Lane(); l.session = URLSession(configuration: c, delegate: self, delegateQueue: ops); all.append(l); return l      // a session each: otherwise they all share one connection
+    }
+    private func request(_ from: Int64, _ to: Int64) -> URLRequest {
+        var r = URLRequest(url: direct ?? url); r.setValue("Dayscape/" + VERSION, forHTTPHeaderField: "User-Agent")
+        if to >= 0 { r.setValue("bytes=\(from)-\(to)", forHTTPHeaderField: "Range") }
+        return r
+    }
+    /// Is it worth another try? Calls next after a little while if so.
+    private func again(_ tries: Int, _ status: Int, _ next: @escaping () -> Void) {
+        if over { return }
+        direct = nil; trouble = true
+        if (400..<500).contains(status), ![401, 403, 408, 416, 429].contains(status) { return end(.net) }
+        if Date().timeIntervalSince(moved) > Self.giveUp { return end(.net) }
+        q.asyncAfter(deadline: .now() + min(10, 0.5 * pow(2, Double(min(tries, 5))))) { if !self.over { next() } }
+    }
+    /// How big is it, and can it be had in pieces?
+    private func look(_ tries: Int) {
+        let l = all.first ?? lane()
+        l.session.dataTask(with: request(0, 0)) { [self] _, resp, _ in
+            q.async { [self] in
+                if over { return }
+                let h = resp as? HTTPURLResponse, code = h?.statusCode ?? 0
+                guard let h = h, code == 206, let r = h.value(forHTTPHeaderField: "Content-Range"), let n = Int64(r.split(separator: "/").last ?? ""), n > 0 else {
+                    if code == 200 { size = max(0, h?.expectedContentLength ?? 0); whole = true; return begin() }
+                    step(0, 0, "retry"); return again(tries, code) { self.look(tries + 1) }
+                }
+                size = n; tag = h.value(forHTTPHeaderField: "ETag") ?? h.value(forHTTPHeaderField: "Last-Modified") ?? ""; direct = h.url
+                begin()
+            }
+        }.resume()
+    }
+    private func begin() {
+        if whole {                                        // a server (or something in between) that only gives all of it at once
+            guard size > 0 else { return end(.net) }
+            got = [0]
+        } else {
+            let n = Int((size + Int64(Self.piece) - 1) / Int64(Self.piece)); got = Array(repeating: 0, count: n)
+            let l = ((try? String(contentsOf: Self.note(path), encoding: .utf8)) ?? "").components(separatedBy: "\n"), here = (try? FileManager.default.attributesOfItem(atPath: path.path))?[.size] as? Int64
+            if l.count == n + 3, l[0] == url.absoluteString, l[1] == "\(size)", l[2] == tag, here == size { got = l.dropFirst(3).map { Int($0) ?? 0 } }
+        }
+        file = open(path.path, O_WRONLY | O_CREAT, 0o644)
+        guard file >= 0, ftruncate(file, off_t(size)) == 0 else { return end(.disk) }
+        taken = got.indices.map { got[$0] == length($0) }; moved = Date(); trouble = false
+        let t = DispatchSource.makeTimerSource(queue: q); t.schedule(deadline: .now() + 0.2, repeating: 0.2)
+        t.setEventHandler { [weak self] in self?.tick() }; clock = t; t.resume()
+        while all.count < (whole ? 1 : Self.lanes) { _ = lane() }
+        all.forEach(next)
+    }
+    private func length(_ i: Int) -> Int { whole ? Int(size) : Int(min(Int64(Self.piece), size - Int64(i) * Int64(Self.piece))) }
+    private var here: Int64 { got.reduce(0) { $0 + Int64($1) } }
+    private func tick() {
+        if over { return }
+        let was = held; held = hold()
+        if held, !was { for l in all { l.task?.cancel(); l.task = nil } }
+        if held { moved = Date() }
+        if was, !held { all.filter { !$0.resting }.forEach(ask) }
+        step(here, size, held ? "wait" : trouble && Date().timeIntervalSince(moved) > 3 ? "retry" : "load")
+        beat += 1; if beat % 5 == 0 { keep() }
+    }
+    /// What is here so far, so a restart carries on from it.
+    private func keep() {
+        if whole { return }
+        try? ([url.absoluteString, "\(size)", tag] + got.map(String.init)).joined(separator: "\n").write(to: Self.note(path), atomically: true, encoding: .utf8)
+    }
+    /// The longest stretch nobody is fetching: from its start, or from its middle if somebody is on their way into it.
+    private func next(_ l: Lane) {
+        var a = 0, b = 0, i = 0
+        while i < taken.count {
+            if taken[i] { i += 1; continue }
+            var j = i + 1; while j < taken.count, !taken[j], got[j] == 0 { j += 1 }
+            if j - i > b - a { a = i; b = j }
+            i = j
+        }
+        if b == a {
+            l.resting = true; l.task = nil
+            if all.allSatisfy({ $0.resting }) { step(size, size, "load"); end(nil) }
+            return
+        }
+        if a > 0, taken[a - 1], got[a - 1] < length(a - 1) { a += (b - a) / 2 }
+        taken[a] = true; l.resting = false; l.i = a; l.last = b; l.tries = 0; ask(l)
+    }
+    private func ask(_ l: Lane) {
+        if over || held { return }
+        if whole { got[0] = 0 }
+        let at = Int64(l.i) * Int64(Self.piece) + Int64(got[l.i]), to = Int64(l.last - 1) * Int64(Self.piece) + Int64(length(l.last - 1)) - 1
+        let t = l.session.dataTask(with: request(at, whole ? -1 : to)); l.task = t; t.resume()
+    }
+    private func lane(of t: URLSessionTask) -> Lane? { all.first { $0.task === t } }
+    func urlSession(_ s: URLSession, dataTask t: URLSessionDataTask, didReceive r: URLResponse, completionHandler ok: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard !over, let l = lane(of: t) else { return ok(.cancel) }
+        let h = r as? HTTPURLResponse, code = h?.statusCode ?? 0, at = Int64(l.i) * Int64(Self.piece) + Int64(got[l.i])
+        if whole ? code == 200 : code == 206 && h?.value(forHTTPHeaderField: "Content-Range")?.hasPrefix("bytes \(at)-") == true {
+            if !whole { direct = h?.url }
+            return ok(.allow)
+        }
+        ok(.cancel); fail(l, code)
+    }
+    private func fail(_ l: Lane, _ code: Int) {
+        l.task = nil; l.tries += 1
+        again(l.tries - 1, code) { if l.task == nil { self.ask(l) } }
+    }
+    func urlSession(_ s: URLSession, dataTask t: URLSessionDataTask, didReceive data: Data) {
+        guard !over, let l = lane(of: t) else { return }
+        var d = data[...]
+        while !d.isEmpty {
+            let k = min(d.count, length(l.i) - got[l.i]); if k <= 0 { break }
+            let n = d.prefix(k).withUnsafeBytes { pwrite(file, $0.baseAddress, k, off_t(l.i) * off_t(whole ? 0 : Self.piece) + off_t(got[l.i])) }
+            guard n == k else { return end(.disk) }
+            got[l.i] += k; d = d.dropFirst(k); moved = Date(); trouble = false; l.tries = 0
+            if got[l.i] < length(l.i) { continue }
+            if l.i + 1 < l.last, !taken[l.i + 1] { l.i += 1; taken[l.i] = true; continue }
+            l.task = nil; t.cancel(); return next(l)
+        }
+    }
+    func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError error: Error?) {
+        if !over, let l = lane(of: t) { fail(l, 0) }                    // not all of the stretch came
     }
 }
 

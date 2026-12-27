@@ -44,6 +44,7 @@ flowboxchild.ds-card:selected .ds-thumb { box-shadow: 0 0 0 3px @accent_color; }
 .ds-dim { opacity: 0.45; filter: saturate(0.6); }
 .ds-get { border-radius: 99px; padding: 10px; }
 .ds-new { padding: 4px 12px; font-size: 13px; }
+.ds-what { font-size: 0.85em; font-weight: 600; color: white; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
 .ds-pct { font-size: 1.5em; font-weight: 800; color: white; text-shadow: 0 1px 5px rgba(0,0,0,0.8); }
 .ds-add { border: 2px dashed alpha(currentColor, 0.25); border-radius: 12px; }
 .ds-scale trough { min-height: 8px; border-radius: 4px;
@@ -376,13 +377,31 @@ class Filling(Gtk.Overlay):
     def __init__(self):
         self.shade = Shade()
         super().__init__(child=self.shade, visible=False, can_target=False, overflow=Gtk.Overflow.HIDDEN, css_classes=["ds-thumb"])
-        self.pct = Gtk.Label(label="0 %", css_classes=["ds-pct", "numeric"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-        self.add_overlay(self.pct)
+        self.pct = Gtk.Label(label="0 %", css_classes=["ds-pct", "numeric"])
+        self.what = Gtk.Label(css_classes=["ds-what", "numeric"], ellipsize=3)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        box.append(self.pct)
+        box.append(self.what)
+        self.add_overlay(box)
 
-    def set_fraction(self, f):
+    def show(self, f, what):
         self.shade.f = min(1.0, max(0.0, f))
         self.shade.queue_draw()
         self.pct.set_label(f"{self.shade.f * 100:.0f} %")
+        self.what.set_label(what)
+
+
+def coming(got, size, what):
+    """What a download is doing right now, in words."""
+    if what == "retry":
+        return _("No connection, trying again…")
+    if what == "wait":
+        return _("Waiting for the one you picked…")
+    if what == "unpack":
+        return _("Unpacking…")
+    if not size:
+        return _("Connecting…")
+    return _("{} of {} MB").format(round(got / 1e6), round(size / 1e6))
 
 
 class Window(Adw.ApplicationWindow):
@@ -987,7 +1006,7 @@ class Window(Adw.ApplicationWindow):
                 self._renewed.add(name)
                 child = what[1].get_ancestor(Gtk.FlowBoxChild)
                 if child:
-                    self.download(child, what)
+                    self.download(child, what, False)
                     break
         return False
 
@@ -1060,35 +1079,38 @@ class Window(Adw.ApplicationWindow):
         if name in self.getting:
             pic.remove_css_class("ds-dim")
             icon.set_visible(False)
-            bar.set_fraction(self.getting[name])
+            bar.show(*self.getting[name])
             bar.set_visible(True)
 
-    def download(self, child, what=None):
+    def download(self, child, what=None, picked=True):
         """Fetch a theme. Several can come in at once: the one you clicked last goes up when it's here."""
         name = (what or child.gallery)[0]
-        self.wanted = name
+        if picked:
+            self.wanted = name
         if name in self.getting:
             return
-        self.getting[name] = 0.0
+        self.getting[name] = (0.0, _("Connecting…"))
         self.on_its_way(child, what or child.gallery)
 
         def work():
             try:
-                last = [0.0]
+                last = [None]
 
-                def step(f):                             # a few hundred MB: don't wake the window for every bit of it
-                    if f - last[0] >= 0.005 or f >= 1:
-                        last[0] = f
-                        GLib.idle_add(show, f)
-                tid = core.gallery_get(name, step)
+                def step(f, got, size, what):            # a few hundred MB: don't wake the window for every bit of it
+                    now = (round(f * 200), coming(got, size, what))
+                    if now != last[0]:
+                        last[0] = now
+                        GLib.idle_add(show, f, now[1])
+                tid = core.gallery_get(name, step, picked)
                 GLib.idle_add(done, tid, None)
             except Exception as e:
-                GLib.idle_add(done, None, str(e))
+                net = isinstance(e, OSError) and e.errno not in (28, 122, 30, 13)      # not the disk
+                GLib.idle_add(done, None, _("no answer from the internet. Click it again to carry on where it stopped") if net else str(e))
 
-        def show(f):
+        def show(f, text):
             if name in self.getting:
-                self.getting[name] = f
-                self.cards_of[name][3].set_fraction(f)
+                self.getting[name] = (f, text)
+                self.cards_of[name][3].show(f, text)
             return False
 
         def done(tid, err):
@@ -1100,7 +1122,7 @@ class Window(Adw.ApplicationWindow):
                 icon.set_visible(True)
                 if not what:
                     pic.add_css_class("ds-dim")
-                self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=5))
+                self.toast.add_toast(Adw.Toast(title=_("Couldn't download {}: {}").format(name, err), timeout=8))
                 return
             if what:                                     # new pictures for one you have: it stays where it is used
                 locks = self.c.get("locks") or {}

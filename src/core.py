@@ -4,7 +4,7 @@ A theme is a folder with numbered pictures and a theme.json that says when each 
 Once a day we work out today's timeline from the sun, render every picture that's needed in the
 exact size of your screens, and hand GNOME one small XML file. GNOME then crossfades between the
 pictures on its own – nothing of ours keeps running in the background."""
-import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, sys, tempfile, time, zipfile, threading
+import base64, bisect, functools, glob, hashlib, json, math, os, plistlib, re, shutil, subprocess, sys, tempfile, time, zipfile, zlib, threading
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))      # the daily update starts this file on its own
@@ -12,7 +12,7 @@ import sun
 from gi.repository import Gio
 
 APP_ID = "io.github.dazfasta.Dayscape"
-VERSION = "0.1.19"
+VERSION = "0.1.20"
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dayscape")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "dayscape")
 THEMES = os.path.join(DATA_DIR, "themes")
@@ -817,17 +817,51 @@ def gallery_thumb(name):
     return out
 
 
-def _from_dayscape(name, progress):
-    """One download of a landscape at a time: the window and the daily run never fetch the same one twice."""
+def _part(key):
+    return os.path.join(THEMES, f".part-{key}")
+
+
+def _tell(progress, got, size, what):
+    if progress:
+        progress(0.97 * got / size if size else 0.0, got, size, what)
+
+
+def _first_waits():
+    """Is somebody waiting for a landscape they clicked, here or in another Dayscape? Then the ones that renew themselves pause."""
     import fcntl
+    try:
+        with open(os.path.join(THEMES, ".first"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return False
+    except OSError:
+        return True
+
+
+def _from_dayscape(name, progress, picked):
+    """One download of a landscape at a time: the window and the daily run never fetch the same one twice.
+    Whoever comes second shows how far the first one is."""
+    import fcntl
+    import fetch
     os.makedirs(THEMES, exist_ok=True)
-    had = original_dir(name)
     with open(os.path.join(THEMES, f".lock-{ORIGINALS[name][1]}"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                _tell(progress, *(fetch.so_far(_part(ORIGINALS[name][1])) or (0, 0)), "load")
+                time.sleep(0.5)
         now = next((t for t in themes() if t["name"] == name and t.get("source") == "originals"), None)
-        if had and now and not is_old(now):                  # renewed while we waited
+        if now and not is_old(now):                          # came while we waited
             return os.path.basename(now["dir"])
-        return _fetch_dayscape(name, progress)
+        if not picked:
+            return _fetch_dayscape(name, progress, _first_waits)
+        with open(os.path.join(THEMES, ".first"), "w") as first:
+            try:
+                fcntl.flock(first, fcntl.LOCK_SH | fcntl.LOCK_NB)      # several can be waited for at once
+            except OSError:
+                pass
+            return _fetch_dayscape(name, progress, None)
 
 
 def renew_old():
@@ -841,33 +875,33 @@ def renew_old():
     n = 0
     for t in [t for t in themes() if is_old(t)]:
         try:
-            gallery_get(t["name"])
+            gallery_get(t["name"], picked=False)
             n += 1
         except Exception as e:                                # the old pictures stay, tried again next time
             print(f"Dayscape: new pictures for {t['name']} not fetched yet: {e}", file=sys.stderr)
     return n
 
 
-def _fetch_dayscape(name, progress):
+def _fetch_dayscape(name, progress, hold):
     """One of Dayscape's own landscapes: a zip with 8K pictures and the moments they belong to.
     Also how an older copy gets its new pictures: the same folder, swapped in one go."""
-    import urllib.request, zipfile
+    import fetch, zipfile
+    from i18n import _
     mb, key = ORIGINALS[name]
     os.makedirs(THEMES, exist_ok=True)
+    for old in glob.glob(os.path.join(glob.escape(THEMES), ".part-*")):      # half a download nobody came back to
+        try:
+            if time.time() - os.path.getmtime(old) > 14 * 86400:
+                os.remove(old)
+        except OSError:
+            pass
+    z = _part(key)
+    here = (fetch.so_far(z) or (0, 0))[0]
+    if shutil.disk_usage(THEMES).free < (2 * mb + 100) * 1e6 - here:         # the zip and the pictures, for a moment both
+        raise ValueError(_("There isn't enough space on the disk"))
+    fetch.fetch(f"{ORIGINALS_URL}{edition(name)[1]}/theme-{key}.zip", z, f"Dayscape/{VERSION}", functools.partial(_tell, progress), hold)
     tmp = tempfile.mkdtemp(prefix=".get-", dir=THEMES)          # same disk, so the move at the end is instant
     try:
-        z = os.path.join(tmp, "theme.zip")
-        req = urllib.request.Request(f"{ORIGINALS_URL}{edition(name)[1]}/theme-{key}.zip", headers={"User-Agent": f"Dayscape/{VERSION}"})
-        with urllib.request.urlopen(req, timeout=60) as r, open(z, "wb") as w:
-            size, got = int(r.headers.get("Content-Length") or 0), 0
-            total = size or mb * 1000000
-            while chunk := r.read(1 << 17):
-                w.write(chunk)
-                got += len(chunk)
-                if progress:
-                    progress(min(0.9, 0.9 * got / total))
-        if got < size:
-            raise ValueError("the download was cut off")
         pics = os.path.join(tmp, "theme")
         os.makedirs(pics)
         with zipfile.ZipFile(z) as f:
@@ -879,11 +913,11 @@ def _fetch_dayscape(name, progress):
                 with f.open(f"small-{i}.jpg") as r, open(image({"dir": pics}, i, True), "wb") as w:
                     shutil.copyfileobj(r, w)
                 if progress:
-                    progress(0.9 + 0.1 * (i + 1) / count)
+                    progress(0.97 + 0.03 * (i + 1) / count, 0, 0, "unpack")
         if "sun" in meta:
             with zipfile.ZipFile(z) as f, f.open("sunmask.png") as r, open(os.path.join(pics, "sunmask.png"), "wb") as w:
                 shutil.copyfileobj(r, w)
-        os.remove(z)
+        fetch.forget(z)
         _finish(pics, name, meta["kind"], meta["entries"], count, "originals",
                 more={k: meta[k] for k in ("moon", "water", "arc", "sun", "edition") if k in meta})
         dest = os.path.join(THEMES, "dayscape-" + key)
@@ -900,6 +934,9 @@ def _fetch_dayscape(name, progress):
             c["locks"] = {k: v for k, v in (c.get("locks") or {}).items() if v[0] != tid}
             save(c)
         return tid
+    except (zipfile.BadZipFile, KeyError, zlib.error):           # damaged on the way: next time from the start
+        fetch.forget(z)
+        raise ValueError(_("The download was damaged. Try again"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -919,9 +956,11 @@ def title(t):
     return t["name"] + (" (old)" if is_old(t) else "")
 
 
-def gallery_get(name, progress=None):
-    """Download one of the landscapes in the list and add it."""
-    return _from_dayscape(name, progress)
+def gallery_get(name, progress=None, picked=True):
+    """Download one of the landscapes in the list and add it.
+    progress(part of it all, bytes here, bytes in all, "connect" | "load" | "retry" | "wait" | "unpack")
+    picked = somebody clicked it: goes before the ones that renew themselves."""
+    return _from_dayscape(name, progress, picked)
 
 
 def import_any(path):

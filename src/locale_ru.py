@@ -242,4 +242,13 @@ T = {
     "Removes Dayscape, its themes and settings, and gives you your old wallpaper back": "Удаляет Dayscape, его темы и настройки и возвращает прежние обои",
     "Dayscape goes away with all its themes and settings, and your old wallpaper comes back. Your own photos are not touched.": "Dayscape исчезнет вместе со всеми темами и настройками, а прежние обои вернутся. Ваши собственные фото не затрагиваются.",
     "Couldn't remove Dayscape. Nothing was changed.": "Не удалось удалить Dayscape. Ничего не изменено.",
+    "There isn't enough space on the disk": "На диске не хватает места",
+    "The download was damaged. Try again": "Загрузка повреждена. Попробуйте ещё раз",
+    "No connection, trying again…": "Нет связи, пробуем снова…",
+    "Unpacking…": "Распаковка…",
+    "Connecting…": "Подключение…",
+    "{} of {} MB": "{} из {} МБ",
+    "no answer from the internet. Click it again to carry on where it stopped": "нет ответа из интернета. Нажмите ещё раз, чтобы продолжить",
+    "On screens up to 4K both look the same. Landscapes you already have stay as they are.": "На экранах до 4K разницы не видно. Пейзажи, которые у вас уже есть, останутся как есть.",
+    "Waiting for the one you picked…": "Ждёт выбранный вами…",
 }
