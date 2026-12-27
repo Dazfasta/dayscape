@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.22
+
+- **Windows: the window looks right when Windows enlarges things (125 %, 150 %, 175 % …).** The text grew but nothing around it did, so symbols were cut off and lines sat on top of each other. Now everything grows together, in every window
+- Windows: a bigger preview on small screens
+- Settings are behind a gear at the top right again. The tabs on Linux and the side panel on Windows are gone, so the wallpapers get all of the window
+
 ## 0.1.21
 
 - **A new landscape is on your screen within seconds.** The first six 8K pictures come first (about 36 MB instead of the whole download): the one for right now, and the rest of the day around it

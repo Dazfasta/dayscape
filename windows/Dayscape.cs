@@ -24,8 +24,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Dayscape")]
 [assembly: AssemblyProduct("Dayscape")]
 [assembly: AssemblyDescription("Wallpaper that follows the sun")]
-[assembly: AssemblyVersion("0.1.21.0")]
-[assembly: AssemblyFileVersion("0.1.21.0")]
+[assembly: AssemblyVersion("0.1.22.0")]
+[assembly: AssemblyFileVersion("0.1.22.0")]
 
 namespace Dayscape
 {
@@ -3161,20 +3161,20 @@ namespace Dayscape
         {
             Text = T.R("Feedback"); Font = Fluent.UI(10f); BackColor = Fluent.Bg; ForeColor = Fluent.Text;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false;
-            StartPosition = FormStartPosition.CenterParent; AutoScaleMode = AutoScaleMode.Dpi;
+            StartPosition = FormStartPosition.CenterParent; AutoScaleMode = AutoScaleMode.None;
             Fluent.Window(this);
-            int W = 460, m = 22;
+            int W = D.P(460), m = D.P(22);
             string info = "Dayscape " + Engine.MyVer + " · Windows " + (Environment.OSVersion.Version.Build >= 22000 ? "11" : "10") + " (" + Environment.OSVersion.Version.Build + ")";
-            var ask = new Label { Text = T.R("What is good, what is wrong, or what do you miss?"), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), Location = new Point(m, 18) };
+            var ask = new Label { Text = T.R("What is good, what is wrong, or what do you miss?"), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), Location = new Point(m, D.P(18)) };
             Color field = Fluent.Dark ? Color.FromArgb(45, 45, 45) : Color.White;
             var text = new TextBox { Multiline = true, AcceptsReturn = true, MaxLength = 5000, BorderStyle = BorderStyle.FixedSingle, BackColor = field, ForeColor = Fluent.Text,
-                                     ScrollBars = ScrollBars.None, Bounds = new Rectangle(m, 62, W - 2 * m, 130) };
-            var l2 = new Label { Text = T.R("Email or Discord, if you want an answer (optional)"), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), Location = new Point(m, 204) };
-            var who = new TextBox { MaxLength = 200, BorderStyle = BorderStyle.FixedSingle, BackColor = field, ForeColor = Fluent.Text, Bounds = new Rectangle(m, 246, W - 2 * m, 28) };
-            var also = new Label { Text = string.Format(T.R("Also sent: {0}"), info), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), ForeColor = Fluent.Sub, Location = new Point(m, 284) };
-            var say = new Label { AutoSize = true, MaximumSize = new Size(W - 2 * m - 130, 0), Location = new Point(m, 336) };
+                                     ScrollBars = ScrollBars.None, Bounds = new Rectangle(m, D.P(62), W - 2 * m, D.P(130)) };
+            var l2 = new Label { Text = T.R("Email or Discord, if you want an answer (optional)"), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), Location = new Point(m, D.P(204)) };
+            var who = new TextBox { MaxLength = 200, BorderStyle = BorderStyle.FixedSingle, BackColor = field, ForeColor = Fluent.Text, Bounds = new Rectangle(m, D.P(246), W - 2 * m, D.P(28)) };
+            var also = new Label { Text = string.Format(T.R("Also sent: {0}"), info), AutoSize = true, MaximumSize = new Size(W - 2 * m, 0), ForeColor = Fluent.Sub, Location = new Point(m, D.P(284)) };
+            var say = new Label { AutoSize = true, MaximumSize = new Size(W - 2 * m - D.P(130), 0), Location = new Point(m, D.P(336)) };
             var send = new FButton { Text = T.R("Send"), Kind = FButton.K.Accent, BackColor = Fluent.Bg, Enabled = false }.Fit();
-            send.Location = new Point(W - m - send.Width, 332);
+            send.Location = new Point(W - m - send.Width, D.P(332));
             text.TextChanged += (s, a) => send.Enabled = text.Text.Trim() != "";
             var ui = SynchronizationContext.Current;
             bool sent = false;
@@ -3201,7 +3201,7 @@ namespace Dayscape
             KeyPreview = true;
             KeyDown += (s, a) => { if (a.KeyCode == Keys.Escape) Close(); };
             Controls.AddRange(new Control[] { ask, text, l2, who, also, say, send });
-            ClientSize = new Size(W, 384);
+            ClientSize = new Size(W, D.P(384));
         }
     }
 
@@ -3316,7 +3316,7 @@ namespace Dayscape
         public string Big = "", SmallText = "", Chosen;          // Chosen: the screen you are choosing for (null = all)
         public event Action<Mon, MouseEventArgs> Hit;
         Mon hover; bool row;
-        const int Edge = 5, Gap = 26, Top0 = 16, Foot = 54;
+        static readonly int Edge = D.P(5), Gap = D.P(26), Top0 = D.P(16), Foot = D.P(54);
         public Preview() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); }
 
         /// <summary>Side by side on their stands; above each other just as they are on your desk.</summary>
@@ -3325,7 +3325,7 @@ namespace Dayscape
             if (Mons.Count == 0) return;
             var by = Mons.OrderBy(x => x.Real.X).ToList();
             row = by.Zip(by.Skip(1), (a, b) => a.Real.Right <= b.Real.Left + 8).All(x => x);
-            double w = Math.Max(60, Width - 48), h = Math.Max(40, Height - Top0 - Foot);
+            double w = Math.Max(60, Width - D.P(48)), h = Math.Max(40, Height - Top0 - Foot);
             if (row)
             {
                 double sum = by.Sum(x => (double)x.Real.Width), gaps = Gap * (by.Count - 1), f = Math.Min((w - gaps) / sum, h / by.Max(x => x.Real.Height)), left = (Width - gaps - f * sum) / 2;
@@ -3414,8 +3414,8 @@ namespace Dayscape
             var full = new Rectangle(0, 0, Width - 1, Height - 1);
             if (Mons.Count == 0 || Mons.All(x => x.Pic == null))
             {
-                using (var path = Round(full, 14)) using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);      // no theme yet: say what to do
-                TextRenderer.DrawText(g, T.R("Click a theme below to download it"), Font, Rectangle.Inflate(full, -12, -12), Fluent.Sub,
+                using (var path = Round(full, D.P(14))) using (var br = new SolidBrush(Fluent.Surface)) g.FillPath(br, path);      // no theme yet: say what to do
+                TextRenderer.DrawText(g, T.R("Click a theme below to download it"), Font, Rectangle.Inflate(full, -D.P(12), -D.P(12)), Fluent.Sub,
                                       TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
             }
@@ -3432,25 +3432,25 @@ namespace Dayscape
                 var r = m.At;
                 if (row)
                 {
-                    using (var b = new SolidBrush(Color.FromArgb(38, 40, 46))) g.FillRectangle(b, r.Left + r.Width / 2 - 13, r.Bottom - 1, 26, 13);
-                    Fluent.Fill(g, new RectangleF(r.Left + r.Width / 2 - 40, r.Bottom + 11, 80, 5), 2.5f, Color.FromArgb(52, 55, 62), Color.Empty);
+                    using (var b = new SolidBrush(Color.FromArgb(38, 40, 46))) g.FillRectangle(b, r.Left + r.Width / 2 - D.P(13), r.Bottom - 1, D.P(26), D.P(13));
+                    Fluent.Fill(g, new RectangleF(r.Left + r.Width / 2 - D.F(40), r.Bottom + D.F(11), D.F(80), D.F(5)), D.F(2.5), Color.FromArgb(52, 55, 62), Color.Empty);
                 }
-                var gl = Glass(m); var hole = Rectangle.Inflate(gl, -8, -8);               // the picture covers the middle: only what sticks out is painted
-                for (int i = 4; i >= 1; i--) Ring(g, new RectangleF(r.Left - i * 2, r.Top - i * 2 + 6, r.Width + i * 4, r.Height + i * 4), 10 + i * 2, hole, Color.FromArgb(20, 0, 0, 0));
-                Ring(g, r, 9, m.Pic == null ? Rectangle.Empty : hole, Color.FromArgb(23, 24, 28));
-                using (var path = Round(gl, 5))
+                var gl = Glass(m); var hole = Rectangle.Inflate(gl, -D.P(8), -D.P(8));               // the picture covers the middle: only what sticks out is painted
+                for (int i = 4; i >= 1; i--) Ring(g, new RectangleF(r.Left - D.F(i * 2), r.Top - D.F(i * 2 - 6), r.Width + D.F(i * 4), r.Height + D.F(i * 4)), D.F(10 + i * 2), hole, Color.FromArgb(20, 0, 0, 0));
+                Ring(g, r, D.F(9), m.Pic == null ? Rectangle.Empty : hole, Color.FromArgb(23, 24, 28));
+                using (var path = Round(gl, D.P(5)))
                 {
                     if (m.Pic != null) Pics.Paint(g, m.Pic, gl.Location, path);
                     if (m.Over != null && m.Alpha > 0) Pics.Paint(g, m.Over, gl.Location, path, m.Alpha);
                 }
                 if (Mons.Count < 2) continue;
                 bool on = m.Id == Chosen;
-                if (on || m == hover) using (var p = Fluent.Round(new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), 9)) using (var pen = new Pen(on ? Fluent.Accent : Color.FromArgb(200, 255, 255, 255), 3)) g.DrawPath(pen, p);
+                if (on || m == hover) using (var p = Fluent.Round(new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), D.F(9))) using (var pen = new Pen(on ? Fluent.Accent : Color.FromArgb(200, 255, 255, 255), D.F(3))) g.DrawPath(pen, p);
                 using (var f = Fluent.Strong(9f))
                 {
                     string name = m.Name + (m.Alone ? " · " + T.R("left alone") : "");
                     var ts = TextRenderer.MeasureText(g, name, f, Size.Empty, TextFormatFlags.NoPadding);
-                    var tag = new Rectangle(gl.Right - ts.Width - 28, gl.Top + 8, ts.Width + 20, ts.Height + 8);
+                    var tag = new Rectangle(gl.Right - ts.Width - D.P(28), gl.Top + D.P(8), ts.Width + D.P(20), ts.Height + D.P(8));
                     Fluent.Fill(g, tag, tag.Height / 2f, on ? Fluent.Accent : Color.FromArgb(170, 0, 0, 0), Color.Empty);
                     using (var b = new SolidBrush(on ? Fluent.AccentText : Color.White)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap }) g.DrawString(name, f, b, tag, sf);
                 }
@@ -3469,10 +3469,10 @@ namespace Dayscape
                 using (var fs = Fluent.UI(9f))
                 {
                     var s1 = g.MeasureString(Big, fb); var s2 = g.MeasureString(SmallText, fs);
-                    var box = new RectangleF((Width - s1.Width - s2.Width - 22) / 2, Height - s1.Height - 13, s1.Width + s2.Width + 22, s1.Height + 6);
-                    Fluent.Fill(g, box, 12, Color.FromArgb(170, 0, 0, 0), Color.Empty);
-                    g.DrawString(Big, fb, Brushes.White, box.Left + 9, box.Top + 3);
-                    using (var br = new SolidBrush(Color.FromArgb(220, 255, 255, 255))) g.DrawString(SmallText, fs, br, box.Left + 11 + s1.Width, box.Top + 3 + (s1.Height - s2.Height) / 2);
+                    var box = new RectangleF((Width - s1.Width - s2.Width - D.F(22)) / 2, Height - s1.Height - D.F(13), s1.Width + s2.Width + D.F(22), s1.Height + D.F(6));
+                    Fluent.Fill(g, box, D.F(12), Color.FromArgb(170, 0, 0, 0), Color.Empty);
+                    g.DrawString(Big, fb, Brushes.White, box.Left + D.F(9), box.Top + D.F(3));
+                    using (var br = new SolidBrush(Color.FromArgb(220, 255, 255, 255))) g.DrawString(SmallText, fs, br, box.Left + D.F(11) + s1.Width, box.Top + D.F(3) + (s1.Height - s2.Height) / 2);
                 }
         }
 
@@ -3480,7 +3480,7 @@ namespace Dayscape
         void Corners(Graphics g)
         {
             var full = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (var path = Round(full, 14)) using (var out_ = new Region(new Rectangle(-1, -1, Width + 2, Height + 2)))
+            using (var path = Round(full, D.P(14))) using (var out_ = new Region(new Rectangle(-1, -1, Width + 2, Height + 2)))
             {
                 out_.Exclude(path);
                 using (var b = new SolidBrush(BackColor)) g.FillRegion(b, out_);
@@ -3521,13 +3521,13 @@ namespace Dayscape
         public Card()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            Size = new Size(212, 152); Cursor = Cursors.Hand; Margin = new Padding(6);
+            Size = D.Z(212, 152); Cursor = Cursors.Hand; Margin = new Padding(D.P(6));
         }
-        const int In = 6;
+        static readonly int In = D.P(6);
         /// <summary>As wide as this: the picture keeps its shape and the name has its line.</summary>
         public void Wide(int w)
         {
-            int h = (w - 2 * In) * 9 / 16 + 2 * In + 32; if (Width != w || Height != h) Size = new Size(w, h);
+            int h = (w - 2 * In) * 9 / 16 + 2 * In + D.P(32); if (Width != w || Height != h) Size = new Size(w, h);
         }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -3538,8 +3538,8 @@ namespace Dayscape
             g.Clear(Parent != null ? Parent.BackColor : BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new Rectangle(In, In, Width - 2 * In, (int)((Width - 2 * In) * 9 / 16.0)); var all = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Fluent.Fill(g, all, 7, hover ? Fluent.CtrlHover : Fluent.Surface, Selected ? Color.Empty : Fluent.CtrlStroke);
-            if (Selected) using (var pen = new Pen(Fluent.Accent, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 2.5f, Height - 2.5f), 7)) g.DrawPath(pen, p);
+            Fluent.Fill(g, all, D.F(7), hover ? Fluent.CtrlHover : Fluent.Surface, Selected ? Color.Empty : Fluent.CtrlStroke);
+            if (Selected) using (var pen = new Pen(Fluent.Accent, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 2.5f, Height - 2.5f), D.F(7))) g.DrawPath(pen, p);
             if (IsAdd)
             {
                 using (var f = Fluent.Icons(18f))
@@ -3547,7 +3547,7 @@ namespace Dayscape
             }
             else
             {
-                using (var path = Fluent.Round(r, 5))
+                using (var path = Fluent.Round(r, D.F(5)))
                 {
                     if (Pic != null)
                     {
@@ -3558,7 +3558,7 @@ namespace Dayscape
                 }
                 if (InUse)
                 {
-                    var c = new RectangleF(r.Right - 31, r.Top + 7, 24, 24);
+                    var c = new RectangleF(r.Right - D.F(31), r.Top + D.F(7), D.F(24), D.F(24));
                     using (var b = new SolidBrush(Fluent.Accent)) g.FillEllipse(b, c);
                     using (var fi = Fluent.Icons(9.5f)) TextRenderer.DrawText(g, Fluent.Check, fi, Rectangle.Round(new RectangleF(c.X + 1, c.Y + 1, c.Width, c.Height)), Fluent.AccentText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
@@ -3567,14 +3567,14 @@ namespace Dayscape
                 using (var small = Fluent.Strong(9f))
                 {
                     var tf = TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
-                    var low = new Rectangle(r.X + 6, r.Y, r.Width - 12, r.Height - 7);
+                    var low = new Rectangle(r.X + D.P(6), r.Y, r.Width - D.P(12), r.Height - D.P(7));
                     TextRenderer.DrawText(g, Doing, small, new Rectangle(low.X + 1, low.Y + 1, low.Width, low.Height), Color.Black, tf);
                     TextRenderer.DrawText(g, Doing, small, low, Color.White, tf);
                 }
             else if (Coming >= 0)                  // the picture lights up from left to right until it is all there
             {
                 float x = r.X + r.Width * Coming / 100f;
-                using (var path = Fluent.Round(r, 5))
+                using (var path = Fluent.Round(r, D.F(5)))
                 using (var dark = new SolidBrush(Color.FromArgb(168, 0, 0, 0)))
                 using (var line = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
                 using (var f = Fluent.Strong(15f))
@@ -3585,7 +3585,7 @@ namespace Dayscape
                     g.FillRectangle(line, x - 1, r.Y, 2, r.Height);
                     g.Restore(was);
                     var tf = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
-                    var up = new Rectangle(r.X, r.Y - 9, r.Width, r.Height); var low = new Rectangle(r.X + 6, r.Y + 15, r.Width - 12, r.Height);
+                    var up = new Rectangle(r.X, r.Y - D.P(9), r.Width, r.Height); var low = new Rectangle(r.X + D.P(6), r.Y + D.P(15), r.Width - D.P(12), r.Height);
                     TextRenderer.DrawText(g, Coming + " %", f, new Rectangle(up.X + 1, up.Y + 2, up.Width, up.Height), Color.Black, tf);
                     TextRenderer.DrawText(g, Coming + " %", f, up, Color.White, tf);
                     using (var small = Fluent.Strong(9f))
@@ -3601,25 +3601,25 @@ namespace Dayscape
                 {
                     string txt = T.R(Theme != null && Theme.Starter ? "Get the rest" : "New pictures");
                     int tw = TextRenderer.MeasureText(g, txt, f, Size.Empty, TextFormatFlags.NoPadding).Width;
-                    Pill = new Rectangle(r.X + (r.Width - tw - 44) / 2, r.Y + (r.Height - 28) / 2, tw + 44, 28);
-                    Fluent.Fill(g, Pill, 14, Color.FromArgb(190, 0, 0, 0), Color.FromArgb(60, 255, 255, 255));
-                    TextRenderer.DrawText(g, "\uE896", fi, new Rectangle(Pill.X + 12, Pill.Y, 16, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                    TextRenderer.DrawText(g, txt, f, new Rectangle(Pill.X + 32, Pill.Y, tw + 4, Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    Pill = new Rectangle(r.X + (r.Width - tw - D.P(44)) / 2, r.Y + (r.Height - D.P(28)) / 2, tw + D.P(44), D.P(28));
+                    Fluent.Fill(g, Pill, D.F(14), Color.FromArgb(190, 0, 0, 0), Color.FromArgb(60, 255, 255, 255));
+                    TextRenderer.DrawText(g, "\uE896", fi, new Rectangle(Pill.X + D.P(12), Pill.Y, D.P(16), Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, txt, f, new Rectangle(Pill.X + D.P(32), Pill.Y, tw + D.P(4), Pill.Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
             string label = IsAdd ? "" : Item != null ? Item.Name : Theme.Title;
             if (Item != null && Coming < 0)
             {
                 // download mark on the picture and the size next to the name
-                var badge = new RectangleF(r.Right - 34, r.Bottom - 34, 26, 26);
+                var badge = new RectangleF(r.Right - D.F(34), r.Bottom - D.F(34), D.F(26), D.F(26));
                 using (var b = new SolidBrush(Color.FromArgb(170, 0, 0, 0))) g.FillEllipse(b, badge);
                 using (var fi = Fluent.Icons(10f))
                     TextRenderer.DrawText(g, "\uE896", fi, Rectangle.Round(badge), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 using (var f = Fluent.UI(9f))
-                    TextRenderer.DrawText(g, Item.MB + " MB", f, new Rectangle(In + 6, r.Bottom + 9, Width - 2 * In - 12, 20), Fluent.Sub, TextFormatFlags.Right | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, Item.MB + " MB", f, new Rectangle(In + D.P(6), r.Bottom + D.P(9), Width - 2 * In - D.P(12), D.P(20)), Fluent.Sub, TextFormatFlags.Right | TextFormatFlags.NoPadding);
             }
             using (var f = InUse ? Fluent.Strong(9.75f) : Fluent.UI(9.75f))
             {
-                var lr = new Rectangle(In + 6, r.Bottom + 8, Width - 2 * In - 12 - (Item != null ? 52 : 0), 22);
+                var lr = new Rectangle(In + D.P(6), r.Bottom + D.P(8), Width - 2 * In - D.P(12) - (Item != null ? D.P(52) : 0), D.P(22));
                 TextRenderer.DrawText(g, label, f, lr, IsAdd ? Fluent.Sub : Fluent.Text, TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             }
         }
@@ -3641,15 +3641,15 @@ namespace Dayscape
         public string When = "";
         public int Index, Start;
         public bool Current, Kept;
-        public Thumb() { DoubleBuffered = true; Size = new Size(124, 90); Cursor = Cursors.Hand; Margin = new Padding(3, 0, 3, 0); }
+        public Thumb() { DoubleBuffered = true; Size = D.Z(124, 90); Cursor = Cursors.Hand; Margin = new Padding(D.P(3), 0, D.P(3), 0); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            var r = new Rectangle(3, 3, Width - 6, (int)((Width - 6) * 9 / 16.0));
-            using (var path = Preview.Round(r, 7))
+            var r = new Rectangle(D.P(3), D.P(3), Width - D.P(6), (int)((Width - D.P(6)) * 9 / 16.0));
+            using (var path = Preview.Round(r, D.P(7)))
             {
                 if (was != null) Pics.Paint(g, was, r.Location, path);
                 if (Pic != null)
@@ -3658,11 +3658,11 @@ namespace Dayscape
                     Pics.Paint(g, fit, r.Location, path, was != null && glide != null ? glide.F : 1);
                 }
                 else if (was == null) using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
-                if (Current) using (var pen = new Pen(Fluent.Accent, 3)) g.DrawPath(pen, path);
+                if (Current) using (var pen = new Pen(Fluent.Accent, D.F(3))) g.DrawPath(pen, path);
             }
             string label = When + (Kept ? "  ✓" : "");                 // ✓ = kept all day
             using (var f = new Font("Segoe UI", 9f, Current ? FontStyle.Bold : FontStyle.Regular))
-                TextRenderer.DrawText(g, label, f, new Rectangle(0, r.Bottom + 2, Width, 18), Current ? Fluent.Text : Fluent.Sub, TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, label, f, new Rectangle(0, r.Bottom + D.P(2), Width, D.P(18)), Current ? Fluent.Text : Fluent.Sub, TextFormatFlags.HorizontalCenter);
         }
     }
 
@@ -3679,7 +3679,7 @@ namespace Dayscape
             placing = true;
             SuspendLayout();
             int x = 0, y = 0, row = 0, W = Width - SystemInformation.VerticalScrollBarWidth - 2; var o = AutoScrollPosition;
-            int many = Math.Max(2, W / 252), wide = W / many - 12;           // the cards fill the row, however wide the window is
+            int many = Math.Max(2, W / D.P(252)), wide = W / many - 2 * D.P(6);           // the cards fill the row, however wide the window is
             foreach (var c in Controls.OfType<Card>()) c.Wide(wide);
             foreach (Control c in Controls)
             {
@@ -3708,7 +3708,7 @@ namespace Dayscape
         Label sunLbl = new Label(), status = new Label();
         FProgress prog = new FProgress();
         FSheet main = new FSheet(), page = new FSheet { Visible = false };          // the wallpapers, and the settings in the same place
-        FNav home = new FNav { Glyph = "\uE91B" }, sets = new FNav { Glyph = Fluent.Gear }, say = new FNav { Glyph = "\uED15" }, donate = new FNav { Glyph = "\uEB52", Tint = Color.FromArgb(240, 92, 132) }, upd = new FNav { Glyph = Fluent.Sync, Visible = false };
+        FNav home = new FNav { Glyph = "\uE72B", Small = true, Visible = false }, sets = new FNav { Glyph = Fluent.Gear, Small = true }, donate = new FNav { Glyph = "\uEB52", Tint = Color.FromArgb(240, 92, 132) }, upd = new FNav { Glyph = Fluent.Sync, Visible = false };
         readonly System.Windows.Forms.Timer tone = new System.Windows.Forms.Timer { Interval = 260 };      // the window takes the picture's colours when it rests
         Shelf cards = new Shelf();
         FTip tip = new FTip { AutoPopDelay = 15000, InitialDelay = 400 };
@@ -3729,27 +3729,24 @@ namespace Dayscape
             Text = "Dayscape";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = Fluent.UI(10f);
-            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleMode = AutoScaleMode.None;
             Tone(false);
             BackColor = Fluent.Side; ForeColor = Fluent.Text; DoubleBuffered = true;
             Fluent.Window(this); HandleCreated += (s, a_) => Look.Caption(this, Fluent.Side, Fluent.Dark);
             main.BackColor = page.BackColor = Fluent.Bg;
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size = new Size(Math.Min(1240, area.Width - 40), Math.Min(920, area.Height - 30));
-            MinimumSize = new Size(640, 560);
+            Size = new Size(Math.Min(D.P(1240), area.Width - 40), Math.Min(D.P(920), area.Height - 30));
+            MinimumSize = new Size(Math.Min(D.P(640), area.Width - 40), Math.Min(D.P(560), area.Height - 30));
             StartPosition = FormStartPosition.CenterScreen;
 
-            home.Text = T.R("Wallpaper"); home.On = true; home.Click += (s, a_) => { if (Settings != null) Settings.Close(); };
-            sets.Text = T.R("Settings"); sets.Click += (s, a_) => OpenSettings();
-            tip.SetToolTip(sets, T.R("Your city, the moon, transitions, lock screen, language and more"));
-            say.Text = T.R("Feedback"); say.Click += (s, a_) => { using (var f = new FeedbackForm()) f.ShowDialog(this); };
-            tip.SetToolTip(say, T.R("What is good, what is wrong, or what do you miss?"));
-
+            tip.SetToolTip(home, T.R("Wallpaper")); home.Click += (s, a_) => { if (Settings != null) Settings.Close(); };
+            sets.Text = T.R("Settings"); sets.Click += (s, a_) => { if (Settings != null) Settings.Close(); else OpenSettings(); };      // once more: back again
+            tip.SetToolTip(sets, T.R("Settings") + "\n" + T.R("Your city, the moon, transitions, lock screen, language and more"));
             donate.Text = T.R("Donate"); donate.Visible = Engine.DonateUrl != "";
             donate.Click += (s, a_) => { try { Process.Start(Engine.DonateUrl); } catch { } };
             tip.SetToolTip(donate, T.R("Dayscape is free – a small gift keeps it going"));
 
-            play.Size = new Size(40, 36);
+            play.Size = D.Z(40, 36);
             play.Click += (s, a_) => { if (playing != null) StopPlay(true); else Play(); };
             tip.SetToolTip(play, T.R("Play the whole day in ten seconds"));
             reel.Tick += (s, a_) => { if (playing == null) return; if (playing.Elapsed.TotalSeconds >= 10 || WindowState == FormWindowState.Minimized) StopPlay(true); else UpdatePreview(); };
@@ -3797,14 +3794,14 @@ namespace Dayscape
             prog.VisibleChanged += (s, a_) => Arrange();
             prog.Finished += () => Arrange();
 
-            status.AutoSize = true; status.ForeColor = Fluent.Sub; status.Font = Fluent.UI(9f); status.BackColor = Color.Transparent;
+            status.AutoSize = true; status.AutoEllipsis = true; status.ForeColor = Fluent.Sub; status.Font = Fluent.UI(9f); status.BackColor = Color.Transparent;
             foreach (var b in new Control[] { play, now, slider, sunLbl, prog, cardsBox, use }) b.BackColor = Fluent.Bg;
-            use.Text = T.R("Use as wallpaper"); use.Height = 36; use.Fit();
+            use.Text = T.R("Use as wallpaper"); use.Height = D.P(36); use.Fit();
             use.Click += (s, a_) => UseSelected();
             tip.SetToolTip(use, T.R("Your wallpaper follows the sun with this theme – on every screen"));
 
             main.Controls.AddRange(new Control[] { preview, play, now, slider, sunLbl, strip, prog, cardsBox, use });
-            Controls.AddRange(new Control[] { home, sets, say, status, upd, donate, page, main });
+            Controls.AddRange(new Control[] { home, sets, status, upd, donate, page, main });
             Resize += (s, a_) => Arrange();
             tone.Tick += (s, a_) => { tone.Stop(); Tone(true); };
 
@@ -3822,37 +3819,37 @@ namespace Dayscape
         void Arrange()
         {
             if (WindowState == FormWindowState.Minimized || ClientSize.Width < 10) return;
-            bool slim = ClientSize.Width < 900; int side = slim ? 56 : 232, foot = ClientSize.Height - 8;       // a narrow window keeps only the symbols, as Windows does
-            var menu = new[] { home, sets, say }; for (int i = 0; i < menu.Length; i++) menu[i].SetBounds(8, 8 + i * 42, side - 16, 38);
-            foreach (var n in new[] { home, sets, say, upd, donate }) { n.Small = slim; n.Invalidate(); }
-            tip.SetToolTip(home, slim ? home.Text : null);
-            if (donate.Visible) { donate.SetBounds(8, foot - 38, side - 16, 38); foot -= 42; }
-            if (upd.Visible) { upd.SetBounds(8, foot - 38, side - 16, 38); foot -= 42; }
-            status.MaximumSize = new Size(side - 40, 0); status.Visible = !slim; status.Location = new Point(20, foot - status.Height - 10);
-            main.SetBounds(side, 6, ClientSize.Width - side, ClientSize.Height - 6); page.Bounds = main.Bounds;
+            // on top: what is going on, and to the right Donate and the gear. Below it, all of the window
+            int gap = D.P(8), line = D.P(36), bar = D.P(52), high = (bar - line) / 2, right = ClientSize.Width - D.P(20);
+            sets.SetBounds(right -= D.P(40), high, D.P(40), line);
+            foreach (var n in new[] { donate, upd }) if (n.Visible) { int wide = n.Need; n.SetBounds(right -= wide + D.P(4), high, wide, line); }
+            home.SetBounds(D.P(20), high, D.P(40), line);
+            int left = home.Visible ? home.Right + gap : D.P(28);
+            status.Location = new Point(left, (bar - status.Height) / 2); status.MaximumSize = new Size(Math.Max(D.P(60), right - left - D.P(16)), status.Font.Height + D.P(3));
+            main.SetBounds(0, bar, ClientSize.Width, ClientSize.Height - bar); page.Bounds = main.Bounds;
             Invalidate();
-            int W = main.Width, H = main.Height, m = 28;
-            int top = 22, cardsMin = 225;                        // room for one row of themes
+            int W = main.Width, H = main.Height, m = D.P(28);
+            int top = D.P(16), cardsMin = D.P(H < D.P(700) ? 140 : 225);                        // room for one row of themes
             bool any = selected != null;                         // no theme yet: no slider and no strip, just the themes
             play.Visible = now.Visible = slider.Visible = strip.Visible = any;
-            int stripH = !any ? 0 : strip.Controls.Count * 90 > W - 2 * m ? 118 : 98;      // the day's pictures (+ room for a scrollbar)
-            bool beside = W - 2 * m - play.Width - now.Width - use.Width - 40 >= 260;      // room for the button next to the slider
-            int pvH = any ? Math.Max(110, Math.Min(440, H - top - 70 - stripH - cardsMin - (beside ? 0 : 44))) : 130;
+            int stripH = !any ? 0 : D.P(strip.Controls.Count * D.P(90) > W - 2 * m ? 118 : 98);      // the day's pictures (+ room for a scrollbar)
+            bool beside = W - 2 * m - play.Width - now.Width - use.Width - D.P(40) >= D.P(260);      // room for the button next to the slider
+            int pvH = any ? Math.Max(D.P(110), Math.Min(D.P(440), H - top - D.P(70) - stripH - cardsMin - (beside ? 0 : D.P(44)))) : D.P(130);
             use.Visible = any;
             preview.SetBounds(m, top, W - 2 * m, pvH);
             preview.Place();
-            int y = top + pvH + 12;
+            int y = top + pvH + D.P(12);
             play.Location = new Point(m, y);
-            now.Location = new Point(play.Right + 8, y); now.Height = play.Height;
-            use.Location = beside ? new Point(W - m - use.Width, y) : new Point(m, y + 58 + stripH);
-            slider.SetBounds(now.Right + 12, y, (beside ? use.Left - 12 : W - m) - now.Right - 12, 54);
-            sunLbl.Location = new Point(slider.Left + 8, y + 36);
-            y += any ? 58 : 4;
-            strip.SetBounds(m - 3, y, W - 2 * m + 6, stripH - 2);
+            now.Location = new Point(play.Right + gap, y); now.Height = play.Height;
+            use.Location = beside ? new Point(W - m - use.Width, y) : new Point(m, y + D.P(58) + stripH);
+            slider.SetBounds(now.Right + D.P(12), y, (beside ? use.Left - D.P(12) : W - m) - now.Right - D.P(12), D.P(54));
+            sunLbl.Location = new Point(slider.Left + gap, y + D.P(36));
+            y += D.P(any ? 58 : 4);
+            strip.SetBounds(m - D.P(3), y, W - 2 * m + D.P(6), stripH - 2);
             FitStrip();
-            y += stripH + (any && !beside ? 44 : 0);
-            if (prog.Visible) { prog.SetBounds(m, y, W - 2 * m, 22); y += 30; }         // only takes room while something is downloading
-            cardsBox.SetBounds(m - 6, y, W - 2 * m + 12, Math.Max(60, H - y));
+            y += stripH + (any && !beside ? D.P(44) : 0);
+            if (prog.Visible) { prog.SetBounds(m, y, W - 2 * m, D.P(22)); y += D.P(30); }         // only takes room while something is downloading
+            cardsBox.SetBounds(m - D.P(6), y, W - 2 * m + D.P(12), Math.Max(D.P(60), H - y));
             if (any && ready && smallSize != Shape() && smalls.Count > 0) UpdatePreview();
         }
 
@@ -3957,7 +3954,7 @@ namespace Dayscape
             Put("My pictures", add);
             foreach (var g in groups.OrderBy(x => { int i = Array.IndexOf(Gallery.Order, x.Key); return x.Key == "My pictures" ? 100 : i < 0 ? 99 : i; }).ThenBy(x => x.Key))
             {
-                var h = new Label { Text = (g.Key == "Dayscape Originals" ? g.Key + " 2026" : T.R(g.Key == "My pictures" ? "Add Picture" : g.Key)), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(7, cards.Controls.Count == 0 ? 2 : 16, 0, 2) };
+                var h = new Label { Text = (g.Key == "Dayscape Originals" ? g.Key + " 2026" : T.R(g.Key == "My pictures" ? "Add Picture" : g.Key)), AutoSize = true, Font = Fluent.Strong(11.5f), ForeColor = Fluent.Text, Margin = new Padding(D.P(7), D.P(cards.Controls.Count == 0 ? 2 : 16), 0, D.P(2)) };
                 if (g.Key == "Dayscape Originals") tip.SetToolTip(h, T.R("Made by Dayscape with AI, for every time of day"));
                 cards.Controls.Add(h);
                 cards.Controls.AddRange(g.Value.ToArray());
@@ -4217,7 +4214,7 @@ namespace Dayscape
         /// <summary>Thumbnails a little smaller when there are many, so the whole day fits without scrolling.</summary>
         void FitStrip()
         {
-            int n = Math.Max(1, strip.Controls.Count), w = Math.Max(84, Math.Min(124, strip.ClientSize.Width / n - 6));
+            int n = Math.Max(1, strip.Controls.Count), w = Math.Max(D.P(84), Math.Min(D.P(124), strip.ClientSize.Width / n - D.P(6)));
             foreach (Control c in strip.Controls) if (c.Width != w) c.Width = w;
         }
 
@@ -4257,7 +4254,7 @@ namespace Dayscape
                 {
                     if (th.IsDisposed) return;
                     Image im = null; var to = th;
-                    try { im = Pics.Cover(of.Small(th.Index), 240, 135); } catch { }
+                    try { im = Pics.Cover(of.Small(th.Index), Math.Max(240, D.P(128)), Math.Max(135, D.P(72))); } catch { }
                     if (im != null) ui.Post(__ => { if (to.IsDisposed) { im.Dispose(); return; } to.Come(im); }, null);
                 }
             });
@@ -4390,7 +4387,7 @@ namespace Dayscape
                 var f = e.Data.GetData(DataFormats.FileDrop) as string[];
                 if (f == null || prog.Visible || !f.Any(x => Photos.Is(x) || Dropped(x) || Directory.Exists(x))) return;
                 e.Effect = DragDropEffects.Copy;
-                sign.Bounds = selected == null ? preview.Bounds : new Rectangle(strip.Left + 3, strip.Top, strip.Width - 6, 74); sign.Visible = true; sign.BringToFront();
+                sign.Bounds = selected == null ? preview.Bounds : new Rectangle(strip.Left + D.P(3), strip.Top, strip.Width - D.P(6), D.P(74)); sign.Visible = true; sign.BringToFront();
             };
             DragLeave += (s, e) => sign.Visible = false;
             DragDrop += (s, e) =>
@@ -4430,17 +4427,17 @@ namespace Dayscape
             int again = -1;
             StopPlay(true);
             var s = Settings = new SettingsForm(en, scroll) { TopLevel = false, FormBorderStyle = FormBorderStyle.None, Dock = DockStyle.None };
-            Action fit = () => s.SetBounds(1, 10, page.Width - 1, page.Height - 10);
+            Action fit = () => s.SetBounds(0, 1, page.Width, page.Height - 1);
             EventHandler sized = (a, b) => fit(); page.Resize += sized;
             s.FormClosed += (a, b) =>
             {
-                page.Resize -= sized; again = s.Again; Settings = null; page.Visible = false; main.Visible = true; home.On = true; sets.On = false;
+                page.Resize -= sized; again = s.Again; Settings = null; page.Visible = false; main.Visible = true; home.Visible = sets.On = false;
                 if (en.IsGone) { BeginInvoke((Action)Close); return; }
                 if (IsDisposed || Disposing || !IsHandleCreated) return;
                 if (again >= 0) { BeginInvoke((Action)(() => en.Reopen(again))); return; }
                 Sync();
             };
-            page.Controls.Add(s); fit(); s.Show(); page.Visible = true; main.Visible = false; page.BringToFront(); home.On = false; sets.On = true; s.Focus();
+            page.Controls.Add(s); fit(); s.Show(); page.Visible = true; main.Visible = false; page.BringToFront(); home.Visible = sets.On = true; Arrange(); s.Focus();
         }
 
         void ClearSmalls()
@@ -4470,20 +4467,20 @@ namespace Dayscape
         public Control Ctl;
         public FRow() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); BackColor = Fluent.Surface; ForeColor = Fluent.Text; }
         public void Say(string title, string sub) { if (Title == title && Sub == sub) return; Title = title; Sub = sub; Invalidate(); }
-        public void Put() { if (Ctl != null) Ctl.Location = new Point(Width - 16 - Ctl.Width, (Height - Ctl.Height) / 2); }
+        public void Put() { if (Ctl != null) Ctl.Location = new Point(Width - D.P(16) - Ctl.Width, (Height - Ctl.Height) / 2); }
         protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Put(); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.Clear(Fluent.Bg); g.SmoothingMode = SmoothingMode.AntiAlias;
-            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 6, Fluent.Surface, Fluent.Stroke);
-            int w = Width - 34 - (Ctl != null && Ctl.Visible ? Ctl.Width + 12 : 0);
+            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), D.F(6), Fluent.Surface, Fluent.Stroke);
+            int w = Width - D.P(34) - (Ctl != null && Ctl.Visible ? Ctl.Width + D.P(12) : 0);
             var fl = TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
             using (var f1 = Fluent.UI(10f)) using (var f2 = Fluent.UI(8.75f))
             {
                 int h1 = f1.Height + 1, h2 = Sub == "" ? 0 : f2.Height + 1, y = (Height - h1 - h2) / 2;
-                TextRenderer.DrawText(g, Title, f1, new Rectangle(18, y, w, h1), Fluent.Text, fl);
-                if (h2 > 0) TextRenderer.DrawText(g, Sub, f2, new Rectangle(18, y + h1, w, h2), Fluent.Sub, fl);
+                TextRenderer.DrawText(g, Title, f1, new Rectangle(D.P(18), y, w, h1), Fluent.Text, fl);
+                if (h2 > 0) TextRenderer.DrawText(g, Sub, f2, new Rectangle(D.P(18), y + h1, w, h2), Fluent.Sub, fl);
             }
         }
     }
@@ -4498,12 +4495,12 @@ namespace Dayscape
             Box.BackColor = Fluent.Ctrl; Box.ForeColor = Fluent.Text; Controls.Add(Box);
             Box.GotFocus += (s, a) => Invalidate(); Box.LostFocus += (s, a) => Invalidate();
         }
-        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Box.SetBounds(10, (Height - Box.PreferredHeight) / 2 + 1, Width - 20, Box.PreferredHeight); }
+        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Box.SetBounds(D.P(10), (Height - Box.PreferredHeight) / 2 + 1, Width - D.P(20), Box.PreferredHeight); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; bool f = Box.Focused;
             g.Clear(Fluent.Surface); g.SmoothingMode = SmoothingMode.AntiAlias;
-            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 4, Fluent.Ctrl, Fluent.CtrlStroke);
+            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), D.F(4), Fluent.Ctrl, Fluent.CtrlStroke);
             using (var pen = new Pen(f ? Fluent.Accent : Fluent.Sub, f ? 2 : 1)) g.DrawLine(pen, 3, Height - 1.5f, Width - 4, Height - 1.5f);
         }
     }
@@ -4516,14 +4513,26 @@ namespace Dayscape
         FTip tip = new FTip { AutoPopDelay = 15000 };
         Engine en;
         FRow top;
-        int y = 8;
-        const int W = 640, Pad = 20; int In = W - 2 * Pad - 18;
+        int y = D.P(8);
+        static readonly int W = D.P(640), Pad = D.P(20); int In = W - 2 * Pad - D.P(18);
         /// <summary>As wide as the window lets them, but never so wide that a switch is far from its words.</summary>
         void Wide()
         {
-            if (!ready) return; int to = Math.Max(440, Math.Min(900, box.ClientSize.Width - 2 * Pad - 12)); if (to == In) return; int more = to - In; In = to;
-            box.SuspendLayout(); foreach (Control c in box.Controls) { if (c is FRow) { c.Width = to; c.Invalidate(); foreach (Control k in c.Controls) if (k is Panel && k.Dock == DockStyle.None && k.Left == 18) k.Width = to - 36; } else if (c == gone) c.Left += more; } box.ResumeLayout();
+            if (!ready) return;
+            int to = Math.Max(D.P(440), Math.Min(D.P(900), box.ClientSize.Width - 2 * Pad - D.P(12))), mid = Math.Max(Pad, (box.ClientSize.Width - to) / 2);
+            if (to == In && mid == from) return;
+            int more = to - In, step = mid - from; In = to; from = mid;
+            box.SuspendLayout();
+            foreach (Control c in box.Controls)
+            {
+                c.Left += step + (c == gone ? more : 0);
+                if (!(c is FRow)) continue;
+                c.Width = to; c.Invalidate();
+                foreach (Control k in c.Controls) if (k is Panel && k.Dock == DockStyle.None && k.Left == D.P(18)) k.Width = to - D.P(36);
+            }
+            box.ResumeLayout();
         }
+        int from = Pad;                               // where the rows begin: in the middle of a wide window
         bool ready; Control gone;
 
         /// <summary>Close and open again in the new look.</summary>
@@ -4531,16 +4540,16 @@ namespace Dayscape
 
         void Head(string text)
         {
-            var l = new Label { Text = text, AutoSize = true, Font = Fluent.Strong(11f), Location = new Point(Pad, y + 8) };
-            box.Controls.Add(l); y += 38;
+            var l = new Label { Text = text, AutoSize = true, Font = Fluent.Strong(11f), Location = new Point(Pad, y + D.P(8)) };
+            box.Controls.Add(l); y += D.P(38);
         }
 
         FRow Row(string title, string sub, Control right, string help)
         {
-            var r = new FRow { Title = title, Sub = sub, Ctl = right, Bounds = new Rectangle(Pad, y, In, 62) };
+            var r = new FRow { Title = title, Sub = sub, Ctl = right, Bounds = new Rectangle(Pad, y, In, D.P(62)) };
             if (right != null) { r.Controls.Add(right); if (right.BackColor != Fluent.Ctrl) right.BackColor = Fluent.Surface; tip.SetToolTip(right, help); }
             tip.SetToolTip(r, help);
-            box.Controls.Add(r); y += 66;
+            box.Controls.Add(r); y += D.P(66);
             return r;
         }
 
@@ -4557,11 +4566,11 @@ namespace Dayscape
         void Under(FRow on, FRow r)
         {
             var t = (FToggle)on.Ctl;
-            if (!t.Checked) { r.Visible = false; y -= 66; }
+            if (!t.Checked) { r.Visible = false; y -= D.P(66); }
             t.CheckedChanged += (s, a) =>
             {
                 box.SuspendLayout();
-                foreach (Control c in box.Controls) if (c != r && c.Top >= r.Top + (t.Checked ? 0 : 1)) c.Top += t.Checked ? 66 : -66;
+                foreach (Control c in box.Controls) if (c != r && c.Top >= r.Top + (t.Checked ? 0 : 1)) c.Top += D.P(t.Checked ? 66 : -66);
                 r.Visible = t.Checked;
                 box.ResumeLayout();
             };
@@ -4569,7 +4578,7 @@ namespace Dayscape
 
         FCombo Choice(string title, string sub, string help, string[] items, int sel, Action<int> done)
         {
-            var c = new FCombo { Width = 220, Items = items };
+            var c = new FCombo { Width = D.P(220), Items = items };
             c.SelectedIndex = Math.Max(0, sel);
             int now = c.SelectedIndex;
             c.SelectedIndexChanged += (s, a) => { if (c.SelectedIndex == now) return; now = c.SelectedIndex; done(now); };
@@ -4581,14 +4590,14 @@ namespace Dayscape
         {
             en = e;
             Text = T.R("Settings");
-            Font = Fluent.UI(10f); AutoScaleMode = AutoScaleMode.Dpi;
+            Font = Fluent.UI(10f); AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Fluent.Bg; ForeColor = Fluent.Text;
             Fluent.Window(this);
             box.BackColor = Fluent.Bg; Fluent.Theme(box, false);
             Controls.Add(box);
-            ClientSize = new Size(W, Math.Min(720, Screen.FromPoint(Cursor.Position).WorkingArea.Height - 90));
+            ClientSize = new Size(W, Math.Min(D.P(720), Screen.FromPoint(Cursor.Position).WorkingArea.Height - 90));
 
             var offBtn = new FButton { Text = T.R("Turn off Dayscape"), Visible = en.On }.Fit();
             offBtn.Click += (s, a) => { en.TurnOff(); Again = 0; Close(); };
@@ -4648,7 +4657,7 @@ namespace Dayscape
             Choice(T.R("Language"), "", T.R("The language of this app and its icon by the clock"), new[] { T.R("Follow the device"), "English", "Deutsch", "Español", "Français", "Polski", "Português", "Русский", "Svenska" },
                    Array.IndexOf(codes, Store.Str(en.C, "language", "system")), i => { en.C["language"] = codes[i]; Store.Save(en.C); T.Set(codes[i]); Reload(); });
             About();
-            box.Controls.Add(new Label { Bounds = new Rectangle(0, y, 1, 16) });
+            box.Controls.Add(new Label { Bounds = new Rectangle(0, y, 1, D.P(16)) });
             KeyPreview = true;
             KeyDown += (s, a) => { if (a.KeyCode == Keys.Escape) Close(); };
             ready = true; box.Resize += (s, a) => Wide(); Wide();
@@ -4657,9 +4666,9 @@ namespace Dayscape
 
         void Where()
         {
-            var field = new FField { Size = new Size(230, 32) };
-            var find = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Here, Size = new Size(32, 32), Location = new Point(236, 0), BackColor = Fluent.Surface };
-            var both = new Panel { Size = new Size(268, 32) };
+            var field = new FField { Size = D.Z(230, 32) };
+            var find = new FButton { Kind = FButton.K.Subtle, Glyph = Fluent.Here, Size = D.Z(32, 32), Location = D.At(236, 0), BackColor = Fluent.Surface };
+            var both = new Panel { Size = D.Z(268, 32) };
             both.Controls.Add(field); both.Controls.Add(find);
             var row = Row(T.R("Location"), "", both, T.R("Sunrise and sunset are worked out for this place"));
             tip.SetToolTip(field.Box, T.R("Type your city – the sun is calculated for that place"));
@@ -4742,7 +4751,7 @@ namespace Dayscape
                 up.Kind = have ? FButton.K.Accent : FButton.K.Standard;
                 Say(have ? string.Format(T.R("Update to {0}"), en.NewVer) : T.R("Check for updates"));
             };
-            var bar = new Panel { Visible = false, BackColor = Fluent.Surface, Bounds = new Rectangle(18, 20, In - 36, 22) };
+            var bar = new Panel { Visible = false, BackColor = Fluent.Surface, Bounds = new Rectangle(D.P(18), D.P(20), In - D.P(36), D.P(22)) };
             var prog = new FProgress { Dock = DockStyle.Fill };
             bar.Controls.Add(prog); row.Controls.Add(bar);
             Action Run = () =>
@@ -4773,7 +4782,10 @@ namespace Dayscape
 
         void About()
         {
-            y += 14;
+            var fb = new FButton { Text = T.R("Feedback") }.Fit(); string what = T.R("What is good, what is wrong, or what do you miss?");
+            Row(T.R("Feedback"), what, fb, what);
+            fb.Click += (s, a) => { using (var f = new FeedbackForm()) f.ShowDialog(FindForm()); };
+            y += D.P(14);
             var un = new FButton { Text = T.R("Uninstall Dayscape…") }.Fit();
             un.Location = new Point(Pad + In - un.Width, y); gone = un;
             tip.SetToolTip(un, T.R("Removes Dayscape, its themes and settings, and gives you your old wallpaper back"));
@@ -4786,7 +4798,7 @@ namespace Dayscape
                 en.Uninstall();
             };
             un.BackColor = Fluent.Bg; box.Controls.Add(un);
-            y += 40;
+            y += D.P(40);
         }
     }
 
@@ -4906,17 +4918,17 @@ namespace Dayscape
         public SetupForm()
         {
             bool have = File.Exists(Store.Exe);
-            Text = "Dayscape"; Font = Fluent.UI(10f); AutoScaleMode = AutoScaleMode.Dpi;
+            Text = "Dayscape"; Font = Fluent.UI(10f); AutoScaleMode = AutoScaleMode.None;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Fluent.Bg; ForeColor = Fluent.Text; ClientSize = new Size(460, 300); Fluent.Window(this);
-            var pic = new PictureBox { Image = new Icon(Icon, 64, 64).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(198, 24, 64, 64) };
-            var h = new Label { Text = "Dayscape " + Engine.MyVer, Font = Fluent.Strong(16f), TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(10, 94, 440, 36) };
-            var t = new Label { Text = T.R("Wallpaper that follows the sun"), ForeColor = Fluent.Sub, TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(20, 132, 420, 44) };
-            var desk = new FToggle { BackColor = Fluent.Bg, Checked = File.Exists(Store.Desktop), Location = new Point(110, 188) };
-            var dl = new Label { Text = T.R("Shortcut on the desktop"), AutoSize = true, Location = new Point(162, 189) };
+            BackColor = Fluent.Bg; ForeColor = Fluent.Text; ClientSize = D.Z(460, 300); Fluent.Window(this);
+            var pic = new PictureBox { Image = new Icon(Icon, D.P(64), D.P(64)).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = D.R(198, 24, 64, 64) };
+            var h = new Label { Text = "Dayscape " + Engine.MyVer, Font = Fluent.Strong(16f), TextAlign = ContentAlignment.MiddleCenter, Bounds = D.R(10, 94, 440, 36) };
+            var t = new Label { Text = T.R("Wallpaper that follows the sun"), ForeColor = Fluent.Sub, TextAlign = ContentAlignment.TopCenter, Bounds = D.R(20, 132, 420, 44) };
+            var desk = new FToggle { BackColor = Fluent.Bg, Checked = File.Exists(Store.Desktop), Location = D.At(110, 188) };
+            var dl = new Label { Text = T.R("Shortcut on the desktop"), AutoSize = true, Location = D.At(162, 189) };
             dl.Click += (s, e) => desk.Checked = !desk.Checked;
-            var go = new FButton { Kind = FButton.K.Accent, Text = T.R(have ? "Update" : "Install"), Bounds = new Rectangle(130, 236, 200, 38) };
+            var go = new FButton { Kind = FButton.K.Accent, Text = T.R(have ? "Update" : "Install"), Bounds = D.R(130, 236, 200, 38) };
             bool done = false;
             go.Click += (s, e) =>
             {

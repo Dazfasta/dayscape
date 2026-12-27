@@ -126,16 +126,16 @@ namespace Dayscape
         public readonly TextBox Time = new TextBox { BorderStyle = BorderStyle.None, TextAlign = HorizontalAlignment.Center, MaxLength = 5 };
         public event Action Remove;
         bool hover; Point from;
-        Rectangle PicBox { get { return new Rectangle(4, 4, Width - 8, (Width - 8) * 9 / 16); } }
-        Rectangle Cross { get { return new Rectangle(Width - 30, 10, 20, 20); } }
-        Rectangle Field { get { return new Rectangle(Width / 2 - 36, PicBox.Bottom + 8, 72, 28); } }
+        Rectangle PicBox { get { return new Rectangle(D.P(4), D.P(4), Width - D.P(8), (Width - D.P(8)) * 9 / 16); } }
+        Rectangle Cross { get { return new Rectangle(Width - D.P(30), D.P(10), D.P(20), D.P(20)); } }
+        Rectangle Field { get { return new Rectangle(Width / 2 - D.P(36), PicBox.Bottom + D.P(8), D.P(72), D.P(28)); } }
 
         public PhotoCard()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            Size = new Size(168, 138); Margin = new Padding(4); Cursor = Cursors.SizeAll; Font = Fluent.UI(10f);
+            Size = D.Z(168, 138); Margin = new Padding(D.P(4)); Cursor = Cursors.SizeAll; Font = Fluent.UI(10f);
             Time.Font = Font; Time.BackColor = Fluent.Ctrl; Time.ForeColor = Fluent.Text; Time.Visible = false; Time.Cursor = Cursors.IBeam;
-            Time.SetBounds(Field.X + 6, Field.Y + 5, Field.Width - 12, 20);
+            Time.SetBounds(Field.X + D.P(6), Field.Y + D.P(5), Field.Width - D.P(12), D.P(20));
             Time.GotFocus += (s, e) => { Invalidate(); BeginInvoke((Action)Time.SelectAll); }; Time.LostFocus += (s, e) => Invalidate();
             Controls.Add(Time);
         }
@@ -154,7 +154,7 @@ namespace Dayscape
         {
             var g = e.Graphics; g.Clear(Parent != null ? Parent.BackColor : BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-            using (var path = Fluent.Round(PicBox, 8))
+            using (var path = Fluent.Round(PicBox, D.F(8)))
             {
                 if (Pic != null) { g.SetClip(path); Pics.DrawCover(g, Pic, PicBox); g.ResetClip(); }
                 else using (var b = new SolidBrush(Fluent.Surface)) g.FillPath(b, path);
@@ -163,10 +163,10 @@ namespace Dayscape
             if (hover)
             {
                 using (var b = new SolidBrush(Color.FromArgb(180, 0, 0, 0))) g.FillEllipse(b, Cross);
-                using (var pen = new Pen(Color.White, 1.6f)) { var c = Cross; g.DrawLine(pen, c.X + 7, c.Y + 7, c.Right - 7, c.Bottom - 7); g.DrawLine(pen, c.Right - 7, c.Y + 7, c.X + 7, c.Bottom - 7); }
+                using (var pen = new Pen(Color.White, D.F(1.6))) { var c = Cross; g.DrawLine(pen, c.X + D.P(7), c.Y + D.P(7), c.Right - D.P(7), c.Bottom - D.P(7)); g.DrawLine(pen, c.Right - D.P(7), c.Y + D.P(7), c.X + D.P(7), c.Bottom - D.P(7)); }
             }
-            if (Time.Visible) Fluent.Fill(g, Field, 4, Fluent.Ctrl, Bad ? Color.FromArgb(230, 80, 70) : Time.Focused ? Fluent.Accent : Fluent.CtrlStroke);
-            else TextRenderer.DrawText(g, Caption, Font, new Rectangle(0, PicBox.Bottom + 8, Width, 26), Fluent.Sub, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (Time.Visible) Fluent.Fill(g, Field, D.F(4), Fluent.Ctrl, Bad ? Color.FromArgb(230, 80, 70) : Time.Focused ? Fluent.Accent : Fluent.CtrlStroke);
+            else TextRenderer.DrawText(g, Caption, Font, new Rectangle(0, PicBox.Bottom + D.P(8), Width, D.P(26)), Fluent.Sub, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -189,30 +189,30 @@ namespace Dayscape
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent;
             BackColor = Fluent.Bg; ForeColor = Fluent.Text; AllowDrop = true; Fluent.Window(this);
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-            const int W = 762, pad = 20;
+            int W = D.P(762), pad = D.P(20);
             var tip = new FTip { AutoPopDelay = 15000 };
 
-            nameLbl.Text = T.R("Name"); nameLbl.AutoSize = true; nameLbl.ForeColor = Fluent.Sub; nameLbl.Location = new Point(pad, 26); Controls.Add(nameLbl);
-            nameBox = new Rectangle(pad + nameLbl.PreferredWidth + 12, 20, 230, 32);
+            nameLbl.Text = T.R("Name"); nameLbl.AutoSize = true; nameLbl.ForeColor = Fluent.Sub; nameLbl.Location = new Point(pad, D.P(26)); Controls.Add(nameLbl);
+            nameBox = new Rectangle(pad + nameLbl.PreferredWidth + D.P(12), D.P(20), D.P(230), D.P(32));
             name.BackColor = Fluent.Ctrl; name.ForeColor = Fluent.Text; name.Font = Font; name.Text = T.R("My pictures"); name.MaxLength = 40;
-            name.SetBounds(nameBox.X + 10, nameBox.Y + (32 - name.PreferredHeight) / 2, nameBox.Width - 20, name.PreferredHeight); Controls.Add(name);
+            name.SetBounds(nameBox.X + D.P(10), nameBox.Y + (nameBox.Height - name.PreferredHeight) / 2, nameBox.Width - D.P(20), name.PreferredHeight); Controls.Add(name);
 
-            own.Text = T.R("My own times"); own.Fit(); own.Location = new Point(W - pad - own.Width, 20);
-            auto.Text = T.R("Automatic"); auto.Fit(); auto.Location = new Point(own.Left - 6 - auto.Width, 20);
+            own.Text = T.R("My own times"); own.Fit(); own.Location = new Point(W - pad - own.Width, D.P(20));
+            auto.Text = T.R("Automatic"); auto.Fit(); auto.Location = new Point(own.Left - D.P(6) - auto.Width, D.P(20));
             tip.SetToolTip(auto, T.R("Dayscape spreads the pictures from sunrise to night, and follows the sun all year"));
             tip.SetToolTip(own, T.R("You choose when each picture comes on"));
             auto.Click += (s, e) => Mode(false); own.Click += (s, e) => Mode(true);
             Controls.Add(auto); Controls.Add(own);
 
-            help.AutoSize = false; help.ForeColor = Fluent.Sub; help.SetBounds(pad, 64, W - 2 * pad, 22); Controls.Add(help);
-            flow.SetBounds(pad - 4, 92, W - 2 * pad + 8, 300); flow.BackColor = BackColor; Fluent.Theme(flow, false); Controls.Add(flow);
-            footY = 404; ClientSize = new Size(W, footY + 68);
+            help.AutoSize = false; help.ForeColor = Fluent.Sub; help.SetBounds(pad, D.P(64), W - 2 * pad, D.P(22)); Controls.Add(help);
+            flow.SetBounds(pad - D.P(4), D.P(92), W - 2 * pad + D.P(8), D.P(300)); flow.BackColor = BackColor; Fluent.Theme(flow, false); Controls.Add(flow);
+            footY = D.P(404); ClientSize = new Size(W, footY + D.P(68));
             Color foot = Fluent.Side;
-            more.Text = T.R("Add pictures…"); more.BackColor = foot; more.Fit(); more.Location = new Point(pad, footY + 18);
+            more.Text = T.R("Add pictures…"); more.BackColor = foot; more.Fit(); more.Location = new Point(pad, footY + D.P(18));
             more.Click += (s, e) => { var f = Choose(this); if (f != null) Add(f); };
-            make.Text = T.R("Create theme"); make.BackColor = foot; make.Fit(); make.Location = new Point(W - pad - make.Width, footY + 18);
+            make.Text = T.R("Create theme"); make.BackColor = foot; make.Fit(); make.Location = new Point(W - pad - make.Width, footY + D.P(18));
             make.Click += (s, e) => { if (Check()) { DialogResult = DialogResult.OK; Close(); } };
-            cancel.Text = T.R("Cancel"); cancel.BackColor = foot; cancel.Fit(); cancel.Location = new Point(make.Left - 8 - cancel.Width, footY + 18);
+            cancel.Text = T.R("Cancel"); cancel.BackColor = foot; cancel.Fit(); cancel.Location = new Point(make.Left - D.P(8) - cancel.Width, footY + D.P(18));
             cancel.Click += (s, e) => Close();
             Controls.AddRange(new Control[] { more, cancel, make });
             KeyPreview = true; KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
@@ -316,7 +316,7 @@ namespace Dayscape
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-            Fluent.Fill(g, nameBox, 4, Fluent.Ctrl, Fluent.CtrlStroke);
+            Fluent.Fill(g, nameBox, D.F(4), Fluent.Ctrl, Fluent.CtrlStroke);
             using (var b = new SolidBrush(Fluent.Side)) g.FillRectangle(b, 0, footY, ClientSize.Width, ClientSize.Height - footY);
             using (var pen = new Pen(Fluent.Dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(225, 225, 225))) g.DrawLine(pen, 0, footY, ClientSize.Width, footY);
         }

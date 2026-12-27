@@ -9,6 +9,18 @@ using Microsoft.Win32;
 
 namespace Dayscape
 {
+    /// <summary>Everything in the window is measured for a screen at 100 %. This makes it bigger along with the text where Windows enlarges.</summary>
+    static class D
+    {
+        public static readonly float S = Scale();
+        static float Scale() { try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) return Math.Max(1, g.DpiX / 96f); } catch { return 1; } }
+        public static int P(double v) { return (int)Math.Round(v * S); }
+        public static float F(double v) { return (float)(v * S); }
+        public static Size Z(double w, double h) { return new Size(P(w), P(h)); }
+        public static Point At(double x, double y) { return new Point(P(x), P(y)); }
+        public static Rectangle R(double x, double y, double w, double h) { return new Rectangle(P(x), P(y), P(w), P(h)); }
+    }
+
     static class Fluent
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
@@ -169,29 +181,29 @@ namespace Dayscape
         public FTip()
         {
             OwnerDraw = true;
-            Popup += (s, e) => { var z = TextRenderer.MeasureText(GetToolTip(e.AssociatedControl), font, new Size(340, 0), How); e.ToolTipSize = new Size(z.Width + 20, z.Height + 14); };
+            Popup += (s, e) => { var z = TextRenderer.MeasureText(GetToolTip(e.AssociatedControl), font, new Size(D.P(340), 0), How); e.ToolTipSize = new Size(z.Width + D.P(20), z.Height + D.P(14)); };
             Draw += (s, e) =>
             {
                 using (var b = new SolidBrush(Fluent.Menu)) e.Graphics.FillRectangle(b, e.Bounds);
                 using (var p = new Pen(Fluent.CtrlStroke)) e.Graphics.DrawRectangle(p, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
-                TextRenderer.DrawText(e.Graphics, e.ToolTipText, font, new Rectangle(10, 7, e.Bounds.Width - 18, e.Bounds.Height - 12), Fluent.Text, How);
+                TextRenderer.DrawText(e.Graphics, e.ToolTipText, font, new Rectangle(D.P(10), D.P(7), e.Bounds.Width - D.P(18), e.Bounds.Height - D.P(12)), Fluent.Text, How);
             };
         }
     }
 
-    /// <summary>One line in the menu to the left, as in Windows' own Settings: a mark in the accent colour at the one you are on.</summary>
+    /// <summary>A symbol, with or without a word, on the coloured light at the top of the window.</summary>
     class FNav : Control
     {
         public string Glyph = ""; public Color Tint = Color.Empty; public bool Small;
-        bool on, hover, down; float grown; readonly Timer move = new Timer { Interval = 15 };
-        public bool On { get { return on; } set { if (on == value) return; on = value; if (IsHandleCreated && Visible) move.Start(); else grown = on ? 1 : 0; Invalidate(); } }
+        bool on, hover, down;
+        public bool On { get { return on; } set { if (on == value) return; on = value; Invalidate(); } }
+        /// <summary>How wide it has to be for its word.</summary>
+        public int Need { get { return Small ? D.P(40) : D.P(38) + TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width + D.P(14); } }
         public FNav()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
-            Height = 38; Cursor = Cursors.Hand; Font = Fluent.UI(10f);
-            move.Tick += (s, e) => { grown += ((on ? 1 : 0) - grown) * 0.28f; if (Math.Abs((on ? 1 : 0) - grown) < 0.03f) { grown = on ? 1 : 0; move.Stop(); } Invalidate(); };
+            Height = D.P(38); Cursor = Cursors.Hand; Font = Fluent.UI(10f);
         }
-        protected override void Dispose(bool all) { if (all) move.Dispose(); base.Dispose(all); }
         protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
@@ -204,29 +216,19 @@ namespace Dayscape
         {
             var g = e.Graphics; Look.Behind(g, this, Fluent.Side, Fluent.Dark); g.SmoothingMode = SmoothingMode.AntiAlias;
             var ink = Fluent.Dark ? Color.White : Color.Black; int a = (on ? 20 : 0) + (hover && Enabled ? (down ? 8 : 14) : 0);
-            if (a > 0) Fluent.Fill(g, new RectangleF(0, 0, Width - 1, Height - 1), 5, Color.FromArgb(a, ink), Color.Empty);
-            if (grown > 0.02f) { float h = 16 * grown; Fluent.Fill(g, new RectangleF(0, (Height - h) / 2f - 0.5f, 3, h), 1.5f, Fluent.Accent, Color.Empty); }
-            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 3, Height - 3), 5)) g.DrawPath(pen, p);
+            if (a > 0) Fluent.Fill(g, new RectangleF(0, 0, Width - 1, Height - 1), D.F(5), Color.FromArgb(a, ink), Color.Empty);
+            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 3, Height - 3), D.F(5))) g.DrawPath(pen, p);
             var fl = TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine; var fg = !Enabled ? Fluent.Sub : Fluent.Text;
-            using (var fi = Fluent.Icons(12f)) TextRenderer.DrawText(g, Glyph, fi, new Rectangle(Small ? 0 : 11, 0, Small ? Width : 20, Height), Tint != Color.Empty ? Tint : fg, fl | TextFormatFlags.HorizontalCenter);
-            if (!Small) TextRenderer.DrawText(g, Text, Font, new Rectangle(44, 0, Width - 50, Height), fg, fl | TextFormatFlags.EndEllipsis);
+            using (var fi = Fluent.Icons(12f)) TextRenderer.DrawText(g, Glyph, fi, new Rectangle(Small ? 0 : D.P(11), 0, Small ? Width : D.P(20), Height), Tint != Color.Empty ? Tint : fg, fl | TextFormatFlags.HorizontalCenter);
+            if (!Small) TextRenderer.DrawText(g, Text, Font, new Rectangle(D.P(38), 0, Width - D.P(42), Height), fg, fl | TextFormatFlags.EndEllipsis);
         }
     }
 
-    /// <summary>What lies to the right of the menu: a sheet with a rounded corner on top of the light.</summary>
+    /// <summary>What lies below the light at the top.</summary>
     class FSheet : Panel
     {
         public FSheet() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            var g = e.Graphics; g.Clear(BackColor); if (!e.ClipRectangle.IntersectsWith(new Rectangle(0, 0, Width, 10))) { Line(g); return; }
-            using (var path = Fluent.Round(new RectangleF(0.5f, 0.5f, Width + 20, Height + 20), 9)) using (var out_ = new Region(new Rectangle(0, 0, 12, 12)))
-            {
-                out_.Exclude(path); var was = g.Save(); g.SetClip(out_, CombineMode.Replace); Look.Behind(g, this, Fluent.Side, Fluent.Dark); g.Restore(was);
-                g.SmoothingMode = SmoothingMode.AntiAlias; using (var pen = new Pen(Fluent.CtrlStroke)) g.DrawPath(pen, path); g.SmoothingMode = SmoothingMode.Default;
-            }
-        }
-        void Line(Graphics g) { using (var pen = new Pen(Fluent.CtrlStroke)) g.DrawLine(pen, 0, 9, 0, Height); }
+        protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(BackColor); using (var pen = new Pen(Fluent.CtrlStroke)) e.Graphics.DrawLine(pen, 0, 0, Width, 0); }
     }
 
     /// <summary>Windows 11 button: Accent (filled), Standard (outlined) or Subtle (no frame until hovered). Optional icon.</summary>
@@ -246,15 +248,15 @@ namespace Dayscape
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
-            Cursor = Cursors.Hand; Height = 32; Font = Fluent.UI(10f);
+            Cursor = Cursors.Hand; Height = D.P(32); Font = Fluent.UI(10f);
         }
 
         /// <summary>Width from the text and icon.</summary>
         public FButton Fit()
         {
             int w = Text != "" ? TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width : 0;
-            int gw = Glyph != "" ? 16 + (Text != "" ? 8 : 0) : 0;
-            Width = Text == "" ? Height : w + gw + (Kind == K.Subtle ? 20 : 32);
+            int gw = Glyph != "" ? D.P(16) + (Text != "" ? D.P(8) : 0) : 0;
+            Width = Text == "" ? Height : w + gw + D.P(Kind == K.Subtle ? 20 : 32);
             return this;
         }
 
@@ -297,15 +299,15 @@ namespace Dayscape
                 if (!Enabled) fg = Fluent.Sub;
             }
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Fluent.Fill(g, r, 4, fill, stroke);
-            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 2, Height - 2), 5)) g.DrawPath(pen, p);
+            Fluent.Fill(g, r, D.F(4), fill, stroke);
+            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 2, Height - 2), D.F(5))) g.DrawPath(pen, p);
 
             var flags = TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
             int tw = Text != "" ? TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width : 0;
-            int gw = Glyph != "" ? 16 : 0, gap = gw > 0 && tw > 0 ? 8 : 0;
+            int gw = Glyph != "" ? D.P(16) : 0, gap = gw > 0 && tw > 0 ? D.P(8) : 0;
             int x = (Width - (gw + gap + tw)) / 2;
             if (gw > 0) using (var fi = Fluent.Icons(10.5f))
-                TextRenderer.DrawText(g, Glyph, fi, new Rectangle(x, 0, 16, Height), Glyph == HeartGlyph ? Tint : fg, flags | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, Glyph, fi, new Rectangle(x, 0, gw, Height), Glyph == HeartGlyph ? Tint : fg, flags | TextFormatFlags.HorizontalCenter);
             if (tw > 0) TextRenderer.DrawText(g, Text, Font, new Rectangle(x + gw + gap, 0, tw + 2, Height), fg, flags);
         }
     }
@@ -367,7 +369,7 @@ namespace Dayscape
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
-            Height = 58; Cursor = Cursors.Hand;
+            Height = D.P(58); Cursor = Cursors.Hand;
             glide.Tick += (s, e) => Step();
         }
 
@@ -380,7 +382,7 @@ namespace Dayscape
         /// <summary>There at once, without gliding.</summary>
         public void Jump(int v) { val = Math.Max(Minimum, Math.Min(Maximum, v)); shown = val; Invalidate(); }
 
-        float X(float v) { return 13 + (Width - 26) * (v - Minimum) / Math.Max(1, Maximum - Minimum); }
+        float X(float v) { return D.F(13) + (Width - D.F(26)) * (v - Minimum) / Math.Max(1, Maximum - Minimum); }
 
         void Set(int v)
         {
@@ -391,7 +393,7 @@ namespace Dayscape
             if (Scroll != null) Scroll(this, EventArgs.Empty);
         }
 
-        void SetX(int x) { Set(Minimum + (int)Math.Round((x - 13) * (double)(Maximum - Minimum) / Math.Max(1, Width - 26))); }
+        void SetX(int x) { Set(Minimum + (int)Math.Round((x - D.F(13)) * (double)(Maximum - Minimum) / Math.Max(1, Width - D.F(26)))); }
 
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Capture = true; SetX(e.X); Glide(); } base.OnMouseDown(e); }
         protected override void OnMouseMove(MouseEventArgs e) { if (Capture && e.Button == MouseButtons.Left) { drag = true; SetX(e.X); Glide(); } base.OnMouseMove(e); }
@@ -429,28 +431,28 @@ namespace Dayscape
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (shown < 0) shown = val;
-            float cy = 16, x = X(shown);
+            float cy = D.F(16), x = X(shown);
             var sky = Day();
-            var track = new RectangleF(13, cy - 4, Width - 26, 8);
-            using (var path = Fluent.Round(track, 4))
-            using (var br = new LinearGradientBrush(new RectangleF(12, cy - 4, Width - 24, 8), Night, Night, 0f)) { br.InterpolationColors = sky; g.FillPath(br, path); }
-            if (Fluent.Dark) using (var path = Fluent.Round(track, 4)) using (var pen = new Pen(Color.FromArgb(38, 255, 255, 255))) g.DrawPath(pen, path);   // the night end must show on dark
+            var track = new RectangleF(D.F(13), cy - D.F(4), Width - D.F(26), D.F(8));
+            using (var path = Fluent.Round(track, D.F(4)))
+            using (var br = new LinearGradientBrush(new RectangleF(D.F(12), cy - D.F(4), Width - D.F(24), D.F(8)), Night, Night, 0f)) { br.InterpolationColors = sky; g.FillPath(br, path); }
+            if (Fluent.Dark) using (var path = Fluent.Round(track, D.F(4))) using (var pen = new Pen(Color.FromArgb(38, 255, 255, 255))) g.DrawPath(pen, path);   // the night end must show on dark
             if (rise >= 0 && set > rise)
             {
                 string a = string.Format("\u2600 {0:00}:{1:00}", rise / 60, rise % 60), b = string.Format("\u263E {0:00}:{1:00}", set / 60, set % 60);
                 const TextFormatFlags T = TextFormatFlags.NoPadding;
                 int wa = TextRenderer.MeasureText(g, a, Font, Size.Empty, T).Width, wb = TextRenderer.MeasureText(g, b, Font, Size.Empty, T).Width;
                 float xa = X(rise), xb = X(set);
-                float la = Math.Max(0, Math.Min(Width - wa - wb - 14, xa - wa / 2f)), lb = Math.Min(Width - wb, Math.Max(la + wa + 14, xb - wb / 2f));
-                using (var pen = new Pen(Fluent.Sub)) { g.DrawLine(pen, xa, cy + 9, xa, cy + 14); g.DrawLine(pen, xb, cy + 9, xb, cy + 14); }
-                TextRenderer.DrawText(g, a, Font, new Point((int)la, (int)cy + 17), Fluent.Sub, T);
-                TextRenderer.DrawText(g, b, Font, new Point((int)lb, (int)cy + 17), Fluent.Sub, T);
+                float la = Math.Max(0, Math.Min(Width - wa - wb - D.P(14), xa - wa / 2f)), lb = Math.Min(Width - wb, Math.Max(la + wa + D.P(14), xb - wb / 2f));
+                using (var pen = new Pen(Fluent.Sub)) { g.DrawLine(pen, xa, cy + D.F(9), xa, cy + D.F(14)); g.DrawLine(pen, xb, cy + D.F(9), xb, cy + D.F(14)); }
+                TextRenderer.DrawText(g, a, Font, new Point((int)la, (int)cy + D.P(17)), Fluent.Sub, T);
+                TextRenderer.DrawText(g, b, Font, new Point((int)lb, (int)cy + D.P(17)), Fluent.Sub, T);
             }
             // white knob with the colour of the sky at that time
-            float k = 10.5f + 1.5f * big;
+            float k = D.F(10.5f + 1.5f * big);
             for (int i = 3; i >= 1; i--) using (var b = new SolidBrush(Color.FromArgb(28, 0, 0, 0))) g.FillEllipse(b, x - k - i + 1, cy - k - i + 2, 2 * (k + i - 1), 2 * (k + i - 1));
             using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x - k, cy - k, 2 * k, 2 * k);
-            float r = 5.5f + 2 * big;
+            float r = D.F(5.5f + 2 * big);
             using (var b = new SolidBrush(At(sky, (shown - Minimum) / Math.Max(1, Maximum - Minimum)))) g.FillEllipse(b, x - r, cy - r, 2 * r, 2 * r);
             if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 1.5f)) g.DrawEllipse(pen, x - k - 2.5f, cy - k - 2.5f, 2 * k + 5, 2 * k + 5);
         }
@@ -464,7 +466,7 @@ namespace Dayscape
         public FToggle()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.Selectable, true);
-            Size = new Size(42, 22); Cursor = Cursors.Hand;
+            Size = D.Z(42, 22); Cursor = Cursors.Hand;
         }
         public bool Checked
         {
@@ -482,6 +484,7 @@ namespace Dayscape
             var g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.ScaleTransform(D.S, D.S);
             var r = new RectangleF(1, 1, 40, 20);
             float k = hover ? 7 : 6;
             if (on)
@@ -506,11 +509,11 @@ namespace Dayscape
 
         public static void Style(ToolStripDropDown m)
         {
-            m.Padding = new Padding(4);
+            m.Padding = new Padding(D.P(4));
             var dm = m as ToolStripDropDownMenu; if (dm != null) { dm.ShowImageMargin = false; dm.ShowCheckMargin = true; }
             m.Font = Fluent.UI(9.75f);
             foreach (ToolStripItem it in m.Items)
-                if (it is ToolStripMenuItem) it.Padding = new Padding(it.Padding.Left, 6, it.Padding.Right, 6);
+                if (it is ToolStripMenuItem) it.Padding = new Padding(it.Padding.Left, D.P(6), it.Padding.Right, D.P(6));
             m.Opened += (s, e) => Fluent.Frame(m.Handle, 3);
         }
 
@@ -528,7 +531,7 @@ namespace Dayscape
         {
             if (!e.Item.Selected || !e.Item.Enabled) return;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Fluent.Fill(e.Graphics, new RectangleF(2, 1, e.Item.Width - 4, e.Item.Height - 2), 4, Fluent.SubtleHover, Color.Empty);
+            Fluent.Fill(e.Graphics, new RectangleF(2, 1, e.Item.Width - 4, e.Item.Height - 2), D.F(4), Fluent.SubtleHover, Color.Empty);
         }
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
@@ -557,7 +560,7 @@ namespace Dayscape
         public FProgress()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            Height = 22;
+            Height = D.P(22);
         }
         public void Set(string format, int percent)
         {
@@ -575,9 +578,9 @@ namespace Dayscape
             string text = string.Format(fmt, pc);
             int tw = TextRenderer.MeasureText(g, text, Font, Size.Empty, TextFormatFlags.NoPadding).Width;
             TextRenderer.DrawText(g, text, Font, new Rectangle(0, 0, tw + 2, Height), Fluent.Sub, TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter);
-            float x = tw + 14, w = Math.Max(60, Width - x - 2), cy = Height / 2f;
-            Fluent.Fill(g, new RectangleF(x, cy - 2, w, 4), 2, Fluent.Dark ? Color.FromArgb(70, 70, 70) : Color.FromArgb(210, 210, 210), Color.Empty);
-            if (pc > 0) Fluent.Fill(g, new RectangleF(x, cy - 2, Math.Max(4, w * pc / 100f), 4), 2, Fluent.Accent, Color.Empty);
+            float x = tw + D.P(14), w = Math.Max(D.P(60), Width - x - 2), cy = Height / 2f;
+            Fluent.Fill(g, new RectangleF(x, cy - D.F(2), w, D.F(4)), D.F(2), Fluent.Dark ? Color.FromArgb(70, 70, 70) : Color.FromArgb(210, 210, 210), Color.Empty);
+            if (pc > 0) Fluent.Fill(g, new RectangleF(x, cy - D.F(2), Math.Max(D.F(4), w * pc / 100f), D.F(4)), D.F(2), Fluent.Accent, Color.Empty);
         }
     }
 
@@ -605,7 +608,7 @@ namespace Dayscape
             FMenu.Style(m);
             m.MinimumSize = new Size(Width, 0);
             m.Closed += (s, a) => BeginInvoke((Action)m.Dispose);
-            m.Show(this, new Point(0, Height + 2));
+            m.Show(this, new Point(0, Height + D.P(2)));
         }
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -620,12 +623,12 @@ namespace Dayscape
             var g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 4, down ? Fluent.CtrlPressed : hover ? Fluent.CtrlHover : Fluent.Ctrl, Fluent.CtrlStroke);
-            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 2, Height - 2), 5)) g.DrawPath(pen, p);
+            Fluent.Fill(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), D.F(4), down ? Fluent.CtrlPressed : hover ? Fluent.CtrlHover : Fluent.Ctrl, Fluent.CtrlStroke);
+            if (Focused && ShowFocusCues) using (var pen = new Pen(Fluent.Text, 2)) using (var p = Fluent.Round(new RectangleF(1, 1, Width - 2, Height - 2), D.F(5))) g.DrawPath(pen, p);
             var flags = TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(12, 0, Width - 44, Height), Fluent.Text, flags);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(D.P(12), 0, Width - D.P(44), Height), Fluent.Text, flags);
             using (var fi = Fluent.Icons(8f))
-                TextRenderer.DrawText(g, Fluent.Chevron, fi, new Rectangle(Width - 30, 0, 18, Height), Fluent.Sub, flags | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, Fluent.Chevron, fi, new Rectangle(Width - D.P(30), 0, D.P(18), Height), Fluent.Sub, flags | TextFormatFlags.HorizontalCenter);
         }
     }
 }

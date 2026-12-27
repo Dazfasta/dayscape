@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import Darwin.membership
 
-let VERSION = "0.1.21"
+let VERSION = "0.1.22"
 
 // MARK: - the sun (NOAA's formulas, good to about a minute)
 enum Sun {
