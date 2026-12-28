@@ -4,6 +4,8 @@
 
 - **Windows: the window looks right when Windows enlarges things (125 %, 150 %, 175 % …).** The text grew but nothing around it did, so symbols were cut off and lines sat on top of each other. Now everything grows together, in every window
 - Windows: a bigger preview on small screens
+- **Mac: a new landscape is on your screen within seconds here too**, and downloads carry on where they stopped (see 0.1.20 and 0.1.21). A picture you
+  stopped at stays the same when the rest is here
 - Windows: settings are behind a gear at the top right again. The side panel is gone, so the wallpapers get all of the window
 
 ## 0.1.21

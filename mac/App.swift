@@ -170,20 +170,36 @@ final class Model: ObservableObject {
     func renewAgain() { renewed = []; renew() }
     func get(_ l: Landscape, picked: Bool = true) {
         guard fetches[l.id] == nil else { return }
-        let had = themes.contains { $0.id == l.id }        // new pictures for one you have: it stays where it is used
+        let had = themes.contains { $0.id == l.id }; var early = false        // new pictures for one you have: it stays where it is used
         getting[l.id] = 0; doing[l.id] = T.r("Connecting…"); message = ""; if picked { first.add(1) }; if !had { wanted = l.id }
-        fetches[l.id] = Fetch(l, hold: { [first] in !picked && first.any }, progress: { p, words in DispatchQueue.main.async { [weak self] in
+        let begun = Waited()
+        fetches[l.id] = Fetch(l, place: place, hold: { [first] in (!picked || begun.any) && first.any }, started: { [weak self] in        // the first pictures are here: up on the screen with it, the rest comes after
+            guard let self = self, self.fetches[l.id] != nil else { return }
+            early = true; begun.add(1); if picked { self.first.add(-1) }
+            self.reload()
+            if self.wanted == l.id { self.preview = l.id; self.use(l.id) }
+        }, progress: { p, words in DispatchQueue.main.async { [weak self] in
             guard let self = self, self.getting[l.id] != nil else { return }
             if self.getting[l.id] != p { self.getting[l.id] = p }; if self.doing[l.id] != words { self.doing[l.id] = words } } }, done: { [weak self] err in
             guard let self = self else { return }
-            if picked { self.first.add(-1) }
+            if picked, !early { self.first.add(-1) }
+            let was = self.themes.first { $0.id == l.id }
             self.fetches[l.id] = nil; self.getting[l.id] = nil; self.doing[l.id] = nil
             defer { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.renew() } }
-            if let e = err { self.message = e; return }
+            if let e = err { self.message = e; if e.isEmpty { self.renewed.insert(l.id) }; return }      // stopped by you: not again by itself until the next start
             self.reload()
-            if had { self.config.held = self.config.held?.filter { $0.value.theme != l.id }; self.engine.update() }
+            if had || early { self.relock(l.id, was); self.engine.update() }
             else if self.wanted == l.id { self.preview = l.id; self.use(l.id) }      // several at once: only the last one you picked goes up
         })
+    }
+    /// A landscape got more pictures, so they have new numbers: a screen that was stopped at one stays at the same light, the others follow the sun.
+    func relock(_ id: String, _ was: Theme?) {
+        guard let old = was, let new = themes.first(where: { $0.id == id }), let held = config.held else { return }
+        config.held = held.reduce(into: [:]) { out, one in
+            var h = one.value
+            if h.theme == id { guard old.starter, old.entries.indices.contains(h.pic), let k = new.entries.firstIndex(of: old.entries[h.pic]) else { return }; h.pic = k }
+            out[one.key] = h
+        }
     }
     func stop(_ l: Landscape) { fetches[l.id]?.cancel() }
     func remove(_ id: String) {
@@ -427,6 +443,13 @@ struct Card: View {
             ZStack {
                 if let p = p {                            // the picture lights up from left to right as it comes in
                     picture
+                    if theme != nil {                     // in use already, the rest is on its way: only a line at the bottom
+                        VStack(spacing: 4) {
+                            Spacer()
+                            Text(m.doing[id] ?? "").font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).foregroundColor(.white).shadow(color: .black, radius: 3)
+                            GeometryReader { g in ZStack(alignment: .leading) { Color.black.opacity(0.45); Color.white.opacity(0.9).frame(width: g.size.width * p) } }.frame(height: 4).clipShape(Capsule())
+                        }.padding(.horizontal, 14).padding(.bottom, 12)
+                    } else {
                     GeometryReader { g in
                         Color.black.opacity(0.66).frame(width: g.size.width * (1 - p)).offset(x: g.size.width * p)
                         Color.white.opacity(0.9).frame(width: 2).offset(x: g.size.width * p - 1)
@@ -435,6 +458,7 @@ struct Card: View {
                         Text("\(Int(p * 100)) %").font(.title.bold())
                         Text(m.doing[id] ?? "").font(.caption.weight(.semibold)).lineLimit(1).padding(.horizontal, 8)
                     }.monospacedDigit().foregroundColor(.white).shadow(color: .black.opacity(0.7), radius: 5)
+                    }
                 } else { picture }
             }
             .aspectRatio(16 / 9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -874,6 +898,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if a.contains("--split") { split(); return }
         if a.contains("--gone") { gone(); return }
         if a.contains("--pull") { pullproof(); return }
+        if a.contains("--start") { startproof(); return }
         if a.contains("--login") { loginproof(); return }
         if a.contains("--live") { liveproof(); return }
         if a.contains("--update") { var n = 0; Updater.install("0.1.99", { _ in n += 1 }) { e in print(e ?? "bytt, \(n) steg"); exit(0) }; RunLoop.main.run(); return }

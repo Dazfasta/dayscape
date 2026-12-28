@@ -322,6 +322,7 @@ struct Theme: Identifiable, Equatable {
     /// "phases" [sunrise, day, sunset, night] with the pictures of each
     var kind = "light", plan: [[Double]] = [], count = 0, edition = 1, source = "", print = "", stamp = 0, moon: [Double] = []
     var sun: [Double] = []
+    var starter = false                                    // only the first few pictures so far: the rest is on its way
     var mask: URL { dir.appendingPathComponent("sunmask.png") }
     /// Is there a sun to draw in picture i?
     func shines(_ i: Int) -> Bool { !sun.isEmpty && entries.indices.contains(i) && SunArt.look(entries[i], sun) != nil }
@@ -333,7 +334,7 @@ struct Theme: Identifiable, Equatable {
     /// Made by Dayscape, also when it isn't in the list of this version.
     var ours: Bool { source == "originals" }
     /// The name to show: a landscape that still has its older pictures says so.
-    var title: String { ours && edition < Landscape.edition(name) ? name + " (old)" : name }
+    var title: String { ours && !starter && edition < Landscape.edition(name) ? name + " (old)" : name }
     func image(_ i: Int) -> URL { dir.appendingPathComponent("img-\(i).jpg") }
     func small(_ i: Int) -> URL { dir.appendingPathComponent("small-\(i).jpg") }
 
@@ -359,6 +360,7 @@ struct Theme: Identifiable, Equatable {
         let made = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
         var t = Theme(id: dir.lastPathComponent, name: name, entries: e, dir: dir, kind: kind, plan: plan, count: n, edition: j["edition"] as? Int ?? 1,
                      source: j["source"] as? String ?? "", print: j["fp"] as? String ?? "", stamp: Int(made.timeIntervalSince1970), moon: kind == "light" && (j["moon"] as? [Double])?.count == 3 ? j["moon"] as! [Double] + ((j["arc"] as? [Double]).flatMap { $0.count == 2 ? $0 : nil } ?? [-0.075, 0.075]) + (j["water"] as? [[Double]] ?? []).filter { $0.count == 3 }.flatMap { $0 } : [])
+        t.starter = kind == "light" && j["starter"] as? Bool == true
         if kind == "light", let p = j["sun"] as? [Double], p.count == 6, FileManager.default.fileExists(atPath: t.mask.path) { t.sun = p }
         return t
     }
@@ -446,6 +448,16 @@ struct Theme: Identifiable, Equatable {
         return out.sorted { ($0.at, $0.pic) < ($1.at, $1.pic) }
     }
 
+    /// The pictures a landscape starts with: the one for right now, and the rest of the day around it. In order.
+    static func six(_ entries: [String], _ now: Date, _ p: Place) -> [Int] {
+        let t = Theme(id: "", name: "", entries: entries, dir: Store.themes), day0 = Calendar.current.startOfDay(for: now), ms = t.moments(day0, p.lat, p.lon)
+        let val = { (i: Int) -> Double in Double(entries[i].dropFirst(entries[i].first == "d" ? 3 : 1)) ?? 0 }
+        var out = [("n", 0.5), ("a", 0), ("d", -0.5), ("d", 0), ("d", 0.5), ("p", 0)].compactMap { (kind: Character, x: Double) in
+            ms.map { $0.pic }.filter { entries[$0].first == kind }.min { abs(val($0) - x) < abs(val($1) - x) } }
+        let here = pick(ms, now.timeIntervalSince(day0)).pic
+        if !out.contains(here), let k = out.indices.filter({ entries[out[$0]].first == entries[here].first }).min(by: { abs(val(out[$0]) - val(here)) < abs(val(out[$1]) - val(here)) }) { out[k] = here }   // in place of the nearest one of its kind: night stays night
+        return Array(Set(out)).sorted()
+    }
     /// The picture whose moment is nearest, and how many seconds until another one takes over.
     static func pick(_ ms: [(at: Double, pic: Int)], _ sec: Double) -> (pic: Int, left: Double) {
         guard ms.count > 1 else { return (ms.first?.pic ?? 0, 3600) }
@@ -461,7 +473,7 @@ struct Theme: Identifiable, Equatable {
         let gap = { (a: Double, b: Double) -> Double in b >= a ? b - a : b - a + 86400 }, n = ms.count
         let k = (ms.lastIndex { $0.at <= sec } ?? n - 1), a = ms[k], b = ms[(k + 1) % n]
         if light {                                        // always on its way to the next
-            if slow < 3600 { let p = Theme.pick(ms, sec).pic; return (p, p, 0, 0) }
+            if slow < 3600 || starter { let p = Theme.pick(ms, sec).pic; return (p, p, 0, 0) }
             let long = gap(a.at, b.at)
             if long > 3, sunMoved(a.pic, b.pic) { return (a.pic, b.pic, max(0, min(1, (gap(a.at, sec) - (long - 3)) / 3)), 3) }     // a slow fade would show two suns
             return (a.pic, b.pic, long > 0 ? min(1, gap(a.at, sec) / long) : 0, long)
@@ -478,6 +490,7 @@ struct Theme: Identifiable, Equatable {
     }
     /// A few pictures that tell the whole day: [(second it is on, picture)]
     func keys(_ ms: [(at: Double, pic: Int)]) -> [(at: Double, pic: Int)] {
+        if starter { return ms }
         if !light {                                       // each picture once, at most nine
             var seen = Set<Int>(); let one = ms.filter { seen.insert($0.pic).inserted }
             return one.count <= 9 ? one : (0..<9).map { one[$0 * one.count / 9] }
@@ -501,6 +514,7 @@ struct Theme: Identifiable, Equatable {
         let near = { (pre: String, v: Double) in
             self.entries.enumerated().filter { $0.element.hasPrefix(pre) }
                 .min { abs(Double($0.element.dropFirst(pre.count))! - v) < abs(Double($1.element.dropFirst(pre.count))! - v) }?.offset ?? 0 }
+        if starter, let d = entries.indices.filter({ entries[$0].first == "d" }).min(by: { abs(Double(entries[$0].dropFirst(3))!) < abs(Double(entries[$1].dropFirst(3))!) }) { return (d, near("n", 0.5)) }
         return (near("d1:", 0), near("n", 0.5))
     }
 }
@@ -636,7 +650,8 @@ final class Fetch {
     private let item: Landscape, progress: (Double, String) -> Void, done: (String?) -> Void
     private var pull: Puller!, finished = false
     /// hold: somebody waits for another download, so pause this one for now
-    init(_ item: Landscape, hold: @escaping () -> Bool = { false }, progress: @escaping (Double, String) -> Void, done: @escaping (String?) -> Void) {
+    /// started: the first few pictures are here and the landscape can be used; the rest comes after
+    init(_ item: Landscape, place: Place = Store.guess(), hold: @escaping () -> Bool = { false }, started: (() -> Void)? = nil, progress: @escaping (Double, String) -> Void, done: @escaping (String?) -> Void) {
         self.item = item; self.progress = progress; self.done = done
         let fm = FileManager.default, part = Store.themes.appendingPathComponent(".part-" + item.key)
         try? fm.createDirectory(at: Store.themes, withIntermediateDirectories: true)
@@ -651,7 +666,54 @@ final class Fetch {
                           progress(0.97, T.r("Unpacking…"))
                           DispatchQueue.global(qos: .userInitiated).async { self.unpack(part) }
                       })
+        if let started = started, !fm.fileExists(atPath: Store.themes.appendingPathComponent(item.id).path) {
+            pull.lead = { [weak self] pull in self?.lead(pull, part, place) { DispatchQueue.main.async(execute: started) } }
+        }
         pull.start()
+    }
+    /// Makes a small theme of the first pictures while the rest of the zip is still on its way. Anything odd: then all of it at once, as before.
+    private func lead(_ pull: Puller, _ zip: URL, _ place: Place, _ started: @escaping () -> Void) {
+        pull.need([0..<1, max(0, pull.size - (1 << 20))..<pull.size]) { [self] in          // what it is, and where everything lies in the zip
+            guard let at = Fetch.index(zip, pull.size), let about = Fetch.unzip(zip, "theme.json"), var j = (try? JSONSerialization.jsonObject(with: about)) as? [String: Any],
+                  j["kind"] as? String == "light", let all = j["entries"] as? [String], all.count > 6, all.allSatisfy({ Theme.valid($0) }) else { return pull.rest() }
+            let six = Theme.six(all, Date(), place), starts = at.values.sorted()
+            var files = six.enumerated().flatMap { k, i in [("img-\(i).jpg", "img-\(k).jpg"), ("small-\(i).jpg", "small-\(k).jpg")] }
+            if j["sun"] != nil { files.append(("sunmask.png", "sunmask.png")) }
+            guard files.allSatisfy({ at[$0.0] != nil }) else { return pull.rest() }
+            pull.need(files.map { f in let a = at[f.0]!; return a..<(starts.first { $0 > a } ?? pull.size) }) { [self] in
+                let fm = FileManager.default, tmp = Store.themes.appendingPathComponent(".get-" + UUID().uuidString), home = Store.themes.appendingPathComponent(item.id)
+                defer { try? fm.removeItem(at: tmp); pull.rest() }
+                guard (try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)) != nil, Fetch.unzip(zip, files.map { $0.0 }, tmp) else { return }
+                for f in files where f.0 != f.1 { guard (try? fm.moveItem(at: tmp.appendingPathComponent(f.0), to: tmp.appendingPathComponent(f.1))) != nil else { return } }
+                j["entries"] = six.map { all[$0] }; j["edition"] = 0; j["starter"] = true
+                guard let d = try? JSONSerialization.data(withJSONObject: j), (try? d.write(to: tmp.appendingPathComponent("theme.json"))) != nil, Theme.load(tmp) != nil,
+                      !fm.fileExists(atPath: home.path), (try? fm.moveItem(at: tmp, to: home)) != nil else { return }
+                started()
+            }
+        }
+    }
+    /// Where each file starts in the zip, read from the list at its end. Also "": where that list starts.
+    static func index(_ zip: URL, _ size: Int64) -> [String: Int64]? {
+        guard let h = try? FileHandle(forReadingFrom: zip) else { return nil }; defer { try? h.close() }
+        let from = max(0, size - (1 << 20))
+        guard (try? h.seek(toOffset: UInt64(from))) != nil, let b = (try? h.readToEnd()).map({ [UInt8]($0) }), b.count > 22 else { return nil }
+        let n16 = { (i: Int) in Int(b[i]) | Int(b[i + 1]) << 8 }, n32 = { (i: Int) in n16(i) | n16(i + 2) << 16 }
+        guard let end = stride(from: b.count - 22, through: 0, by: -1).first(where: { n32($0) == 0x06054b50 }) else { return nil }
+        let start = Int64(n32(end + 16)); var i = Int(start - from), out = ["": start]
+        guard start < 0xFFFFFFFF, i >= 0 else { return nil }
+        while i + 46 <= end, n32(i) == 0x02014b50 {
+            let len = n16(i + 28); guard i + 46 + len <= end else { return nil }
+            out[String(decoding: b[(i + 46)..<(i + 46 + len)], as: UTF8.self)] = Int64(n32(i + 42)); i += 46 + len + n16(i + 30) + n16(i + 32)
+        }
+        return out.count > 1 ? out : nil
+    }
+    private static func unzip(_ zip: URL, _ names: [String], _ dir: URL) -> Bool {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip"); p.arguments = ["-qq", "-o", "-j", zip.path] + names + ["-d", dir.path]; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return false }; p.waitUntilExit(); return p.terminationStatus == 0
+    }
+    private static func unzip(_ zip: URL, _ name: String) -> Data? {
+        let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip"); p.arguments = ["-p", zip.path, name]; p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }; let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); return p.terminationStatus == 0 ? d : nil
     }
     func cancel() { pull?.cancel() }
     /// What a download is doing right now, in words.
@@ -692,13 +754,17 @@ final class Fetch {
 /// Everything happens on one queue, so nothing here needs a lock.
 final class Puller: NSObject, URLSessionDataDelegate {
     enum Trouble { case stopped, disk, net }
-    private static let piece = 4 << 20, lanes = 5
+    private static let piece = 1 << 20, lanes = 5
     private static let quiet = 20.0                       // seconds without a single byte: that connection is dead, start a new one
     private static let giveUp = 180.0                     // seconds without anything at all: say so
     private final class Lane { var session: URLSession!, task: URLSessionDataTask?, i = 0, last = 0, tries = 0, resting = true }
     private let url: URL, path: URL, hold: () -> Bool, step: (Int64, Int64, String) -> Void, done: (Trouble?) -> Void
+    private(set) var size = Int64(0)
+    /// Called when the size is known: ask for what is wanted first with need(), and end with rest().
+    var lead: ((Puller) -> Void)?
+    private var only: Set<Int>?, then: (() -> Void)?      // what is wanted before the rest, and what happens when it is here
     private let q = DispatchQueue(label: "dayscape.pull"), ops = OperationQueue()
-    private var all: [Lane] = [], got: [Int] = [], taken: [Bool] = [], size = Int64(0), tag = "", file: Int32 = -1, whole = false
+    private var all: [Lane] = [], got: [Int] = [], taken: [Bool] = [], tag = "", file: Int32 = -1, whole = false
     private var direct: URL?, moved = Date(), trouble = false, held = false, over = false, clock: DispatchSourceTimer?, beat = 0
 
     init(_ url: URL, _ path: URL, hold: @escaping () -> Bool, step: @escaping (Int64, Int64, String) -> Void, done: @escaping (Trouble?) -> Void) {
@@ -766,8 +832,19 @@ final class Puller: NSObject, URLSessionDataDelegate {
         let t = DispatchSource.makeTimerSource(queue: q); t.schedule(deadline: .now() + 0.2, repeating: 0.2)
         t.setEventHandler { [weak self] in self?.tick() }; clock = t; t.resume()
         while all.count < (whole ? 1 : Self.lanes) { _ = lane() }
-        all.forEach(next)
+        if whole || lead == nil { go() } else { lead!(self) }
+        lead = nil
     }
+    /// Fetches these stretches before anything else, and calls next when they are here (off the queue).
+    func need(_ spans: [Range<Int64>], _ next: @escaping () -> Void) {
+        q.async { [self] in
+            if over { return }
+            let p = Int64(Self.piece); only = Set(spans.filter { !$0.isEmpty }.flatMap { Array(Int($0.lowerBound / p)...Int((min($0.upperBound, size) - 1) / p)) }); then = next; go()
+        }
+    }
+    func rest() { q.async { [self] in if over { return }; only = nil; then = nil; go() } }
+    private func go() { all.forEach(self.next) }
+    private func free(_ i: Int) -> Bool { !taken[i] && only?.contains(i) != false }
     private func length(_ i: Int) -> Int { whole ? Int(size) : Int(min(Int64(Self.piece), size - Int64(i) * Int64(Self.piece))) }
     private var here: Int64 { got.reduce(0) { $0 + Int64($1) } }
     private func tick() {
@@ -776,7 +853,8 @@ final class Puller: NSObject, URLSessionDataDelegate {
         if held, !was { for l in all { l.task?.cancel(); l.task = nil } }
         if held { moved = Date() }
         if was, !held { all.filter { !$0.resting }.forEach(ask) }
-        step(here, size, held ? "wait" : trouble && Date().timeIntervalSince(moved) > 3 ? "retry" : "load")
+        let mine = only.map { Array($0) } ?? Array(got.indices)
+        step(only == nil ? here : mine.reduce(0) { $0 + Int64(got[$1]) }, only == nil ? size : mine.reduce(0) { $0 + Int64(length($1)) }, held ? "wait" : trouble && Date().timeIntervalSince(moved) > 3 ? "retry" : "load")
         beat += 1; if beat % 5 == 0 { keep() }
     }
     /// What is here so far, so a restart carries on from it.
@@ -788,14 +866,17 @@ final class Puller: NSObject, URLSessionDataDelegate {
     private func next(_ l: Lane) {
         var a = 0, b = 0, i = 0
         while i < taken.count {
-            if taken[i] { i += 1; continue }
-            var j = i + 1; while j < taken.count, !taken[j], got[j] == 0 { j += 1 }
+            if !free(i) { i += 1; continue }
+            var j = i + 1; while j < taken.count, free(j), got[j] == 0 { j += 1 }
             if j - i > b - a { a = i; b = j }
             i = j
         }
         if b == a {
             l.resting = true; l.task = nil
-            if all.allSatisfy({ $0.resting }) { step(size, size, "load"); end(nil) }
+            if all.allSatisfy({ $0.resting }) {
+                if only != nil { if let t = then { then = nil; DispatchQueue.global(qos: .userInitiated).async(execute: t) } }
+                else { step(size, size, "load"); end(nil) }
+            }
             return
         }
         if a > 0, taken[a - 1], got[a - 1] < length(a - 1) { a += (b - a) / 2 }

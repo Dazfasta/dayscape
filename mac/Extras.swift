@@ -242,7 +242,7 @@ struct NewPictures: View {
     @ObservedObject var m: Model
     let l: Landscape
     var body: some View {
-        Button { m.get(l) } label: { Label(T.r("New pictures"), systemImage: "arrow.down.circle.fill").font(.callout.bold()).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 6).background(.black.opacity(0.65), in: Capsule()) }
+        Button { m.get(l) } label: { Label(m.themes.first { $0.id == l.id }?.starter == true ? T.r("Get the rest") : T.r("New pictures"), systemImage: "arrow.down.circle.fill").font(.callout.bold()).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 6).background(.black.opacity(0.65), in: Capsule()) }
             .buttonStyle(.plain).help("8K · \(l.mb) MB\n" + T.r("Click to download"))
     }
 }

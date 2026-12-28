@@ -775,6 +775,15 @@ let TEXTS = #"""
 "Настройки",
 "Inställningar"
 ],
+"Get the rest": [
+"Den Rest laden",
+"Obtener el resto",
+"Obtenir le reste",
+"Pobierz resztę",
+"Baixar o resto",
+"Скачать остальное",
+"Hämta resten"
+],
 "New pictures": [
 "Neue Bilder",
 "Nuevas imágenes",

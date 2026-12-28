@@ -22,6 +22,31 @@ func pullproof() {
     })
     RunLoop.main.run()
 }
+/// The first pictures come within seconds, can be used, and the rest replaces them.  --start (with DAYSCAPE_HOME elsewhere)
+func startproof() {
+    setlinebuf(stdout)
+    let l = Landscape.all.first { $0.key == "everbay" }!, begun = Date(), home = Store.themes.appendingPathComponent(l.id)
+    func check(_ ok: Bool, _ what: String) { print(ok ? "OK  " : "FEL ", what, String(format: "%.1f s", Date().timeIntervalSince(begun))); if !ok { exit(1) } }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 600) { print("FEL  too slow"); exit(1) }
+    var f: Fetch?, small: Theme?, top = 0.0
+    let p = Store.guess()
+    f = Fetch(l, place: p, started: {
+        small = Theme.load(home); check(small?.starter == true && (4...6).contains(small!.entries.count) && small!.edition == 0, "started with \(small?.entries ?? [])")
+        let day0 = Calendar.current.startOfDay(for: Date()), ms = small!.moments(day0, p.lat, p.lon), now = Date().timeIntervalSince(day0)
+        check((0..<small!.count).allSatisfy { NSImage(contentsOf: small!.image($0))?.size.width ?? 0 > 0 && NSImage(contentsOf: small!.small($0)) != nil }, "every picture opens")
+        print("     now:", small!.entries[Theme.pick(ms, now).pic], " noon and night:", small!.entries[small!.noonAndNight.0], small!.entries[small!.noonAndNight.1], " title:", small!.title, " keys:", small!.keys(ms).count)
+        let q = small!.blend(ms, now, 3600); check(q.a == q.b, "no slow fade between them"); top = 0
+    }, progress: { p, _ in DispatchQueue.main.async { top = max(top, p) } }, done: { e in
+        check(e == nil && small != nil, "all of it here \(e ?? "")")
+        let t = Theme.load(home); check(t?.entries.count == 95 && t?.starter == false && t?.edition == Landscape.edition(l.name), "95 pictures")
+        check(small!.entries.allSatisfy { t!.entries.contains($0) }, "the first ones are among them")
+        let m = Model(), k = small!.count - 1
+        m.config.held = ["a": Held(theme: l.id, pic: k), "b": Held(theme: "another", pic: 3), "c": Held(theme: l.id, pic: 77)]; m.relock(l.id, small)
+        check(m.config.held?["a"].map { t!.entries[$0.pic] } == small!.entries[k] && m.config.held?["b"]?.pic == 3 && m.config.held?["c"] == nil, "a stopped screen keeps its light"); m.config.held = nil
+        check((try? FileManager.default.contentsOfDirectory(atPath: Store.themes.path))?.filter { $0.hasPrefix(".") }.isEmpty == true, "nothing left behind"); _ = f; exit(0)
+    })
+    RunLoop.main.run()
+}
 func memory() -> Int { var i = task_vm_info_data_t(); var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4)
     _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint) / 1_000_000 }
 func selftest() {
@@ -31,6 +56,7 @@ func selftest() {
     let shots: [(String, (Model) -> Void)] = [
         ("tom", { $0.themes = [] }),
         ("laddar", { $0.themes = []; $0.getting = ["dayscape-fjord": 0.42, "dayscape-fuji": 0.1]; $0.doing = ["dayscape-fjord": "183 of 435 MB", "dayscape-fuji": "No connection, trying again…"] }),
+        ("resten", { m in m.preview = m.themes.first?.id; m.config.theme = m.preview; m.config.on = true; m.at = 11 * 3600; if let t = m.themes.first { m.getting = [t.id: 0.42]; m.doing = [t.id: "183 of 435 MB"] } }),
         ("val", { m in m.preview = m.themes.first?.id; m.config.theme = m.preview; m.config.on = true; m.at = 14.6 * 3600 }),
         ("skarmar", { m in let k = { (n: String, x: Double, y: Double, w: Double, h: Double, b: Bool) in Mon(key: n, name: n, frame: CGRect(x: x, y: y, width: w, height: h), builtin: b) }
             m.mons = [k("Built-in Display", 0, 0, 1470, 956, true), k("Studio Display", 1470, 0, 2560, 1440, false)]; m.config.on = true; m.config.theme = m.themes.first?.id; m.preview = m.config.theme
