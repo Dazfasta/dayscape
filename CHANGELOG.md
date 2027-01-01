@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.23
+
+- **Linux (GNOME): the wallpaper lines up when your screens have different scaling** (for example 150 % on one and 200 % on the other). Before, a picture could be cut off or end up in the wrong place. Thanks to TechMechanik for the fix
+
 ## 0.1.22
 
 - **Windows: the window looks right when Windows enlarges things (125 %, 150 %, 175 % …).** The text grew but nothing around it did, so symbols were cut off and lines sat on top of each other. Now everything grows together, in every window
