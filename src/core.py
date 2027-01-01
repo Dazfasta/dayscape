@@ -1281,6 +1281,8 @@ def screens():
                 if m[6].get("is-current"):
                     sizes[conn] = (m[1], m[2])
         physical = props.get("layout-mode", 1) == 2
+        # GNOME spans one logical desktop. Keep a uniform density across all outputs.
+        density = max((item[2] for item in logical), default=1)
         out = []
         for x, y, scale, transform, _prim, mons, _p in logical:
             conn = mons[0][0]
@@ -1288,7 +1290,10 @@ def screens():
             if transform in (1, 3, 5, 7):
                 w, h = h, w
             if not physical:                       # logical layout: positions are in scaled points
-                x, y = round(x * scale), round(y * scale)
+                # Round shared edges together so adjacent screens meet even at fractional scales.
+                right, bottom = round((x + w / scale) * density), round((y + h / scale) * density)
+                x, y = round(x * density), round(y * density)
+                w, h = right - x, bottom - y
             out.append({"name": conn, "x": x, "y": y, "w": w, "h": h, "model": models.get(conn, conn)})
         if out:
             out.sort(key=lambda s: (s["x"], s["y"]))
